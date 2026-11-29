@@ -57,6 +57,19 @@ describe('flight plan navigation', () => {
     expect(sequenceActiveWaypoint(atEnd, EAST)).toBe(2);
   });
 
+  it('keeps guiding along the final course past the final waypoint', () => {
+    // Past NORTH on the extended EFHK → NORTH line: GPS keeps tracking the course (as the
+    // Working Title NXi suspends on the last leg), so the leg still gives DTK 360 and no
+    // cross-track error even though the waypoint is now behind.
+    const lastLeg: FlightPlanState = { waypoints: [EFHK, NORTH], activeIndex: 1 };
+    const beyond = { latitude: 61.5172, longitude: 24.9633 };
+    expect(sequenceActiveWaypoint(lastLeg, beyond)).toBe(1);
+    const leg = activeLegInfo(lastLeg, beyond, 120)!;
+    expect(leg.dtk).toBeCloseTo(0, 5);
+    expect(leg.crossTrack).toBeCloseTo(0, 3);
+    expect(Math.abs(normalize180(leg.bearing))).toBeCloseTo(180, 0);
+  });
+
   it('reports leg DTK, bearing, distance and ETE to the active waypoint', () => {
     const halfway = { latitude: 60.8172, longitude: 24.9633 };
     const leg = activeLegInfo(plan, halfway, 120)!;

@@ -16,7 +16,13 @@ import { ActiveLegInfo } from './fms/flightPlan';
  * - Waypoint sequencing is suspended; the active waypoint stays the reference after passing it.
  * - The CRS knob turns the course through the active waypoint, 1° per click, 360 ↔ 001.
  * - Pushing the CRS/BARO knob syncs the course to the bearing to the active waypoint (which
- *   re-centres the CDI). Outside OBS mode the push keeps its BARO function (standard pressure).
+ *   re-centres the CDI).
+ *
+ * The push always belongs to the course, never to BARO: "Press the CRS Knob to synchronize the
+ * Selected Course with the bearing to the next waypoint" (Pilot's Guide), and the Working Title
+ * NXi's CourseKnobInputHandler syncs on every push while its baro knob has no push at all.
+ * Outside OBS mode the synced course isn't shown, so the push has no visible effect. Standard
+ * pressure is on PFD Opt > STD Baro.
  */
 export interface CdiState {
   obsActive: boolean;
@@ -52,7 +58,7 @@ export function createCdi(deps: CdiDeps) {
 
   const cancelObs = () => store.set({ obsActive: false });
 
-  /** Small ring of the CRS/BARO knob (course), and its push while OBS mode is on. */
+  /** Small ring of the CRS/BARO knob (course), and its push. */
   const handle = (e: BezelEvent): boolean => {
     if (isKnobTurn(e, 'CRS_BARO', 'inner')) {
       // Ignored outside OBS mode: the FMS controls the desired track.
@@ -62,7 +68,7 @@ export function createCdi(deps: CdiDeps) {
       }
       return true;
     }
-    if (isKnobPush(e, 'CRS_BARO') && store.get().obsActive) {
+    if (isKnobPush(e, 'CRS_BARO')) {
       const leg = deps.activeLeg();
       if (leg) store.set({ selectedCourse: toCourse(leg.bearing) });
       return true;

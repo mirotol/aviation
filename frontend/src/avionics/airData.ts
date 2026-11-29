@@ -1,5 +1,5 @@
 import { createStore } from './core/store';
-import { BezelEvent, isKnobPush, isKnobTurn } from './core/bezel';
+import { BezelEvent, isKnobTurn } from './core/bezel';
 import { FlightSnapshot } from '../providers/WebSocketContext';
 
 /**
@@ -71,12 +71,12 @@ export function createAirData() {
     });
   };
 
-  /** Sets the altimeter to standard pressure (BARO knob push, PFD Opt > STD Baro softkey). */
+  /** Sets the altimeter to standard pressure (PFD Opt > STD Baro softkey). */
   const setStandardBaro = () => store.set({ baroInHg: STANDARD_BARO_INHG });
 
   /**
-   * BARO knob (large ring of CRS/BARO): 0.01 inHg per click; push for standard pressure. The CDI
-   * handles the small ring, and the push while GPS OBS mode is on (see cdi.ts).
+   * BARO knob (large ring of CRS/BARO): 0.01 inHg per click. The CDI handles the small ring and
+   * the push (course sync, see cdi.ts); standard pressure is the PFD Opt > STD Baro softkey.
    */
   const handle = (e: BezelEvent): boolean => {
     if (isKnobTurn(e, 'CRS_BARO', 'outer')) {
@@ -86,10 +86,6 @@ export function createAirData() {
           Math.round(Math.min(Math.max(s.baroInHg + step, MIN_BARO_INHG), MAX_BARO_INHG) * 100) /
           100,
       }));
-      return true;
-    }
-    if (isKnobPush(e, 'CRS_BARO')) {
-      setStandardBaro();
       return true;
     }
     return false;

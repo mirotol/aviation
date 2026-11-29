@@ -204,15 +204,13 @@ describe('lateral modes', () => {
     expect(state()).toMatchObject({ lateralArmed: null, lateralMode: 'ROL' });
   });
 
-  it('APR selects the GPS approach mode, shown as GPS, with no glidepath to arm', () => {
+  it('APR only turns the flight director on: there is no approach to arm', () => {
     const { press, state, annunciation } = setup(LEVEL, 0);
     press('APR');
-    expect(state()).toMatchObject({ lateralMode: 'GPS', approach: true });
-    expect(annunciation()).toMatchObject({ lateralActive: 'GPS', verticalArmed: 'ALTS' });
-    press('AFCS_NAV'); // NAV takes over from APR rather than deselecting it
-    expect(state()).toMatchObject({ lateralMode: 'GPS', approach: false });
-    press('AFCS_NAV');
-    expect(state().lateralMode).toBe('ROL');
+    expect(state()).toMatchObject({ fdActive: true, lateralMode: 'ROL', lateralArmed: null });
+    press('AFCS_HDG');
+    press('APR'); // leaves the selected modes alone
+    expect(annunciation()).toMatchObject({ lateralActive: 'HDG', lateralArmed: null });
   });
 
   it('losing the GPS course reverts GPS to ROL with the wings level', () => {
@@ -289,7 +287,10 @@ describe('vertical modes', () => {
     fly({ altitude: 4000 });
     expect(state().verticalMode).toBe('VS');
 
-    fly({ altitude: 4850 }); // 150 ft to go at 500 fpm: start the level-off
+    fly({ altitude: 4900 }); // 100 ft to go at 500 fpm: not yet (|VS| / 6 = 83 ft)
+    expect(state().verticalMode).toBe('VS');
+
+    fly({ altitude: 4920 }); // 80 ft to go: start the level-off
     expect(annunciation()).toMatchObject({
       verticalActive: 'ALTS',
       verticalReference: '5000FT',
@@ -298,7 +299,10 @@ describe('vertical modes', () => {
     });
 
     env.now += 2_000;
-    fly({ altitude: 4960, verticalSpeed: 120 });
+    fly({ altitude: 4970, verticalSpeed: 90 }); // 30 ft to go: still capturing
+    expect(state().verticalMode).toBe('ALTS');
+
+    fly({ altitude: 4985, verticalSpeed: 45 }); // within 20 ft: ALT takes over
     expect(annunciation()).toMatchObject({
       verticalActive: 'ALT',
       verticalReference: '5000FT',
@@ -308,17 +312,19 @@ describe('vertical modes', () => {
     expect(state().altitudeReference).toBe(5000);
   });
 
-  it('does not capture the selected altitude while moving away from it', () => {
-    expect(altsCaptureDue(400, -800)).toBe(false);
-    expect(altsCaptureDue(-200, -700)).toBe(true);
-    expect(altsCaptureDue(40, 0)).toBe(true);
+  it('starts the capture within |VS| / 6 ft, and only when moving toward the altitude', () => {
+    expect(altsCaptureDue(400, -800)).toBe(false); // moving away
+    expect(altsCaptureDue(-200, -700)).toBe(false); // 200 ft > 117 ft
+    expect(altsCaptureDue(-100, -700)).toBe(true);
+    expect(altsCaptureDue(40, 0)).toBe(false);
+    expect(altsCaptureDue(15, 0)).toBe(true); // within the 20 ft ALT band
   });
 
   it('turning the ALT knob during ALTS reverts to PIT with ALTS armed for the new altitude', () => {
     const { ap, press, fly, state, annunciation } = setup({ ...LEVEL, verticalSpeed: 500 });
     ap.store.set({ selectedAltitude: 4000 });
     press('VS');
-    fly({ altitude: 3900, pitch: 4 });
+    fly({ altitude: 3920, pitch: 4 });
     expect(state().verticalMode).toBe('ALTS');
     ap.handle(turn('ALT', 'outer', 'inc'));
     expect(annunciation()).toMatchObject({ verticalActive: 'PIT', verticalArmed: 'ALTS' });
@@ -334,6 +340,15 @@ describe('vertical modes', () => {
       altitudeReference: 3000,
       selectedAltitude: 4000,
     });
+  });
+
+  it('NOSE UP/DN do nothing in ALT (Table 7-2 lists them for PIT, VS and FLC only)', () => {
+    const { press, state } = setup();
+    press('AFCS_ALT');
+    press('NOSE_UP');
+    press('NOSE_DN');
+    press('NOSE_DN');
+    expect(state()).toMatchObject({ verticalMode: 'ALT', altitudeReference: 3000 });
   });
 
   it('VNV does nothing: there are no vertical profiles to fly', () => {

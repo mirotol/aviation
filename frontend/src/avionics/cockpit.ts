@@ -12,12 +12,7 @@ import {
   flightDirectorCommand,
   targetsDiffer,
 } from './autopilot';
-import {
-  activeLegInfo,
-  flightPlanStore,
-  sequenceActiveWaypoint,
-  WAYPOINT_ARRIVAL_NM,
-} from './fms/flightPlan';
+import { activeLegInfo, flightPlanStore, sequenceActiveWaypoint } from './fms/flightPlan';
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
 import { courseGuidance, createCdi, interceptHeading } from './cdi';
@@ -48,7 +43,7 @@ export const autopilot = createAutopilot({
 });
 
 // HDG/ALT/CRS/BARO knobs and AFCS keys work from either bezel. The CDI sits above air data so
-// that, in OBS mode, pushing CRS/BARO syncs the course instead of setting standard pressure.
+// that pushing CRS/BARO syncs the course (STD baro is on PFD Opt).
 for (const router of Object.values(routers)) {
   router.push(autopilot.handle);
   router.push(airData.handle);
@@ -146,18 +141,8 @@ function onTelemetry() {
     : sequenceActiveWaypoint(plan, snapshot.position);
   if (next !== plan.activeIndex) flightPlanStore.set({ activeIndex: next });
 
-  // Reaching the final waypoint ends NAV guidance: hold the present heading.
-  const leg = currentActiveLeg();
-  const atLastWaypoint = !!plan.waypoints && next === plan.waypoints.length - 1;
-  if (
-    autopilot.store.get().lateralMode === 'GPS' &&
-    !cdi.store.get().obsActive &&
-    atLastWaypoint &&
-    leg &&
-    leg.distance < WAYPOINT_ARRIVAL_NM
-  ) {
-    autopilot.revertToHeading(snapshot.attitude.heading);
-  }
+  // Past the final waypoint GPS keeps tracking the last leg's course: sequencing simply stops,
+  // as in the Working Title NXi (LNavComputer suspends on the last leg).
 
   autopilot.update(); // ALTS/ALT and GPS captures, flashing annunciations
   syncAutopilot();

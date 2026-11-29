@@ -13,15 +13,21 @@ import { normalize180, normalize360 } from './fms/geo';
  * - AP engages the autopilot, and the flight director in ROL/PIT if it was off (7.1 "Basic
  *   Autopilot Operation", 7.4 "Engagement"). The FD key is disabled while the AP is engaged.
  *   Pressing AP again disengages it with a 5-second flashing yellow AP (7.4 "Disengagement").
- * - Vertical modes and references, NOSE UP/DN increments: Table 7-2. ALTS arms with PIT, VS and
- *   FLC; it becomes active near the selected altitude and ALT takes over within 50 ft.
- * - Lateral modes: Table 7-3; ROL holds the bank per Table 7-4. NAV/APR arm when the CDI is
- *   more than one dot off and capture within one dot ("Navigation Modes", "Approach Modes").
+ * - Vertical modes and references, NOSE UP/DN increments: Table 7-2, which lists them for PIT,
+ *   VS and FLC only, so they do nothing in ALT. ALTS arms with PIT, VS and FLC.
+ * - Lateral modes: Table 7-3; ROL holds the bank per Table 7-4. NAV arms when the CDI is more
+ *   than one dot off and captures within one dot ("Navigation Modes").
  * - Automatic transitions flash the new mode for 10 seconds.
  *
- * GPS is the only navigation source and the database has no approaches, so APR flies the active
- * GPS leg like NAV (annunciated GPS, as GPS approach mode is) and never arms GP. VNV, CWS, GA
- * and the yaw damper are not modelled (no VNV profiles; the 172S has no yaw damper).
+ * Where the guide is silent, this follows the Working Title G1000 NXi (microsoft/
+ * msfs-avionics-mirror, see docs/NXI_REFERENCES.md):
+ * - ALTS becomes active within |VS| / 6 ft of the selected altitude, and ALT takes over within
+ *   20 ft (APAltCapDirector, APAltDirector).
+ * - APR arms approach modes only for a loaded approach (GarminAutopilot.activateApproachMode).
+ *   The database has no approaches, so APR only turns the flight director on.
+ *
+ * GPS is the only navigation source. VNV, CWS, GA and the yaw damper are not modelled (no VNV
+ * profiles; the 172S has no yaw damper).
  */
 export type LateralMode = 'ROL' | 'HDG' | 'GPS';
 export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT';
@@ -36,10 +42,8 @@ export interface AutopilotState {
   apEngaged: boolean;
   fdActive: boolean;
   lateralMode: LateralMode;
-  /** GPS armed (white): NAV or APR was pressed with the CDI more than a dot off course. */
+  /** GPS armed (white): NAV was pressed with the CDI more than a dot off course. */
   lateralArmed: 'GPS' | null;
-  /** The GPS mode was selected with APR rather than NAV. */
-  approach: boolean;
   verticalMode: VerticalMode;
 
   /** ROL: bank held, degrees right positive. */
@@ -87,22 +91,20 @@ export const VS_STEP_FPM = 100;
  */
 export const FLC_LIMITS = { min: 60, max: 163 } as const;
 export const FLC_STEP_KT = 1;
-/** ALT reference step for NOSE UP/DN (inferred: the reference is kept to the nearest 10 ft). */
-export const ALT_STEP_FT = 10;
 export const MAX_ROLL_DEG = 22;
 /** Below this bank, ROL rolls the wings level (Table 7-4). */
 export const ROL_WINGS_LEVEL_BELOW_DEG = 6;
-/** ALTS hands over to ALT within this many feet of the selected altitude. */
-export const ALT_CAPTURE_FT = 50;
+/** ALTS hands over to ALT within this many feet of the selected altitude (Working Title). */
+export const ALT_CAPTURE_FT = 20;
 /** One CDI dot in en-route GPS scale (full scale is two dots, 2 NM). */
 export const CDI_ONE_DOT_NM = 1;
 export const TRANSITION_FLASH_MS = 10_000;
 export const AP_DISCONNECT_FLASH_MS = 5_000;
 /**
- * ALTS becomes active this many feet from the selected altitude per fpm of vertical speed:
- * the aircraft's level-off law (3 fpm per foot of error), so the capture starts the level-off.
+ * ALTS becomes active this many feet from the selected altitude per fpm of vertical speed
+ * (Working Title's APAltCapDirector: |error| <= |VS| / 6).
  */
-const ALTS_CAPTURE_FT_PER_FPM = 1 / 3;
+const ALTS_CAPTURE_FT_PER_FPM = 1 / 6;
 
 /** Matches the simulator's starting state, so connecting doesn't command a sudden change. */
 export const INITIAL_AUTOPILOT: AutopilotState = {
@@ -113,7 +115,6 @@ export const INITIAL_AUTOPILOT: AutopilotState = {
   fdActive: false,
   lateralMode: 'ROL',
   lateralArmed: null,
-  approach: false,
   verticalMode: 'PIT',
   rollReference: 0,
   pitchReference: 0,
@@ -185,7 +186,6 @@ export function createAutopilot(deps: AutopilotDeps) {
     store.set({
       fdActive: true,
       lateralArmed: null,
-      approach: false,
       lateralFlashUntil: 0,
       verticalFlashUntil: 0,
       ...defaultLateral(a),
@@ -210,7 +210,7 @@ export function createAutopilot(deps: AutopilotDeps) {
   const pressFd = () => {
     const s = store.get();
     if (s.apEngaged) return; // disabled while the autopilot is engaged
-    if (s.fdActive) store.set({ fdActive: false, lateralArmed: null, approach: false });
+    if (s.fdActive) store.set({ fdActive: false, lateralArmed: null });
     else ensureFlightDirector();
   };
 
@@ -222,33 +222,29 @@ export function createAutopilot(deps: AutopilotDeps) {
     }
     ensureFlightDirector();
     // An armed GPS mode stays armed: HDG is how the pilot sets up the intercept.
-    store.set({
-      lateralMode: 'HDG',
-      approach: store.get().lateralArmed ? store.get().approach : false,
-    });
+    store.set({ lateralMode: 'HDG' });
   };
 
-  /** NAV (approach = false) or APR (approach = true). */
-  const pressNavOrApr = (approach: boolean) => {
+  const pressNav = () => {
     const crossTrack = deps.gpsCrossTrack();
     // Needs an active GPS course; otherwise the key does nothing (Table 7-1, note **).
     if (crossTrack === null) return;
     const s = store.get();
     const selected = s.fdActive && (s.lateralMode === 'GPS' || s.lateralArmed === 'GPS');
-    if (selected && s.approach === approach) {
+    if (selected) {
       // Deselect: an active GPS mode reverts to ROL; an armed one is cancelled.
       store.set(
         s.lateralMode === 'GPS'
-          ? { ...defaultLateral(deps.aircraft()), lateralArmed: null, approach: false }
-          : { lateralArmed: null, approach: false }
+          ? { ...defaultLateral(deps.aircraft()), lateralArmed: null }
+          : { lateralArmed: null }
       );
       return;
     }
     ensureFlightDirector();
     if (store.get().lateralMode === 'GPS' || Math.abs(crossTrack) < CDI_ONE_DOT_NM) {
-      store.set({ lateralMode: 'GPS', lateralArmed: null, approach });
+      store.set({ lateralMode: 'GPS', lateralArmed: null });
     } else {
-      store.set({ lateralArmed: 'GPS', approach });
+      store.set({ lateralArmed: 'GPS' });
     }
   };
 
@@ -310,9 +306,9 @@ export function createAutopilot(deps: AutopilotDeps) {
         store.set({ airspeedReference: reference, selectedAirspeed: reference });
         break;
       }
+      // Table 7-2 lists NOSE UP/DN for PIT, VS and FLC only, and Working Title's ALT mode takes
+      // no input: they do nothing in ALT and ALTS.
       case 'ALT':
-        store.set({ altitudeReference: s.altitudeReference + dir * ALT_STEP_FT });
-        break;
       case 'ALTS':
         break;
     }
@@ -350,8 +346,10 @@ export function createAutopilot(deps: AutopilotDeps) {
     if (isKey(e, 'AP')) pressAp();
     else if (isKey(e, 'FD')) pressFd();
     else if (isKey(e, 'AFCS_HDG')) pressHdg();
-    else if (isKey(e, 'AFCS_NAV')) pressNavOrApr(false);
-    else if (isKey(e, 'APR')) pressNavOrApr(true);
+    else if (isKey(e, 'AFCS_NAV')) pressNav();
+    // APR arms approach modes only for a loaded approach, and the database has none. Like the
+    // Working Title NXi, the key then only turns the flight director on.
+    else if (isKey(e, 'APR')) ensureFlightDirector();
     else if (isKey(e, 'NOSE_UP')) pressNose(1);
     else if (isKey(e, 'NOSE_DN')) pressNose(-1);
     else {
@@ -382,10 +380,10 @@ export function createAutopilot(deps: AutopilotDeps) {
       if (crossTrack === null) {
         // Loss of the GPS course: an active GPS mode reverts to ROL with the wings rolled level.
         if (s.lateralMode === 'GPS') {
-          Object.assign(patch, { lateralMode: 'ROL', rollReference: 0, approach: false });
+          Object.assign(patch, { lateralMode: 'ROL', rollReference: 0 });
           patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
         }
-        if (s.lateralArmed) Object.assign(patch, { lateralArmed: null, approach: false });
+        if (s.lateralArmed) Object.assign(patch, { lateralArmed: null });
       } else if (s.lateralArmed === 'GPS' && Math.abs(crossTrack) < CDI_ONE_DOT_NM) {
         Object.assign(patch, { lateralMode: 'GPS', lateralArmed: null });
         patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
@@ -406,23 +404,14 @@ export function createAutopilot(deps: AutopilotDeps) {
     if (Object.keys(patch).length) store.set(patch);
   };
 
-  /** Leaves GPS mode for HDG on the given heading (after the final waypoint). */
-  const revertToHeading = (heading: number) =>
-    store.set({
-      lateralMode: 'HDG',
-      lateralArmed: null,
-      approach: false,
-      selectedHeading: Math.round(normalize360(heading)) % 360,
-    });
-
-  return { store, handle, update, revertToHeading };
+  return { store, handle, update };
 }
 
 export type Autopilot = ReturnType<typeof createAutopilot>;
 
 /**
- * Whether the selected altitude is close enough to start capturing it: within the level-off
- * distance for the present vertical speed while moving toward it, or within 50 ft.
+ * Whether the selected altitude is close enough to start capturing it: within |VS| / 6 ft while
+ * moving toward it (Working Title's APAltCapDirector), or within the 20 ft ALT capture band.
  */
 export function altsCaptureDue(errorFt: number, verticalSpeed: number): boolean {
   if (Math.abs(errorFt) < ALT_CAPTURE_FT) return true;
