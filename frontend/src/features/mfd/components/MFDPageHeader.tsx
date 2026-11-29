@@ -3,6 +3,8 @@ import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { currentGroup } from '../../../avionics/mfd/mfd';
 import { useFlightData } from '../../../avionics/telemetry';
+import { useActiveLeg } from '../../../avionics/hooks';
+import { formatDuration } from '../../../utils/timeUtils';
 import { formatMetric } from '../../../utils/metricUtils';
 import '../styles/MFDPageHeader.css';
 
@@ -14,8 +16,12 @@ export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
   const snapshot = useFlightData();
   const groupLabel = useStore(mfd.store, currentGroup);
 
-  const gs = snapshot ? Math.round(snapshot.airSpeed.speed) : null;
-  const trk = snapshot ? Math.round(snapshot.attitude.yaw) : null;
+  const leg = useActiveLeg();
+
+  const gs = snapshot ? Math.round(snapshot.groundTrack.groundSpeed) : null;
+  const trk = snapshot ? Math.round(snapshot.groundTrack.track) % 360 : null;
+  const dtk = leg ? Math.round(leg.dtk) % 360 : null;
+  const ete = leg?.ete != null ? formatDuration(leg.ete) : null;
 
   return (
     <div className="mfd-page-header">
@@ -31,7 +37,7 @@ export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
 
           <div className="nav-metric">
             <span className="nav-label">DTK</span>
-            <span className="nav-value">{formatMetric(null, '°', 3)}</span>
+            <span className="nav-value">{formatMetric(dtk, '°', 3)}</span>
           </div>
 
           <div className="nav-metric">
@@ -41,7 +47,7 @@ export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
 
           <div className="nav-metric">
             <span className="nav-label">ETE</span>
-            <span className="nav-value">{formatMetric(null, '', 5, '_', '__:__')}</span>
+            <span className="nav-value">{formatMetric(ete, '', 5, '_', '__:__')}</span>
           </div>
         </div>
 

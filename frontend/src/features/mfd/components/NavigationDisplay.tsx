@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState, useLayoutEffect } from 'react';
 import Map, { Source, Layer } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useFlightData } from '../../../avionics/telemetry';
-import { useFlightPlan } from '../../../avionics/fms/flightPlan';
+import { useActiveWaypointIndex, useFlightPlan } from '../../../avionics/fms/flightPlan';
 import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { mapRangeNM } from '../../../avionics/mfd/mfd';
@@ -45,6 +45,7 @@ const COMPASS_SCALE = 0.75;
 const NavigationDisplay: React.FC = () => {
   const snapshot = useFlightData();
   const flightPlan = useFlightPlan();
+  const activeIndex = useActiveWaypointIndex();
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -108,16 +109,16 @@ const NavigationDisplay: React.FC = () => {
     if (!flightPlan || flightPlan.length < 2 || !snapshot) return null;
     return flightPlanToGeoJSON(
       {
-        activeLegIndex: snapshot.activeWaypointIndex,
+        activeLegIndex: activeIndex,
         waypoints: flightPlan,
       },
       snapshot.position
     );
-  }, [flightPlan, snapshot]);
+  }, [flightPlan, activeIndex, snapshot]);
 
   const latitude = snapshot?.position?.latitude ?? 0;
   const longitude = snapshot?.position?.longitude ?? 0;
-  const track = snapshot?.attitude?.yaw ?? 0;
+  const track = snapshot?.groundTrack.track ?? 0;
   const mapBearing = -track;
 
   const centerX = containerSize.width / 2;

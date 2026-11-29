@@ -1,6 +1,7 @@
 package com.miro.aviation.service;
 
-import com.miro.aviation.model.*;
+import com.miro.aviation.model.FlightSnapshot;
+import com.miro.aviation.model.PlaybackProgress;
 import com.miro.aviation.utils.CsvFlightLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,7 @@ import java.util.List;
  */
 @Component
 @Scope("prototype") // Create new instance for each client
-public class RecordedFlightDataProvider implements FlightDataProvider {
+public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
 
     private static final Logger logger = LoggerFactory.getLogger(RecordedFlightDataProvider.class);
     private final Clock clock;
@@ -39,26 +40,6 @@ public class RecordedFlightDataProvider implements FlightDataProvider {
     }
 
     @Override
-    public Attitude getAttitude() {
-        return flightData.get(index).getAttitude();
-    }
-
-    @Override
-    public Altitude getAltitude() {
-        return flightData.get(index).getAltitude();
-    }
-
-    @Override
-    public AirSpeed getSpeed() {
-        return flightData.get(index).getAirSpeed();
-    }
-
-    @Override
-    public Position getPosition() {
-        return flightData.get(index).getPosition();
-    }
-
-    @Override
     public PlaybackProgress getProgress() {
         if (flightData.isEmpty()) return null;
         
@@ -70,26 +51,15 @@ public class RecordedFlightDataProvider implements FlightDataProvider {
             index,
             flightData.size(),
             roundedPercentage,
-            flightData.get(0).getTimestamp(),
-            flightData.get(flightData.size() - 1).getTimestamp()
+            flightData.get(0).timestamp(),
+            flightData.get(flightData.size() - 1).timestamp()
         );
     }
 
     @Override
     public FlightSnapshot getCurrentSnapshot() {
         if (flightData == null || flightData.isEmpty()) return null;
-        FlightSnapshot snapshot = flightData.get(index);
-        
-        // Return a copy with current progress metadata
-        return new FlightSnapshot(
-            snapshot.getTimestamp(),
-            snapshot.getAttitude(),
-            snapshot.getAltitude(),
-            snapshot.getAirSpeed(),
-            getProgress(),
-            snapshot.getPosition(),
-                0
-        );
+        return flightData.get(index).withProgress(getProgress());
     }
     
     public void initialize(String resourcePath) {
@@ -118,6 +88,7 @@ public class RecordedFlightDataProvider implements FlightDataProvider {
      * When paused, it continuously slides the schedule forward to 'freeze' the 
      * relative progress within the current sample interval.
      */
+    @Override
     public void tick() {
         if (flightData.isEmpty() || index >= flightData.size() - 1) return;
 
@@ -150,7 +121,7 @@ public class RecordedFlightDataProvider implements FlightDataProvider {
 
         FlightSnapshot current = flightData.get(index);
         FlightSnapshot next = flightData.get(index + 1);
-        long deltaMillis = next.getTimestamp() - current.getTimestamp();
+        long deltaMillis = next.timestamp() - current.timestamp();
 
         this.nextAdvanceTime = lastAdvanceTime + (long) (deltaMillis / speedMultiplier);
     }
@@ -163,6 +134,7 @@ public class RecordedFlightDataProvider implements FlightDataProvider {
         calculateNextAdvanceTime();
     }
 
+    @Override
     public void setPaused(boolean paused) {
         this.paused = paused;
     }
@@ -200,6 +172,7 @@ public class RecordedFlightDataProvider implements FlightDataProvider {
      * If playback is active, it re-anchors 'lastAdvanceTime' to preserve the 
      * current relative progress within the active sample interval at the new speed.
      */
+    @Override
     public void setSpeedMultiplier(double multiplier) {
         if (!flightData.isEmpty() && index < flightData.size() - 1) {
             long now = clock.millis();

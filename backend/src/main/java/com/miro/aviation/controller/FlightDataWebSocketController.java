@@ -1,7 +1,7 @@
 package com.miro.aviation.controller;
 
+import com.miro.aviation.model.AutopilotTargets;
 import com.miro.aviation.model.FlightSnapshot;
-import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.service.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +17,6 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.List;
 
 @Controller
 public class FlightDataWebSocketController {
@@ -82,31 +81,17 @@ public class FlightDataWebSocketController {
         }
 
         userProviders.put(sessionId, provider);
-        
-        // BROADCAST the initial flight plan for the new provider
-        broadcastFlightPlan(sessionId, provider);
     }
 
-    @MessageMapping("/updateFlightPlan")
-    public void updateFlightPlan(List<NavPoint> newWaypoints, SimpMessageHeaderAccessor headerAccessor) {
-        String sessionId = headerAccessor.getSessionId();
-        FlightDataProvider provider = userProviders.get(sessionId);
-        
-        if (provider != null) {
-            logger.info("Updating Flight Plan for session: {} with {} waypoints", sessionId, newWaypoints.size());
-            provider.updateFlightPlan(newWaypoints);
-            // Synchronize frontend immediately
-            broadcastFlightPlan(sessionId, provider);
+    /**
+     * Autopilot targets from the cockpit. Only the simulator follows them; a recorded flight
+     * plays back what actually happened and ignores them.
+     */
+    @MessageMapping("/autopilot")
+    public void setAutopilotTargets(AutopilotTargets targets, SimpMessageHeaderAccessor headerAccessor) {
+        if (userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
+            steerable.setAutopilotTargets(targets);
         }
-    }
-
-    private void broadcastFlightPlan(String sessionId, FlightDataProvider provider) {
-        messagingTemplate.convertAndSendToUser(
-            sessionId, 
-            "/queue/flightPlan", 
-            provider.getFlightPlan(), 
-            createHeaders(sessionId)
-        );
     }
 
     @EventListener
@@ -144,9 +129,8 @@ public class FlightDataWebSocketController {
     @MessageMapping("/seek")
     public void seek(Map<String, Double> payload, SimpMessageHeaderAccessor headerAccessor) {
         String sessionId = headerAccessor.getSessionId();
-        FlightDataProvider provider = userProviders.get(sessionId);
-        if (provider != null) {
-            provider.setSeek(payload.get("percentage"));
+        if (userProviders.get(sessionId) instanceof SeekableFlightDataProvider seekable) {
+            seekable.setSeek(payload.get("percentage"));
         }
     }
 }

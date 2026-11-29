@@ -1,101 +1,86 @@
 package com.miro.aviation.service;
 
-import com.miro.aviation.model.AirSpeed;
-import com.miro.aviation.model.Altitude;
-import com.miro.aviation.model.Attitude;
+import com.miro.aviation.model.AutopilotTargets;
 import com.miro.aviation.model.FlightSnapshot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class SimulatedFlightDataProviderTest {
 
+    private static final Instant START = Instant.parse("2026-01-01T12:00:00Z");
+
     private SimulatedFlightDataProvider provider;
-    private AttitudeSimulatorService attitudeSim;
-    private AltitudeSimulatorService altitudeSim;
-    private AirspeedSimulatorService speedSim;
 
     @BeforeEach
     void setUp() {
-        attitudeSim = mock(AttitudeSimulatorService.class);
-        altitudeSim = mock(AltitudeSimulatorService.class);
-        speedSim = mock(AirspeedSimulatorService.class);
-        
-        provider = new SimulatedFlightDataProvider(attitudeSim, altitudeSim, speedSim);
+        provider = new SimulatedFlightDataProvider(Clock.fixed(START, ZoneOffset.UTC));
     }
 
     @Test
-    void shouldReturnNullProgressForSimulatedFlight() {
-        // Simulated flights are continuous and don't have a "length",
-        // so they should return null for progress metadata.
-        assertNull(provider.getProgress(), "Simulated flights should not provide playback progress");
-    }
-
-    @Test
-    void shouldReturnSnapshotWithDataFromSimulators() {
-        Attitude expectedAttitude = new Attitude(1.0, 2.0, 3.0);
-        Altitude expectedAltitude = new Altitude(10000.0, 29.92);
-        AirSpeed expectedSpeed = new AirSpeed(150.0);
-
-        when(attitudeSim.getCurrentAttitude()).thenReturn(expectedAttitude);
-        when(altitudeSim.getCurrentAltitude()).thenReturn(expectedAltitude);
-        when(speedSim.getCurrentAirSpeed()).thenReturn(expectedSpeed);
-
+    void shouldStartAirborneNearHelsinkiAtCruiseSettings() {
         FlightSnapshot snapshot = provider.getCurrentSnapshot();
 
-        assertEquals(expectedAttitude, snapshot.getAttitude());
-        assertEquals(expectedAltitude, snapshot.getAltitude());
-        assertEquals(expectedSpeed, snapshot.getAirSpeed());
-        assertTrue(snapshot.getTimestamp() > 0);
-        
-        verify(attitudeSim).getCurrentAttitude();
-        verify(altitudeSim).getCurrentAltitude();
-        verify(speedSim).getCurrentAirSpeed();
+        assertEquals(START.toEpochMilli(), snapshot.timestamp());
+        assertEquals(3000.0, snapshot.altitude().altitude());
+        assertEquals(110.0, snapshot.airSpeed().indicated());
+        assertEquals(40.0, snapshot.attitude().heading());
+        assertEquals(60.3172, snapshot.position().latitude());
+        assertNull(snapshot.progress(), "The simulator has no playback timeline");
     }
 
     @Test
-    void tickShouldAdvanceAllSubSimulators() {
+    void tickShouldAdvanceTimeAndMoveTheAircraft() {
         provider.tick();
+        FlightSnapshot snapshot = provider.getCurrentSnapshot();
 
-        // Tick should advance all simulator services once with default multiplier 1.0
-        verify(attitudeSim, times(1)).tick(1.0);
-        verify(altitudeSim, times(1)).tick(1.0);
-        verify(speedSim, times(1)).tick(1.0);
+        assertEquals(START.toEpochMilli() + 50, snapshot.timestamp());
+        assertTrue(snapshot.position().latitude() > 60.3172, "Heading 040 moves north-east");
+        assertTrue(snapshot.position().longitude() > 24.9633);
     }
 
     @Test
     void tickShouldRespectPause() {
         provider.setPaused(true);
         provider.tick();
+        FlightSnapshot snapshot = provider.getCurrentSnapshot();
 
-        // Sub-simulators should NOT be ticked when paused
-        verify(attitudeSim, never()).tick(anyDouble());
-        verify(altitudeSim, never()).tick(anyDouble());
-        verify(speedSim, never()).tick(anyDouble());
+        assertEquals(START.toEpochMilli(), snapshot.timestamp());
+        assertEquals(60.3172, snapshot.position().latitude());
     }
 
     @Test
     void tickShouldRespectSpeedMultiplier() {
-        double customSpeed = 4.0;
-        provider.setSpeedMultiplier(customSpeed);
+        provider.setSpeedMultiplier(4.0);
         provider.tick();
-
-        // Tick should pass the multiplier as deltaTime
-        verify(attitudeSim).tick(customSpeed);
-        verify(altitudeSim).tick(customSpeed);
-        verify(speedSim).tick(customSpeed);
+        assertEquals(START.toEpochMilli() + 200, provider.getCurrentSnapshot().timestamp());
     }
 
     @Test
-    void timestampShouldStopAdvancingWhenPaused() {
-        FlightSnapshot snap1 = provider.getCurrentSnapshot();
-        
-        provider.setPaused(true);
-        provider.tick();
-        
-        FlightSnapshot snap2 = provider.getCurrentSnapshot();
-        
-        assertEquals(snap1.getTimestamp(), snap2.getTimestamp(), "Timestamp should not advance while paused");
+    void shouldFlyTowardAutopilotTargets() {
+        provider.setAutopilotTargets(new AutopilotTargets(90, 4000, 110));
+        for (int i = 0; i < 20 * 60; i++) provider.tick(); // one simulated minute
+
+        FlightSnapshot snapshot = provider.getCurrentSnapshot();
+        assertEquals(90.0, snapshot.attitude().heading(), 1.0);
+        assertTrue(snapshot.altitude().altitude() > 3500, "Should be climbing toward 4000 ft");
+    }
+
+    @Test
+    void shouldBeDeterministic() {
+        SimulatedFlightDataProvider other = new SimulatedFlightDataProvider(Clock.fixed(START, ZoneOffset.UTC));
+        AutopilotTargets targets = new AutopilotTargets(200, 2500, 95);
+        provider.setAutopilotTargets(targets);
+        other.setAutopilotTargets(targets);
+        for (int i = 0; i < 500; i++) {
+            provider.tick();
+            other.tick();
+        }
+        assertEquals(provider.getCurrentSnapshot(), other.getCurrentSnapshot());
     }
 }

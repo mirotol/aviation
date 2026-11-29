@@ -29,11 +29,11 @@ class RecordedFlightDataProviderTest {
         FlightSnapshot snapshot = provider.getCurrentSnapshot();
 
         assertNotNull(snapshot);
-        assertEquals(100, snapshot.getAirSpeed().getSpeed());
+        assertEquals(100, snapshot.groundTrack().groundSpeed());
         
         // Ensure position data is carried through to the snapshot
-        assertNotNull(snapshot.getPosition());
-        assertEquals(60.3172, snapshot.getPosition().getLatitude());
+        assertNotNull(snapshot.position());
+        assertEquals(60.3172, snapshot.position().latitude());
     }
 
     @Test
@@ -59,11 +59,11 @@ class RecordedFlightDataProviderTest {
         
         // Seek to 200% -> should cap at last row
         provider.setSeek(2.0);
-        assertEquals(300, provider.getCurrentSnapshot().getAirSpeed().getSpeed());
+        assertEquals(300, provider.getCurrentSnapshot().groundTrack().groundSpeed());
         
         // Seek to -50% -> should cap at first row
         provider.setSeek(-0.5);
-        assertEquals(100, provider.getCurrentSnapshot().getAirSpeed().getSpeed());
+        assertEquals(100, provider.getCurrentSnapshot().groundTrack().groundSpeed());
     }
 
     @Test
@@ -75,7 +75,7 @@ class RecordedFlightDataProviderTest {
         testClock.advance(Duration.ofMillis(1100));
         provider.tick();
 
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should have advanced to the second row");
     }
 
@@ -92,7 +92,7 @@ class RecordedFlightDataProviderTest {
         testClock.advance(Duration.ofSeconds(10));
         provider.tick(); // Logic shifts the timeline forward
         
-        assertEquals(100, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), "Should stay at row 1 while paused");
+        assertEquals(100, provider.getCurrentSnapshot().groundTrack().groundSpeed(), "Should stay at row 1 while paused");
 
         // 3. Unpause
         provider.setPaused(false);
@@ -101,7 +101,7 @@ class RecordedFlightDataProviderTest {
         testClock.advance(Duration.ofMillis(600));
         provider.tick();
         
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should advance to row 2 after unpausing and waiting the remaining delta");
     }
 
@@ -123,7 +123,7 @@ class RecordedFlightDataProviderTest {
         testClock.advance(Duration.ofMillis(300));
         provider.tick();
         
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should have advanced because mid-way speed change shortened the remaining wait");
     }
 
@@ -134,12 +134,12 @@ class RecordedFlightDataProviderTest {
         // Advance to row 2
         testClock.advance(Duration.ofMillis(1500));
         provider.tick();
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed());
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed());
 
         // Reset
         provider.reset();
         
-        assertEquals(100, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(100, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "After reset, we should be back at the first row");
     }
 
@@ -152,7 +152,7 @@ class RecordedFlightDataProviderTest {
         testClock.advance(Duration.ofMillis(600));
         provider.tick();
         
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should have advanced because of 2x speed multiplier");
     }
 
@@ -165,7 +165,7 @@ class RecordedFlightDataProviderTest {
         testClock.advance(Duration.ofSeconds(10));
         provider.tick();
         
-        assertEquals(100, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(100, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should not have moved because simulation is paused");
     }
 
@@ -199,17 +199,17 @@ class RecordedFlightDataProviderTest {
         
         // Seek to 50% (should be index 1 if there are 3 rows: 0.5 * 2 = 1.0)
         provider.setSeek(0.5);
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should have jumped to middle row (200 speed)");
             
         // Seek to 100% (index 2)
         provider.setSeek(1.0);
-        assertEquals(300, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(300, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should have jumped to last row (300 speed)");
 
         // Seek back to 0% (index 0)
         provider.setSeek(0.0);
-        assertEquals(100, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(100, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should have jumped back to first row (100 speed)");
     }
 
@@ -225,7 +225,7 @@ class RecordedFlightDataProviderTest {
         provider.tick();
         
         // 3. Verify it moved to index 1
-        assertEquals(200, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Should advance to row 2 normally after seeking to row 1");
     }
 
@@ -245,7 +245,7 @@ class RecordedFlightDataProviderTest {
         provider.tick();
         
         // 4. Verify we advanced to the second row (Speed 200)
-        assertEquals(200.0, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200.0, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Playback multiplier should have been preserved from the pre-initialization call");
     }
 
@@ -268,7 +268,7 @@ class RecordedFlightDataProviderTest {
         provider.tick();
         
         // 5. Verify we advanced
-        assertEquals(200.0, provider.getCurrentSnapshot().getAirSpeed().getSpeed(), 
+        assertEquals(200.0, provider.getCurrentSnapshot().groundTrack().groundSpeed(), 
             "Playback multiplier should have been preserved from when we were at the end of the flight");
     }
 }

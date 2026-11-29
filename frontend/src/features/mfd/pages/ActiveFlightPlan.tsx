@@ -2,14 +2,19 @@ import React, { useState } from 'react';
 import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useInputLayer } from '../../../avionics/hooks';
-import { editFlightPlan, flightPlanStore, useFlightPlan } from '../../../avionics/fms/flightPlan';
+import {
+  editFlightPlan,
+  flightPlanStore,
+  legData,
+  useActiveWaypointIndex,
+  useFlightPlan,
+} from '../../../avionics/fms/flightPlan';
 import {
   buildRows,
   createFlightPlanEditor,
   FplColumn,
   FplRow,
 } from '../../../avionics/fms/flightPlanEditor';
-import { useFlightData } from '../../../avionics/telemetry';
 import { NavPoint } from '../../../providers/WebSocketContext';
 import { WaypointInfoPopup } from '../components/WaypointInfoPopup';
 import { DuplicateSelectionPopup } from '../components/DuplicateSelectionPopup';
@@ -37,7 +42,8 @@ export const ActiveFlightPlan: React.FC = () => {
 
   const state = useStore(editor.store, (s) => s);
   const flightPlan = useFlightPlan();
-  const activeWaypointIndex = useFlightData()?.activeWaypointIndex ?? -1;
+  const activeWaypointIndex = useActiveWaypointIndex();
+  const legs = legData(flightPlan);
 
   const rows = buildRows(flightPlan);
   const cursorRow = Math.min(state.row, rows.length - 1);
@@ -71,12 +77,22 @@ export const ActiveFlightPlan: React.FC = () => {
     if (waypoint) ident = isOrigin ? 'Runway' : waypoint.ident;
     // The origin line shows no course or distance.
     const showLegData = !isOrigin;
+    // Leg into this waypoint; empty entry lines have none yet.
+    const leg = row.planIndex !== undefined ? legs[row.planIndex] : null;
 
     return (
       <div key={`${row.kind}-${index}`} className={classes.trim()}>
         <span className={cellClass(index, 'ident')}>{ident}</span>
-        <span className={cellClass(index, 'dtk')}>{showLegData ? '---°' : ''}</span>
-        <span className={cellClass(index, 'dis')}>{showLegData ? '---NM' : ''}</span>
+        <span className={cellClass(index, 'dtk')}>
+          {showLegData
+            ? leg
+              ? `${String(Math.round(leg.dtk) % 360).padStart(3, '0')}°`
+              : '---°'
+            : ''}
+        </span>
+        <span className={cellClass(index, 'dis')}>
+          {showLegData ? (leg ? `${leg.distance.toFixed(1)}NM` : '---NM') : ''}
+        </span>
         <span className={cellClass(index, 'alt')}></span>
       </div>
     );

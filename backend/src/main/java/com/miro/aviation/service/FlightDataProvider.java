@@ -1,75 +1,23 @@
 package com.miro.aviation.service;
 
-import com.miro.aviation.model.AirSpeed;
-import com.miro.aviation.model.Altitude;
-import com.miro.aviation.model.Attitude;
-import com.miro.aviation.model.*;
-import java.util.List;
+import com.miro.aviation.model.FlightSnapshot;
 
+/**
+ * A source of aircraft state for one cockpit session: the simulator or a recorded flight.
+ *
+ * <p>The provider is the "aircraft and its sensors". Avionics logic (flight plan, waypoint
+ * sequencing, autopilot modes) lives in the cockpit frontend.</p>
+ */
 public interface FlightDataProvider {
 
-    Attitude getAttitude();
+    /** Advances the data by one scheduler tick (50 ms of real time, scaled by the speed multiplier). */
+    void tick();
 
-    Altitude getAltitude();
-
-    AirSpeed getSpeed();
-
-    Position getPosition();
-
-    //TODO: Extend with more statistics
-
+    /** The current state, or {@code null} if there is no data. */
     FlightSnapshot getCurrentSnapshot();
 
-    /**
-     * @return The current sequence of waypoints for this flight.
-     */
-    default List<NavPoint> getFlightPlan() {
-        return List.of();
-    }
+    void setPaused(boolean paused);
 
-    /**
-     * Updates the sequence of waypoints for this session.
-     */
-    default void updateFlightPlan(List<NavPoint> waypoints) {
-        // providers may override
-    }
-
-    /**
-     * @return The index of the waypoint currently being flown toward.
-     */
-    default int getActiveWaypointIndex() {
-        return 0;
-    }
-
-    default void tick() {
-        // providers may override
-    }
-
-    /**
-     * Pause or resume the data generation/playback.
-     */
-    default void setPaused(boolean paused) {
-        // providers may override
-    }
-
-    /**
-     * Set the speed factor for the simulation or playback.
-     */
-    default void setSpeedMultiplier(double multiplier) {
-        // providers may override
-    }
-
-    /**
-     * @return progress metadata if applicable (Recorded), or null (Simulated).
-     */
-    default PlaybackProgress getProgress() {
-        return null;
-    }
-
-    /**
-     * Jump to a specific position in the recorded flight
-     */
-    default void setSeek(double percentage) {
-        // providers may override
-    }
+    /** Playback or simulation speed, e.g. 2.0 runs twice as fast as real time. */
+    void setSpeedMultiplier(double multiplier);
 }

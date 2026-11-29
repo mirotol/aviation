@@ -3,8 +3,7 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { WebSocketContext } from './WebSocketContext';
 import { setSnapshot } from '../avionics/telemetry';
-import { setLocalFlightPlan } from '../avionics/fms/flightPlan';
-import { setCommandSender } from '../avionics/link';
+import { notifyChannelReset, setCommandSender } from '../avionics/link';
 
 interface WebSocketProviderProps {
   children: ReactNode;
@@ -70,11 +69,6 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
           setSnapshot(JSON.parse(message.body));
         });
 
-        client.subscribe('/user/queue/flightPlan', (message) => {
-          const plan = JSON.parse(message.body);
-          setLocalFlightPlan(plan);
-        });
-
         // Initial sync on connection
         const current = stateRef.current;
         client.publish({
@@ -89,6 +83,8 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
           destination: '/app/speed',
           body: JSON.stringify({ speed: current.speed }),
         });
+        // The backend started a fresh provider for this session: resend autopilot targets etc.
+        notifyChannelReset();
       },
       onDisconnect: () => {
         setIsConnected(false);
@@ -125,11 +121,11 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
           speed: stateRef.current.speed,
         }),
       });
+      // A new provider starts with default state: resend autopilot targets etc.
+      notifyChannelReset();
     }
     setActiveProvider(provider);
     if (fileName) setSelectedFlight(fileName);
-    // Clear old flight plan when switching to avoid visual artifacts
-    setLocalFlightPlan(null);
   }, []);
 
   const setPaused = useCallback((paused: boolean) => {

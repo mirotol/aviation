@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { useWebSocket } from '../../../hooks/useWebSocket';
-import { clearFlightPlan, editFlightPlan, useFlightPlan } from '../../../avionics/fms/flightPlan';
+import {
+  clearFlightPlan,
+  editFlightPlan,
+  useActiveWaypointIndex,
+  useFlightPlan,
+} from '../../../avionics/fms/flightPlan';
 import { useFlightData } from '../../../avionics/telemetry';
 import { useAvailableFlights } from '../../playback/hooks/useAvailableFlights';
 import { formatZuluTime } from '../../../utils/timeUtils';
@@ -16,7 +21,7 @@ export default function InfoPanel() {
   const [showJson, setShowJson] = useState(false);
   const { availableFlights } = useAvailableFlights();
 
-  const activeWaypointIndex = snapshot?.activeWaypointIndex ?? -1;
+  const activeWaypointIndex = useActiveWaypointIndex();
 
   const handleLoadPreset = (name: string) => {
     const preset = FLIGHT_PLAN_PRESETS[name];
@@ -124,7 +129,7 @@ export default function InfoPanel() {
             </div>
             <div className="data-row">
               <span>Airspeed</span>
-              <span className="data-value">{snapshot.airSpeed.speed.toFixed(1)} KT</span>
+              <span className="data-value">{snapshot.airSpeed.indicated.toFixed(1)} KT</span>
             </div>
             <div className="data-row">
               <span>Pitch</span>

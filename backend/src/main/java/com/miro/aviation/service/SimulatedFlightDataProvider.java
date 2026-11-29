@@ -1,104 +1,69 @@
 package com.miro.aviation.service;
 
-import com.miro.aviation.model.*;
+import com.miro.aviation.model.AutopilotTargets;
+import com.miro.aviation.model.FlightSnapshot;
+import com.miro.aviation.model.Position;
+import com.miro.aviation.simulation.FlightModel;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Clock;
 
+/**
+ * A simulated Cessna 172S that flies wherever the cockpit's autopilot commands.
+ *
+ * <p>It starts airborne just after departing Helsinki-Vantaa (EFHK), climbing out on runway
+ * heading 040 at 3,000 ft and 110 KIAS.</p>
+ */
 @Component
-@Scope("prototype") // // Create new instance for each client
-public class SimulatedFlightDataProvider implements FlightDataProvider {
+@Scope("prototype") // A new aircraft for each client
+public class SimulatedFlightDataProvider implements SteerableFlightDataProvider {
 
-    private final AttitudeSimulatorService attitudeSim;
-    private final AltitudeSimulatorService altitudeSim;
-    private final AirspeedSimulatorService speedSim;
+    static final Position START_POSITION = new Position(60.3172, 24.9633);
+    static final double START_ALTITUDE_FT = 3000;
+    static final double START_IAS_KT = 110;
+    static final double START_HEADING_DEG = 40;
+    static final double STANDARD_PRESSURE_INHG = 29.92;
+    static final long TICK_MILLIS = 50;
 
-    private List<NavPoint> waypoints = new ArrayList<>();
-    private int activeWaypointIndex = 0;
+    private final FlightModel model =
+            new FlightModel(START_POSITION, START_ALTITUDE_FT, START_IAS_KT, START_HEADING_DEG);
 
-    // For now, let's keep simulated position at Helsinki Airport (EFHK)
-    private double currentLat = 60.3172;
-    private double currentLon = 24.9633;
-
+    private long simulatedTime;
     private double speedMultiplier = 1.0;
-    private long simulatedTime; // Internal clock for the simulation
-
     private boolean paused = false;
 
-    public SimulatedFlightDataProvider(
-            AttitudeSimulatorService attitudeSim,
-            AltitudeSimulatorService altitudeSim,
-            AirspeedSimulatorService speedSim) {
-        this.attitudeSim = attitudeSim;
-        this.altitudeSim = altitudeSim;
-        this.speedSim = speedSim;
-        this.simulatedTime = System.currentTimeMillis();
+    public SimulatedFlightDataProvider(Clock clock) {
+        this.simulatedTime = clock.millis();
     }
 
     @Override
-    public List<NavPoint> getFlightPlan() {
-        return new ArrayList<>(waypoints);
-    }
-
-    @Override
-    public void updateFlightPlan(List<NavPoint> waypoints) {
-        this.waypoints = new ArrayList<>(waypoints);
-        // Reset active index always on update
-        this.activeWaypointIndex = 0;
-    }
-
-    @Override
-    public int getActiveWaypointIndex() {
-        return activeWaypointIndex;
+    public void tick() {
+        if (paused) return;
+        double dtMillis = TICK_MILLIS * speedMultiplier;
+        simulatedTime += (long) dtMillis;
+        model.step(dtMillis / 1000.0);
     }
 
     @Override
     public FlightSnapshot getCurrentSnapshot() {
         return new FlightSnapshot(
                 simulatedTime,
-                getAttitude(),
-                getAltitude(),
-                getSpeed(),
-                null,
-                getPosition(),
-                activeWaypointIndex
-        );
+                model.attitude(),
+                model.altitude(STANDARD_PRESSURE_INHG),
+                model.airSpeed(),
+                model.groundTrack(),
+                model.position(),
+                null);
     }
 
     @Override
-    public Attitude getAttitude() {
-        return attitudeSim.getCurrentAttitude();
+    public void setAutopilotTargets(AutopilotTargets targets) {
+        model.setTargets(targets);
     }
 
-    @Override
-    public Altitude getAltitude() {
-        return altitudeSim.getCurrentAltitude();
-    }
-
-    @Override
-    public AirSpeed getSpeed() {
-        return speedSim.getCurrentAirSpeed();
-    }
-
-    @Override
-    public Position getPosition() {
-        return new Position(currentLat, currentLon);
-    }
-
-    @Override
-    public void tick() {
-        if (paused) {
-            return;
-        }
-
-        // Advance the simulation clock by the standard tick (50ms) scaled by speed
-        simulatedTime += (long) (50 * speedMultiplier);
-
-        attitudeSim.tick(speedMultiplier);
-        altitudeSim.tick(speedMultiplier);
-        speedSim.tick(speedMultiplier);
+    public AutopilotTargets getAutopilotTargets() {
+        return model.getTargets();
     }
 
     @Override

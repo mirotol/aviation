@@ -8,14 +8,20 @@ export interface PlaybackProgress {
   endTime: number;
 }
 
+/** One sample of aircraft state from the backend (see FlightSnapshot.java). */
 export interface FlightSnapshot {
+  /** Epoch milliseconds (simulation or recording time). */
   timestamp: number;
-  attitude: { pitch: number; roll: number; yaw: number };
-  altitude: { altitude: number; kollsmanPressure: number };
-  airSpeed: { speed: number };
+  /** Degrees; heading is true, 0–360. */
+  attitude: { pitch: number; roll: number; heading: number };
+  /** Feet MSL, inHg, feet per minute. */
+  altitude: { altitude: number; kollsmanPressure: number; verticalSpeed: number };
+  /** Knots. */
+  airSpeed: { indicated: number; trueAirspeed: number };
+  /** Movement over the ground: knots and degrees true. */
+  groundTrack: { groundSpeed: number; track: number };
   position: { latitude: number; longitude: number };
   progress: PlaybackProgress | null;
-  activeWaypointIndex: number;
 }
 
 export interface NavPoint {

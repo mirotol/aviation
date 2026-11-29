@@ -15,6 +15,7 @@ class AviationApplicationTests {
     void mainMethodStartsApplication() {
         // This explicitly calls the main method to satisfy code coverage.
         // It's a "smoke test" for the entry point.
-        AviationApplication.main(new String[] {});
+        // A random free port, so the test doesn't clash with a locally running backend on 8080.
+        AviationApplication.main(new String[] {"--server.port=0"});
     }
 }
