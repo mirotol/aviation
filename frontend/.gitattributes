@@ -1,18 +1,5 @@
 # Auto-normalize text files
-* text=auto
-
-# TypeScript / JavaScript files
-*.ts text eol=crlf
-*.tsx text eol=crlf
-*.js text eol=crlf
-*.jsx text eol=crlf
-
-# CSS/HTML
-*.css text eol=crlf
-*.html text eol=crlf
-
-# JSON should remain LF
-*.json text eol=lf
+* text=auto eol=lf
 
 # Images / binaries
 *.png binary

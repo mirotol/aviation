@@ -1,0 +1,220 @@
+.attitude-container {
+  --roll-scale-top: 40%;
+  position: relative;
+  flex-grow: 1;
+  height: 768px;
+  background: var(--bg-black);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.horizon-layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3000px;
+  height: 3000px;
+  /* Centering: half of width/height */
+  margin-top: -1500px;
+  margin-left: -1500px;
+  transition: transform 0.1s linear;
+}
+
+.sky {
+  height: 50%;
+  background: linear-gradient(to bottom, var(--sky-color-top), var(--sky-color-bottom));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.ground {
+  height: 50%;
+  background: linear-gradient(to bottom, var(--ground-color-top), var(--ground-color-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.horizon-line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--text-bright);
+}
+
+.pitch-ladder {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* Ensure the container itself has no size so children center relative to the 50%/50% point */
+  width: 0;
+  height: 0;
+  z-index: 15;
+}
+
+.pitch-line {
+  position: absolute;
+  /* Use transform to center the line content based on its own width */
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.pitch-line-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px; /* Reduced gap for cleaner look */
+  width: 500px;
+}
+
+.line-bar-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.line-bar-container.major {
+  width: 140px;
+}
+
+.line-bar-tick {
+  width: 2px;
+  height: 12px;
+  background-color: var(--text-bright);
+}
+
+.line-bar {
+  background-color: var(--text-bright) !important;
+  height: 2px;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+}
+
+.major .line-bar {
+  flex-grow: 1;
+  height: 2px;
+}
+.mid .line-bar {
+  width: 60px;
+  height: 2px;
+}
+.minor .line-bar {
+  width: 30px;
+  height: 1.5px;
+}
+
+.line-label {
+  color: var(--text-bright);
+  font-size: 1.2rem;
+  font-weight: 700;
+  width: 35px;
+  text-align: center;
+  line-height: 1;
+  text-shadow: 1px 1px 2px black;
+}
+
+.line-label.left {
+  text-align: right;
+}
+.line-label.right {
+  text-align: left;
+}
+
+.aircraft-symbol {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 250px;
+  height: 100px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aircraft-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.aircraft-shape {
+  fill: var(--instrument-yellow);
+  stroke: black;
+  stroke-width: 1.5px;
+}
+
+.roll-indicator {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200px;
+  height: 40px;
+  z-index: 30;
+}
+
+/* Center the roll scale and pointer around the absolute center of the display */
+.roll-scale {
+  position: absolute;
+  top: var(--roll-scale-top);
+  left: 50%;
+  transform: translate(-50%, -50%); /* Crucial: center the container itself */
+  width: 600px;
+  height: 600px;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.roll-scale-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The Sky Pointer needs to match the same radius (140px) */
+.roll-pointer-container {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  transition: transform 0.1s linear;
+}
+
+/* SVG styling using variables */
+.roll-arc-path,
+.roll-tick-line {
+  stroke: var(--text-bright);
+  stroke-linecap: round;
+}
+
+.zero-index-triangle {
+  fill: var(--text-bright);
+  stroke: black;
+  stroke-width: 1px;
+}
+
+.sky-pointer-triangle {
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.5));
+}
+
+/* Ensure the horizon line is also visible */
+.horizon-line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: var(--text-bright);
+  z-index: 5;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Pitch Ladder Lines */
+.line-bar {
+  background: var(--text-bright) !important; /* Force the variable */
+}

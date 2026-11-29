@@ -1,0 +1,41 @@
+.display-viewport {
+  flex-grow: 1;
+  background: #000;
+  overflow: hidden;
+  position: relative;
+  /* Border for an engraved look */
+  border: 4px solid #060606;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+/* Glass/anti-reflective coating effect overlay */
+.display-viewport::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.05) 0%, transparent 70%);
+  z-index: 2100; /* Highest layer - glass reflection */
+}
+
+.display-dimmer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 2000; /* Above all content including menus */
+  background-color: transparent;
+  transition: background-color 0.1s ease-out;
+}
+
+.efis-pfd .display-viewport,
+.efis-mfd .display-viewport {
+  width: 1024px;
+  height: 768px;
+}

@@ -1,0 +1,133 @@
+.mfd-page-header {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  padding: 0 40px;
+  background: #000;
+  color: #fff;
+  box-sizing: border-box;
+}
+
+.header-section {
+  display: flex;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.header-section.left {
+  flex: 1;
+  align-items: center;
+}
+
+.header-section.center {
+  flex: 2;
+  flex-direction: column;
+  border-left: 4px solid #333;
+  border-right: 4px solid #333;
+}
+
+.header-section.right {
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.center-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  flex: 1; /* 50 / 50 split */
+  box-sizing: border-box;
+}
+
+.center-row.top {
+  justify-content: center;
+  gap: 20px;
+}
+
+.center-row.bottom {
+  justify-content: center;
+  border-top: 4px solid #333; /* perfectly aligned divider */
+}
+
+.engine-data-summary .label {
+  color: var(--text-dim);
+  font-size: 12px;
+  margin-right: 5px;
+}
+
+.engine-data-summary .value {
+  color: var(--text-bright);
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.page-title {
+  color: var(--universal-cyan);
+  font-size: 20px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.page-indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.group-label {
+  font-size: 12px;
+  color: var(--primary-color);
+  font-weight: bold;
+}
+
+.dots {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.dot {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.dot.active {
+  color: var(--aviation-green);
+}
+
+/* NAV METRICS (GS / DTK / TRK / ETE) */
+.nav-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.nav-label {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.nav-value {
+  color: var(--universal-magenta);
+  font-weight: bold;
+}
+
+.nav-value-main {
+  font-size: 18px;
+}
+
+.nav-value-unit {
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+/* Angular units (°, °T, °M) → raised */
+.nav-value-unit.degree {
+  vertical-align: super;
+  font-size: 14px;
+}
