@@ -3,7 +3,15 @@ import { InputRouter } from './core/inputRouter';
 import { createDisplaySettings } from './displaySettings';
 import { createPfd } from './pfd/pfd';
 import { createMfd } from './mfd/mfd';
-import { AutopilotTargets, commandedTargets, createAutopilot, targetsDiffer } from './autopilot';
+import {
+  AircraftState,
+  AutopilotTargets,
+  commandedTargets,
+  createAutopilot,
+  FlightDirectorCommand,
+  flightDirectorCommand,
+  targetsDiffer,
+} from './autopilot';
 import {
   activeLegInfo,
   flightPlanStore,
@@ -11,7 +19,7 @@ import {
   WAYPOINT_ARRIVAL_NM,
 } from './fms/flightPlan';
 import { telemetryStore } from './telemetry';
-import { createAirData, pressureAltitudeFor } from './airData';
+import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
 import { courseGuidance, createCdi, interceptHeading } from './cdi';
 import { onChannelReset, sendCommand } from './link';
 
@@ -35,8 +43,8 @@ export const pfd = createPfd(routers.PFD, {
 export const mfd = createMfd(routers.MFD);
 
 export const autopilot = createAutopilot({
-  currentHeading: () => telemetryStore.get().snapshot?.attitude.heading ?? null,
-  hasActiveWaypoint: () => !!flightPlanStore.get().waypoints?.length,
+  aircraft: () => aircraftState(),
+  gpsCrossTrack: () => gpsGuidance()?.crossTrack ?? null,
 });
 
 // HDG/ALT/CRS/BARO knobs and AFCS keys work from either bezel. The CDI sits above air data so
@@ -68,23 +76,50 @@ function currentActiveLeg() {
   return activeLegInfo(flightPlanStore.get(), snapshot.position, snapshot.groundTrack.groundSpeed);
 }
 
-/**
- * The heading NAV mode flies: the bearing to the active waypoint, or in OBS mode a heading that
- * joins and tracks the selected course through it.
- */
-function navHeading(): number | null {
+/** The aircraft as the flight director sees it: indicated altitude, airspeed and attitude. */
+export function aircraftState(): AircraftState | null {
+  const snapshot = telemetryStore.get().snapshot;
+  if (!snapshot) return null;
+  return {
+    altitude: indicatedAltitude(snapshot.altitude.altitude, airData.store.get().baroInHg),
+    verticalSpeed: snapshot.altitude.verticalSpeed,
+    airspeed: snapshot.airSpeed.indicated,
+    trueAirspeed: snapshot.airSpeed.trueAirspeed,
+    pitch: snapshot.attitude.pitch,
+    roll: snapshot.attitude.roll,
+    heading: snapshot.attitude.heading,
+  };
+}
+
+/** The GPS course the CDI shows (the FMS leg, or the OBS course), or null without one. */
+function gpsGuidance() {
   const snapshot = telemetryStore.get().snapshot;
   const leg = currentActiveLeg();
   if (!snapshot || !leg) return null;
-  const cdiState = cdi.store.get();
-  if (!cdiState.obsActive) return leg.bearing;
-  const guidance = courseGuidance(leg, cdiState, snapshot.position);
+  return courseGuidance(leg, cdi.store.get(), snapshot.position);
+}
+
+/**
+ * The heading GPS mode flies: the bearing to the active waypoint, or in OBS mode a heading that
+ * joins and tracks the selected course through it.
+ */
+export function navHeading(): number | null {
+  const leg = currentActiveLeg();
+  const guidance = gpsGuidance();
+  if (!leg || !guidance) return null;
+  if (!cdi.store.get().obsActive) return leg.bearing;
   return interceptHeading(guidance.course, guidance.crossTrack);
+}
+
+/** The Command Bars' attitude, or null with the flight director off or no telemetry. */
+export function flightDirectorCue(): FlightDirectorCommand | null {
+  const aircraft = aircraftState();
+  return aircraft ? flightDirectorCommand(autopilot.store.get(), aircraft, navHeading()) : null;
 }
 
 function syncAutopilot() {
   if (!telemetryStore.get().snapshot) return;
-  const commanded = commandedTargets(autopilot.store.get(), navHeading());
+  const commanded = commandedTargets(autopilot.store.get(), navHeading(), aircraftState());
   // The selected altitude is what the altimeter should read; the aircraft flies pressure altitude.
   const targets = {
     ...commanded,
@@ -115,7 +150,7 @@ function onTelemetry() {
   const leg = currentActiveLeg();
   const atLastWaypoint = !!plan.waypoints && next === plan.waypoints.length - 1;
   if (
-    autopilot.store.get().lateralMode === 'NAV' &&
+    autopilot.store.get().lateralMode === 'GPS' &&
     !cdi.store.get().obsActive &&
     atLastWaypoint &&
     leg &&
@@ -124,6 +159,7 @@ function onTelemetry() {
     autopilot.revertToHeading(snapshot.attitude.heading);
   }
 
+  autopilot.update(); // ALTS/ALT and GPS captures, flashing annunciations
   syncAutopilot();
 }
 
@@ -141,11 +177,9 @@ cdi.store.subscribe(() => {
   syncAutopilot();
 });
 flightPlanStore.subscribe(() => {
-  // Without a plan there is nothing for NAV mode to follow, and OBS mode has no waypoint.
-  if (!flightPlanStore.get().waypoints?.length) {
-    cdi.cancelObs();
-    if (autopilot.store.get().lateralMode === 'NAV') autopilot.store.set({ lateralMode: 'HDG' });
-  }
+  // Without a plan OBS mode has no waypoint, and GPS mode reverts to ROL (autopilot.update).
+  if (!flightPlanStore.get().waypoints?.length) cdi.cancelObs();
+  autopilot.update();
   syncAutopilot();
 });
 onChannelReset(() => {

@@ -1,5 +1,8 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
+import { autopilot } from '../../../avionics/cockpit';
+import { verticalSpeedReferenceBug } from '../../../avionics/autopilot';
+import { useStore } from '../../../avionics/core/store';
 import '../styles/VerticalSpeedIndicator.css';
 
 /** Full-scale vertical speed shown on the fixed scale, feet per minute. */
@@ -17,9 +20,20 @@ export default function VerticalSpeedIndicator() {
   const shown = Math.max(-FULL_SCALE_FPM, Math.min(FULL_SCALE_FPM, verticalSpeed));
   const pointerOffset = -(shown / 1000) * PX_PER_1000_FPM;
   const digits = Math.abs(verticalSpeed) > 100 ? Math.round(verticalSpeed / 50) * 50 : null;
+  const reference = useStore(autopilot.store, verticalSpeedReferenceBug);
+  const referenceOffset =
+    reference === null
+      ? 0
+      : -(Math.max(-FULL_SCALE_FPM, Math.min(FULL_SCALE_FPM, reference)) / 1000) * PX_PER_1000_FPM;
 
   return (
     <div className="vsi-container">
+      {reference !== null && (
+        <>
+          <div className="vsi-reference">{reference}</div>
+          <div className="vsi-reference-bug" style={{ top: `calc(50% + ${referenceOffset}px)` }} />
+        </>
+      )}
       <div className="vsi-scale">
         {SCALE_MARKS.map((fpm) => {
           const major = fpm % 1000 === 0;

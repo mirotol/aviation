@@ -1,6 +1,7 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { airData } from '../../../avionics/cockpit';
+import { airData, autopilot } from '../../../avionics/cockpit';
+import { airspeedReferenceBug } from '../../../avionics/autopilot';
 import { useStore } from '../../../avionics/core/store';
 import { TREND_SECONDS } from '../../../avionics/airData';
 import { AIRSPEED_BANDS, VNE_KT, VSPEED_BUGS } from '../../../avionics/aircraft';
@@ -22,6 +23,7 @@ const TAPE_MIN_KT = 20;
 export default function AirSpeedTape() {
   const snapshot = useFlightData();
   const trendKtPerSec = useStore(airData.store, (s) => s.airspeedTrendKtPerSec);
+  const reference = useStore(autopilot.store, airspeedReferenceBug);
   const speed = snapshot?.airSpeed.indicated ?? 0;
   const tas = snapshot?.airSpeed.trueAirspeed ?? 0;
 
@@ -39,8 +41,14 @@ export default function AirSpeedTape() {
   return (
     <div className="tape-container airspeed-tape-container">
       <div className="indicator-header">
-        <span className="mode">IAS</span>
-        <span className="unit">KT</span>
+        {reference === null ? (
+          <>
+            <span className="mode">IAS</span>
+            <span className="unit">KT</span>
+          </>
+        ) : (
+          <span className="airspeed-reference">{reference}KT</span>
+        )}
       </div>
       <div className="tape-window">
         <div
@@ -87,6 +95,14 @@ export default function AirSpeedTape() {
                 {bug.label}
               </div>
             )
+          )}
+          {reference !== null && (
+            <div
+              className="airspeed-reference-bug"
+              style={{
+                bottom: `${Math.min(Math.max(reference, minVisible), maxVisible) * PX_PER_KT}px`,
+              }}
+            />
           )}
         </div>
 

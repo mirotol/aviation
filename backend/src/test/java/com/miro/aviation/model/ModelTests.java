@@ -1,5 +1,6 @@
 package com.miro.aviation.model;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,6 +19,22 @@ class ModelTests {
         assertEquals("airport", np.getType());
         assertEquals(10.0, np.getLatitude());
         assertEquals(20.0, np.getLongitude());
+    }
+
+    @Test
+    void autopilotTargetsWithoutAVerticalModeFlyToTheAltitude() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        AutopilotTargets legacy = mapper.readValue(
+                "{\"heading\":90,\"altitude\":4000,\"airspeed\":110}", AutopilotTargets.class);
+        assertEquals(AutopilotTargets.VerticalMode.ALTITUDE, legacy.vertical());
+        assertNull(legacy.bank());
+
+        AutopilotTargets vs = mapper.readValue(
+                "{\"heading\":90,\"altitude\":4000,\"airspeed\":110,\"bank\":null,"
+                        + "\"vertical\":\"VERTICAL_SPEED\",\"verticalSpeed\":-500,\"pitch\":null}",
+                AutopilotTargets.class);
+        assertEquals(AutopilotTargets.VerticalMode.VERTICAL_SPEED, vs.vertical());
+        assertEquals(-500.0, vs.verticalSpeed());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.miro.aviation.simulation;
 
 import com.miro.aviation.model.AutopilotTargets;
+import com.miro.aviation.model.AutopilotTargets.VerticalMode;
 import com.miro.aviation.model.Position;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +13,15 @@ class FlightModelTest {
 
     private static FlightModel model(double headingDeg) {
         return new FlightModel(EFHK, 3000, 110, headingDeg);
+    }
+
+    private static AutopilotTargets vertical(VerticalMode mode, double altitude, double airspeed,
+                                             Double verticalSpeed, Double pitch) {
+        return new AutopilotTargets(0, altitude, airspeed, null, mode, verticalSpeed, pitch);
+    }
+
+    private static double vs(FlightModel model) {
+        return model.altitude(29.92).verticalSpeed();
     }
 
     private static void fly(FlightModel model, double seconds) {
@@ -87,6 +97,67 @@ class FlightModelTest {
         double eastNm = (model.position().longitude() - EFHK.longitude())
                 * 60 * Math.cos(Math.toRadians(EFHK.latitude()));
         assertEquals(110 * 1.06, eastNm, 1.0);
+    }
+
+    @Test
+    void holdsACommandedBankInsteadOfTurningToTheHeading() {
+        FlightModel model = model(0);
+        model.setTargets(new AutopilotTargets(0, 3000, 110, 15.0, null, null, null));
+        fly(model, 10);
+        assertEquals(15.0, model.attitude().roll(), 1e-9);
+        assertTrue(model.attitude().heading() > 10, "Keeps turning right");
+
+        model.setTargets(new AutopilotTargets(0, 3000, 110, 40.0, null, null, null));
+        assertEquals(FlightModel.MAX_ROLL_HOLD_DEG, model.getTargets().bank());
+    }
+
+    @Test
+    void holdsAVerticalSpeedWithinWhatTheAircraftCanClimb() {
+        FlightModel model = model(0);
+        model.setTargets(vertical(VerticalMode.VERTICAL_SPEED, 3000, 110, -1200.0, null));
+        fly(model, 20);
+        assertEquals(-1200.0, vs(model), 1e-9, "Does not level off at the altitude target");
+
+        model.setTargets(vertical(VerticalMode.VERTICAL_SPEED, 3000, 110, 1500.0, null));
+        fly(model, 20);
+        assertEquals(FlightModel.MAX_CLIMB_FPM, vs(model), 1e-9);
+
+        model.setTargets(vertical(VerticalMode.VERTICAL_SPEED, 3000, 110, -5000.0, null));
+        assertEquals(FlightModel.MIN_COMMANDED_VS_FPM, model.getTargets().verticalSpeed());
+    }
+
+    @Test
+    void holdsAPitchAttitude() {
+        FlightModel model = model(0);
+        model.setTargets(vertical(VerticalMode.PITCH, 3000, 110, null, 4.0));
+        fly(model, 20);
+        assertEquals(4.0, model.pitch(), 0.05);
+        assertTrue(vs(model) > 300 && vs(model) < FlightModel.MAX_CLIMB_FPM, "Climbs, was " + vs(model));
+
+        model.setTargets(vertical(VerticalMode.PITCH, 3000, 110, null, 40.0));
+        assertEquals(FlightModel.MAX_PITCH_DEG, model.getTargets().pitch());
+    }
+
+    @Test
+    void flightLevelChangeClimbsWithAvailablePowerAndLevelsAtTheTarget() {
+        FlightModel model = model(0);
+        model.setTargets(vertical(VerticalMode.FLIGHT_LEVEL_CHANGE, 4000, 110, null, null));
+        fly(model, 30);
+        assertEquals(FlightModel.flcClimbFpm(110), vs(model), 1e-9);
+        assertTrue(FlightModel.flcClimbFpm(110) < FlightModel.flcClimbFpm(FlightModel.VY_KT), "Best climb at Vy");
+
+        fly(model, 600);
+        assertEquals(4000.0, model.altitude(29.92).altitude(), 5.0);
+    }
+
+    @Test
+    void flightLevelChangeDescendsFasterAtHigherAirspeeds() {
+        FlightModel model = model(0);
+        model.setTargets(vertical(VerticalMode.FLIGHT_LEVEL_CHANGE, 1000, 130, null, null));
+        fly(model, 30);
+        assertEquals(130.0, model.airSpeed().indicated(), 1e-9);
+        assertEquals(-FlightModel.flcDescentFpm(130), vs(model), 1e-9);
+        assertTrue(FlightModel.flcDescentFpm(130) > FlightModel.flcDescentFpm(90));
     }
 
     @Test

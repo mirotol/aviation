@@ -1,0 +1,431 @@
+import {
+  afcsAnnunciation,
+  AircraftState,
+  altsCaptureDue,
+  AP_DISCONNECT_FLASH_MS,
+  AutopilotTargets,
+  commandedTargets,
+  createAutopilot,
+  flightDirectorCommand,
+  INITIAL_AUTOPILOT,
+  rollHoldReference,
+  targetsDiffer,
+  TRANSITION_FLASH_MS,
+} from '../autopilot';
+import { BezelEvent, KeyId } from '../core/bezel';
+
+const LEVEL: AircraftState = {
+  altitude: 3000,
+  verticalSpeed: 0,
+  airspeed: 110,
+  trueAirspeed: 117,
+  pitch: 2,
+  roll: 0,
+  heading: 123.6,
+};
+
+/** An autopilot wired to a fake aircraft, GPS course and clock the test can change. */
+function setup(aircraft: AircraftState | null = { ...LEVEL }, crossTrack: number | null = null) {
+  const env = { aircraft, crossTrack, now: 1_000 };
+  const ap = createAutopilot({
+    aircraft: () => env.aircraft,
+    gpsCrossTrack: () => env.crossTrack,
+    now: () => env.now,
+  });
+  const press = (key: KeyId, display: 'PFD' | 'MFD' = 'MFD') =>
+    ap.handle({ type: 'key', display, key });
+  const fly = (patch: Partial<AircraftState>) => {
+    env.aircraft = { ...(env.aircraft ?? LEVEL), ...patch };
+    ap.update();
+  };
+  const state = () => ap.store.get();
+  const annunciation = () => afcsAnnunciation(state());
+  return { ap, env, press, fly, state, annunciation };
+}
+
+const turn = (knob: 'HDG' | 'ALT', ring: 'outer' | 'inner', dir: 'inc' | 'dec'): BezelEvent => ({
+  type: 'knobTurn',
+  display: 'MFD',
+  knob,
+  ring,
+  dir,
+});
+
+describe('autopilot knobs', () => {
+  it('turns the heading bug one degree per click and wraps through north', () => {
+    const { ap, state } = setup();
+    ap.store.set({ selectedHeading: 359 });
+    ap.handle(turn('HDG', 'outer', 'inc'));
+    expect(state().selectedHeading).toBe(0);
+    ap.handle(turn('HDG', 'inner', 'dec'));
+    expect(state().selectedHeading).toBe(359);
+  });
+
+  it('syncs the heading bug to the current heading when HDG is pushed', () => {
+    const { ap, state } = setup();
+    ap.handle({ type: 'knobPush', display: 'MFD', knob: 'HDG' });
+    expect(state().selectedHeading).toBe(124);
+  });
+
+  it('sets altitude in thousands with the large knob and hundreds with the small one', () => {
+    const { ap, state } = setup();
+    ap.handle(turn('ALT', 'outer', 'inc'));
+    ap.handle(turn('ALT', 'inner', 'inc'));
+    expect(state().selectedAltitude).toBe(INITIAL_AUTOPILOT.selectedAltitude + 1100);
+    for (let i = 0; i < 10; i++) ap.handle(turn('ALT', 'outer', 'dec'));
+    expect(state().selectedAltitude).toBe(0);
+  });
+});
+
+describe('flight director and autopilot engagement', () => {
+  it('starts with the autopilot and flight director off and an empty status box', () => {
+    const { state, annunciation } = setup();
+    expect(state().apEngaged).toBe(false);
+    expect(state().fdActive).toBe(false);
+    expect(annunciation()).toMatchObject({
+      lateralActive: null,
+      verticalActive: null,
+      autopilot: null,
+    });
+  });
+
+  it('FD turns the flight director on in ROL/PIT with ALTS armed, and off again', () => {
+    const { press, state, annunciation } = setup({ ...LEVEL, pitch: 3.2 });
+    press('FD');
+    expect(state().fdActive).toBe(true);
+    expect(state().pitchReference).toBe(3);
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'ROL',
+      verticalActive: 'PIT',
+      verticalArmed: 'ALTS',
+      autopilot: null,
+    });
+    press('FD', 'PFD');
+    expect(state().fdActive).toBe(false);
+    expect(annunciation().verticalActive).toBeNull();
+  });
+
+  it('AP engages with the flight director in ROL/PIT if it was off', () => {
+    const { press, state, annunciation } = setup();
+    press('AP');
+    expect(state()).toMatchObject({ apEngaged: true, fdActive: true });
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'ROL',
+      verticalActive: 'PIT',
+      autopilot: 'engaged',
+    });
+  });
+
+  it('AP engages in the flight director modes already selected', () => {
+    const { press, state } = setup();
+    press('AFCS_HDG');
+    press('AFCS_ALT');
+    press('AP');
+    expect(state()).toMatchObject({ lateralMode: 'HDG', verticalMode: 'ALT', apEngaged: true });
+  });
+
+  it('the FD key does nothing while the autopilot is engaged', () => {
+    const { press, state } = setup();
+    press('AP');
+    press('FD');
+    expect(state().fdActive).toBe(true);
+  });
+
+  it('AP disconnect flashes a yellow AP for five seconds and leaves the flight director on', () => {
+    const { press, env, fly, state, annunciation } = setup();
+    press('AP');
+    fly({ pitch: 4 });
+    press('AP');
+    expect(state()).toMatchObject({ apEngaged: false, fdActive: true, manualPitch: 4 });
+    expect(annunciation().autopilot).toBe('disconnected');
+
+    env.now += AP_DISCONNECT_FLASH_MS - 1;
+    fly({});
+    expect(annunciation().autopilot).toBe('disconnected');
+    env.now += 1;
+    fly({});
+    expect(annunciation().autopilot).toBeNull();
+  });
+});
+
+describe('lateral modes', () => {
+  it('HDG selects heading mode (turning the flight director on in PIT) and deselects to ROL', () => {
+    const { press, fly, state } = setup();
+    press('AFCS_HDG');
+    expect(state()).toMatchObject({ fdActive: true, lateralMode: 'HDG', verticalMode: 'PIT' });
+    fly({ roll: 15 });
+    press('AFCS_HDG');
+    expect(state()).toMatchObject({ lateralMode: 'ROL', rollReference: 15 });
+  });
+
+  it('ROL rolls wings level under 6° of bank and limits the bank to 22°', () => {
+    expect(rollHoldReference(5)).toBe(0);
+    expect(rollHoldReference(-12)).toBe(-12);
+    expect(rollHoldReference(30)).toBe(22);
+  });
+
+  it('NAV needs an active GPS course', () => {
+    const { press, state } = setup(LEVEL, null);
+    press('AFCS_NAV');
+    expect(state().fdActive).toBe(false);
+  });
+
+  it('NAV captures GPS within one dot, and pressing it again reverts to ROL', () => {
+    const { press, state, annunciation } = setup(LEVEL, 0.4);
+    press('AFCS_NAV');
+    expect(annunciation()).toMatchObject({ lateralActive: 'GPS', verticalActive: 'PIT' });
+    press('AFCS_NAV');
+    expect(state().lateralMode).toBe('ROL');
+  });
+
+  it('NAV arms GPS more than a dot off course and captures it with a flash', () => {
+    const { press, env, fly, state, annunciation } = setup(LEVEL, 3);
+    press('AFCS_HDG');
+    press('AFCS_NAV');
+    expect(annunciation()).toMatchObject({ lateralArmed: 'GPS', lateralActive: 'HDG' });
+
+    env.crossTrack = 0.9;
+    fly({});
+    expect(annunciation()).toMatchObject({
+      lateralArmed: null,
+      lateralActive: 'GPS',
+      lateralFlashing: true,
+    });
+    env.now += TRANSITION_FLASH_MS;
+    fly({});
+    expect(state().lateralFlashUntil).toBe(0);
+  });
+
+  it('pressing NAV while GPS is armed disarms it', () => {
+    const { press, state } = setup(LEVEL, 3);
+    press('AFCS_NAV');
+    expect(state().lateralArmed).toBe('GPS');
+    press('AFCS_NAV');
+    expect(state()).toMatchObject({ lateralArmed: null, lateralMode: 'ROL' });
+  });
+
+  it('APR selects the GPS approach mode, shown as GPS, with no glidepath to arm', () => {
+    const { press, state, annunciation } = setup(LEVEL, 0);
+    press('APR');
+    expect(state()).toMatchObject({ lateralMode: 'GPS', approach: true });
+    expect(annunciation()).toMatchObject({ lateralActive: 'GPS', verticalArmed: 'ALTS' });
+    press('AFCS_NAV'); // NAV takes over from APR rather than deselecting it
+    expect(state()).toMatchObject({ lateralMode: 'GPS', approach: false });
+    press('AFCS_NAV');
+    expect(state().lateralMode).toBe('ROL');
+  });
+
+  it('losing the GPS course reverts GPS to ROL with the wings level', () => {
+    const { press, env, fly, state } = setup({ ...LEVEL, roll: 15 }, 0);
+    press('AFCS_NAV');
+    env.crossTrack = null;
+    fly({});
+    expect(state()).toMatchObject({ lateralMode: 'ROL', rollReference: 0 });
+  });
+});
+
+describe('vertical modes', () => {
+  it('ALT holds the current altitude to the nearest 10 ft and deselects to PIT', () => {
+    const { press, state, annunciation } = setup({ ...LEVEL, altitude: 3456 });
+    press('AFCS_ALT');
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'ROL',
+      verticalActive: 'ALT',
+      verticalReference: '3460FT',
+      verticalArmed: null,
+    });
+    press('AFCS_ALT');
+    expect(state().verticalMode).toBe('PIT');
+  });
+
+  it('VS holds the current vertical speed to the nearest 100 fpm; NOSE UP/DN step 100 fpm', () => {
+    const { press, state, annunciation } = setup({ ...LEVEL, verticalSpeed: 460 });
+    press('VS');
+    expect(annunciation()).toMatchObject({
+      verticalActive: 'VS',
+      verticalReference: '↑500FPM',
+      verticalArmed: 'ALTS',
+    });
+    press('NOSE_UP');
+    expect(state().verticalSpeedReference).toBe(600);
+    for (let i = 0; i < 12; i++) press('NOSE_DN');
+    expect(annunciation().verticalReference).toBe('↓600FPM');
+    for (let i = 0; i < 30; i++) press('NOSE_UP');
+    expect(state().verticalSpeedReference).toBe(1500);
+  });
+
+  it('FLC holds the current airspeed; NOSE UP slows it and NOSE DN speeds it up by 1 kt', () => {
+    const { press, state, annunciation } = setup({ ...LEVEL, airspeed: 96.4 });
+    press('FLC');
+    expect(annunciation()).toMatchObject({ verticalActive: 'FLC', verticalReference: '96KT' });
+    press('NOSE_UP');
+    expect(state()).toMatchObject({ airspeedReference: 95, selectedAirspeed: 95 });
+    press('NOSE_DN');
+    press('NOSE_DN');
+    expect(state().airspeedReference).toBe(97);
+  });
+
+  it('NOSE UP/DN change the pitch reference by 0.5° within +20°/-15° in PIT', () => {
+    const { press, state } = setup();
+    press('FD');
+    press('NOSE_UP');
+    expect(state().pitchReference).toBe(2.5);
+    for (let i = 0; i < 60; i++) press('NOSE_UP');
+    expect(state().pitchReference).toBe(20);
+    for (let i = 0; i < 100; i++) press('NOSE_DN');
+    expect(state().pitchReference).toBe(-15);
+  });
+
+  it('NOSE UP/DN do nothing with the flight director off', () => {
+    const { press, state } = setup();
+    press('NOSE_UP');
+    expect(state()).toEqual(INITIAL_AUTOPILOT);
+  });
+
+  it('captures the selected altitude: ALTS armed, then ALTS active with ALT armed, then ALT', () => {
+    const { ap, press, env, fly, state, annunciation } = setup({ ...LEVEL, verticalSpeed: 500 });
+    ap.store.set({ selectedAltitude: 5000 });
+    press('VS');
+    fly({ altitude: 4000 });
+    expect(state().verticalMode).toBe('VS');
+
+    fly({ altitude: 4850 }); // 150 ft to go at 500 fpm: start the level-off
+    expect(annunciation()).toMatchObject({
+      verticalActive: 'ALTS',
+      verticalReference: '5000FT',
+      verticalArmed: 'ALT',
+      verticalFlashing: true,
+    });
+
+    env.now += 2_000;
+    fly({ altitude: 4960, verticalSpeed: 120 });
+    expect(annunciation()).toMatchObject({
+      verticalActive: 'ALT',
+      verticalReference: '5000FT',
+      verticalArmed: null,
+      verticalFlashing: true,
+    });
+    expect(state().altitudeReference).toBe(5000);
+  });
+
+  it('does not capture the selected altitude while moving away from it', () => {
+    expect(altsCaptureDue(400, -800)).toBe(false);
+    expect(altsCaptureDue(-200, -700)).toBe(true);
+    expect(altsCaptureDue(40, 0)).toBe(true);
+  });
+
+  it('turning the ALT knob during ALTS reverts to PIT with ALTS armed for the new altitude', () => {
+    const { ap, press, fly, state, annunciation } = setup({ ...LEVEL, verticalSpeed: 500 });
+    ap.store.set({ selectedAltitude: 4000 });
+    press('VS');
+    fly({ altitude: 3900, pitch: 4 });
+    expect(state().verticalMode).toBe('ALTS');
+    ap.handle(turn('ALT', 'outer', 'inc'));
+    expect(annunciation()).toMatchObject({ verticalActive: 'PIT', verticalArmed: 'ALTS' });
+    expect(state().pitchReference).toBe(4);
+  });
+
+  it('turning the ALT knob in ALT changes only the selected altitude', () => {
+    const { ap, press, state } = setup();
+    press('AFCS_ALT');
+    ap.handle(turn('ALT', 'outer', 'inc'));
+    expect(state()).toMatchObject({
+      verticalMode: 'ALT',
+      altitudeReference: 3000,
+      selectedAltitude: 4000,
+    });
+  });
+
+  it('VNV does nothing: there are no vertical profiles to fly', () => {
+    const { press, state } = setup();
+    expect(press('VNV')).toBe(false);
+    expect(state().fdActive).toBe(false);
+  });
+});
+
+describe('commanded targets', () => {
+  const engaged = { ...INITIAL_AUTOPILOT, apEngaged: true, fdActive: true };
+
+  it('with the autopilot off, keeps the wings level and the pitch it had', () => {
+    const off = { ...INITIAL_AUTOPILOT, manualPitch: 3 };
+    expect(commandedTargets(off, 75, LEVEL)).toMatchObject({
+      bank: 0,
+      vertical: 'PITCH',
+      pitch: 3,
+    });
+  });
+
+  it('flies the lateral mode: ROL bank, HDG bug, GPS navigation heading', () => {
+    const rol = { ...engaged, lateralMode: 'ROL' as const, rollReference: 12 };
+    expect(commandedTargets(rol, 75, LEVEL).bank).toBe(12);
+    const hdg = { ...engaged, lateralMode: 'HDG' as const };
+    expect(commandedTargets(hdg, 75, LEVEL)).toMatchObject({ heading: 40, bank: null });
+    const gps = { ...engaged, lateralMode: 'GPS' as const };
+    expect(commandedTargets(gps, 75, LEVEL).heading).toBe(75);
+    expect(commandedTargets(gps, null, LEVEL).heading).toBe(40);
+  });
+
+  it('flies the vertical mode', () => {
+    const at = (patch: Partial<typeof engaged>) =>
+      commandedTargets({ ...engaged, ...patch }, null, LEVEL);
+    expect(at({ verticalMode: 'PIT', pitchReference: 5 })).toMatchObject({
+      vertical: 'PITCH',
+      pitch: 5,
+    });
+    expect(at({ verticalMode: 'VS', verticalSpeedReference: -700 })).toMatchObject({
+      vertical: 'VERTICAL_SPEED',
+      verticalSpeed: -700,
+    });
+    expect(
+      at({ verticalMode: 'FLC', airspeedReference: 80, selectedAltitude: 6000 })
+    ).toMatchObject({ vertical: 'FLIGHT_LEVEL_CHANGE', airspeed: 80, altitude: 6000 });
+    expect(at({ verticalMode: 'ALTS', selectedAltitude: 6000 })).toMatchObject({
+      vertical: 'ALTITUDE',
+      altitude: 6000,
+    });
+    expect(at({ verticalMode: 'ALT', altitudeReference: 3460 })).toMatchObject({
+      vertical: 'ALTITUDE',
+      altitude: 3460,
+    });
+  });
+
+  it('ignores heading changes under half a degree when deciding to resend', () => {
+    const base: AutopilotTargets = {
+      heading: 359.9,
+      altitude: 3000,
+      airspeed: 110,
+      bank: null,
+      vertical: 'ALTITUDE',
+      verticalSpeed: null,
+      pitch: null,
+    };
+    expect(targetsDiffer(base, { ...base, heading: 0.2 })).toBe(false);
+    expect(targetsDiffer(base, { ...base, heading: 1 })).toBe(true);
+    expect(targetsDiffer(base, { ...base, altitude: 3100 })).toBe(true);
+    expect(targetsDiffer(base, { ...base, vertical: 'PITCH', pitch: 2 })).toBe(true);
+  });
+});
+
+describe('command bars', () => {
+  const fd = { ...INITIAL_AUTOPILOT, fdActive: true };
+
+  it('are hidden with the flight director off', () => {
+    expect(flightDirectorCommand(INITIAL_AUTOPILOT, LEVEL, null)).toBeNull();
+  });
+
+  it('bank toward the heading bug within 22° and pitch to the pitch reference', () => {
+    const hdg = { ...fd, lateralMode: 'HDG' as const, selectedHeading: 180, pitchReference: 5 };
+    expect(flightDirectorCommand(hdg, LEVEL, null)).toEqual({ pitch: 5, roll: 22 });
+    const nearly = { ...hdg, selectedHeading: 126 };
+    expect(flightDirectorCommand(nearly, LEVEL, null)!.roll).toBeCloseTo(3.6, 5);
+  });
+
+  it('pitch up for a climb in VS and down when faster than the FLC reference', () => {
+    const vs = { ...fd, verticalMode: 'VS' as const, verticalSpeedReference: 500 };
+    expect(flightDirectorCommand(vs, LEVEL, null)!.pitch).toBeGreaterThan(LEVEL.pitch + 1);
+    const flc = { ...fd, verticalMode: 'FLC' as const, airspeedReference: 100 };
+    expect(flightDirectorCommand(flc, LEVEL, null)!.pitch).toBeGreaterThan(LEVEL.pitch);
+    const fast = { ...flc, airspeedReference: 120 };
+    expect(flightDirectorCommand(fast, LEVEL, null)!.pitch).toBeLessThan(LEVEL.pitch);
+  });
+});
