@@ -11,7 +11,7 @@ export function useAvailableFlights() {
     if (fetchedRef.current) return; // Don't fetch again if we already started
     fetchedRef.current = true;
 
-    fetch('http://localhost:8080/api/flights')
+    fetch('/api/flights')
       .then((res) => res.json())
       .then((data) => {
         setAvailableFlights(data);
