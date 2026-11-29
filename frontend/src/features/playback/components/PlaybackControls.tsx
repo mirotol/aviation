@@ -48,45 +48,7 @@ export const PlaybackControls: React.FC = () => {
 
   return (
     <div className="playback-controls-container">
-      {/* Timeline Section */}
-      {hasProgress && (
-        <div className="timeline-container">
-          <span className="time-label">{formatZuluTime(snapshot.progress!.startTime)}</span>
-
-          <div className="slider-wrapper">
-            <div className="time-tooltip" style={{ left: `${progressPercent}%` }}>
-              {formatZuluTime(snapshot.timestamp, snapshot.progress!.startTime)}
-            </div>
-
-            <input
-              type="range"
-              className="timeline-slider"
-              style={{
-                background: `linear-gradient(to right, var(--primary-color) ${progressPercent}%, #222 ${progressPercent}%)`,
-              }}
-              min="0"
-              max="1"
-              step="0.0001"
-              value={displayPercentage}
-              onMouseDown={startDrag}
-              onTouchStart={startDrag}
-              onInput={(e) => setLocalPercentage(parseFloat(e.currentTarget.value))}
-              onChange={(e) => {
-                const val = parseFloat(e.target.value);
-                seek(val);
-                setLocalPercentage(null);
-              }}
-            />
-          </div>
-
-          <span className="time-label">
-            {formatZuluTime(snapshot.progress!.endTime, snapshot.progress!.startTime)}
-          </span>
-        </div>
-      )}
-
-      {/* Control Board */}
-      <div className="playback-card">
+      <div className="playback-bar">
         <button
           className={`control-btn play-pause ${isPaused ? 'is-paused' : 'is-playing'}`}
           onClick={() => setPaused(!isPaused)}
@@ -95,10 +57,50 @@ export const PlaybackControls: React.FC = () => {
           <span className="icon">{isPaused ? '▶' : '||'}</span>
         </button>
 
+        {/* Timeline */}
+        {hasProgress && (
+          <div className="timeline-container">
+            <span className="time-label">{formatZuluTime(snapshot.progress!.startTime)}</span>
+
+            <div className="slider-wrapper">
+              <div className="time-tooltip" style={{ left: `${progressPercent}%` }}>
+                {formatZuluTime(snapshot.timestamp, snapshot.progress!.startTime)}
+              </div>
+
+              <input
+                type="range"
+                className="timeline-slider"
+                aria-label="Timeline"
+                style={{
+                  background: `linear-gradient(to right, var(--primary-color) ${progressPercent}%, #222 ${progressPercent}%)`,
+                }}
+                min="0"
+                max="1"
+                step="0.0001"
+                value={displayPercentage}
+                onMouseDown={startDrag}
+                onTouchStart={startDrag}
+                onInput={(e) => setLocalPercentage(parseFloat(e.currentTarget.value))}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  seek(val);
+                  setLocalPercentage(null);
+                }}
+              />
+            </div>
+
+            <span className="time-label">
+              {formatZuluTime(snapshot.progress!.endTime, snapshot.progress!.startTime)}
+            </span>
+          </div>
+        )}
+
         <div className="divider" />
 
         <div className="speed-selector">
-          <span className="speed-label">Simulation Speed</span>
+          <span className="speed-label" title="Simulation speed">
+            Speed
+          </span>
           <div className="speed-options">
             {SPEED_OPTIONS.map((s) => (
               <button

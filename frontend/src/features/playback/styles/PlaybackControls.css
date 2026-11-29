@@ -1,54 +1,57 @@
+/* Docked row below the cockpit, so it never covers the instruments (see App.css). */
 .playback-controls-container {
-  /* Ensure the container is a flex column so timeline sits above the card */
+  flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  position: fixed;
-  bottom: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  width: 800px;
+  justify-content: center;
+  padding: 0 20px 14px;
+  transition: padding-right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.timeline-container,
-.playback-card {
+/* Keep clear of the open telemetry side panel, like the cockpit does. */
+.main-flight-deck.info-open .playback-controls-container {
+  padding-right: calc(var(--side-panel-width, 400px) + 20px);
+}
+
+/* One compact row: play/pause, timeline, speed. Full width only when there is a timeline to show. */
+.playback-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 1100px;
+  box-sizing: border-box;
+  padding: 8px 16px;
   background: var(--bg-dark);
   border: 1px solid var(--border-color);
   border-radius: 6px;
-  box-sizing: border-box;
-  backdrop-filter: blur(12px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
 
-.timeline-container {
-  padding: 12px 24px;
-  display: flex;
-  align-items: center;
-  gap: 20px;
+.playback-bar:has(.timeline-container) {
+  width: 100%;
 }
 
-.playback-card {
-  padding: 12px 32px;
+.timeline-container {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 30px;
+  gap: 14px;
 }
 
 .divider {
+  flex: none;
   width: 1px;
   height: 30px;
   background: var(--border-color);
 }
 
 .control-btn {
+  flex: none;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-dim); /* Default: Dimmed/Unlit */
-  width: 50px;
-  height: 50px;
+  width: 40px;
+  height: 40px;
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -80,9 +83,10 @@
 }
 
 .speed-selector {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
   color: #fff;
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -104,8 +108,8 @@
   border: 1px solid transparent; /* Keep a transparent border so size doesn't jump */
   border-right: 1px solid rgba(255, 255, 255, 0.05);
   color: var(--text-dim);
-  padding: 8px 0;
-  min-width: 62px;
+  padding: 6px 0;
+  min-width: 46px;
   cursor: pointer;
   font-size: 0.8rem;
   font-family: inherit;
@@ -150,7 +154,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 40px; /* Give it a fixed height for vertical centering */
+  height: 32px; /* Give it a fixed height for vertical centering */
 }
 
 .timeline-slider {
@@ -182,13 +186,13 @@
 
 .time-tooltip {
   position: absolute;
-  top: -25px; /* Adjust this to float above the slider correctly */
+  top: -26px; /* Float above the slider, over the cockpit's bottom margin */
   transform: translateX(-50%);
   background: var(--primary-color);
   color: white;
-  padding: 4px 12px;
+  padding: 3px 10px;
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -210,6 +214,7 @@
 }
 
 .time-label {
+  white-space: nowrap;
   color: var(--text-dim);
   font-size: 0.75rem;
   font-weight: 600;

@@ -1,20 +1,18 @@
 .cockpit-main {
-  /* Space kept clear around the panel: the telemetry toggle sits at the top right, the playback
-     controls float over the bottom, and the telemetry side panel slides in from the right. */
-  --cockpit-reserve-top: 64px;
-  --cockpit-reserve-bottom: 140px;
+  /* Space kept clear around the panel: the view switcher and telemetry toggle sit along the top,
+     and the telemetry side panel slides in from the right. The playback bar has its own row below. */
+  --cockpit-reserve-top: 52px;
+  --cockpit-reserve-bottom: 12px;
   --cockpit-reserve-side: 20px;
 
+  /* Fill what the toolbar rows leave, not the panel's size: useCockpitCamera fits the panel to it. */
   flex: 1 1 auto;
-  /* Size to the viewport, not to the panel: useFitScale scales the panel into this box. */
   min-width: 0;
-  height: 100vh;
+  min-height: 0;
   box-sizing: border-box;
-  overflow: hidden;
-  display: flex;
-  /* Center the instrument panel on the screen */
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  /* clip, not hidden: focusing a key on the unit out of view must not scroll the panel. */
+  overflow: clip;
   background: radial-gradient(circle at top, #1a1a1a 0%, #050505 100%);
   padding: var(--cockpit-reserve-top) var(--cockpit-reserve-side) var(--cockpit-reserve-bottom);
   transition: padding-right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
@@ -40,14 +38,19 @@
     0 100px 150px rgba(0, 0, 0, 0.9),
     0 0 100px rgba(0, 0, 0, 0.5),
     /* Ambient glow */ inset 0 1px 1px rgba(255, 255, 255, 0.1);
-  position: relative;
-  /* Keep the native pixel size in layout; the panel is shrunk only visually. */
-  flex: none;
-  /* --fit-scale is set by useFitScale. Scaling the panel as one unit keeps the instruments' fixed
-     pixel geometry consistent. The centered layout box may overflow the container; the scaled
-     result fits inside it. */
-  transform: scale(var(--fit-scale, 1));
-  transform-origin: center;
+
+  /* The panel keeps its native pixel size and is placed only by the camera transform, which
+     useCockpitCamera writes as --camera-x/-y/-scale. Out of flow, so it never sizes the container. */
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transform: translate(var(--camera-x, 0), var(--camera-y, 0)) scale(var(--camera-scale, 1));
+}
+
+/* Set after the first placement, so the camera glides between views but doesn't fly in on load. */
+.instrument-panel[data-camera-ready] {
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .instrument-panel::after {
@@ -58,4 +61,59 @@
   font-size: 8px;
   color: var(--bezel-light);
   letter-spacing: 1px;
+}
+
+.cockpit-unit {
+  position: relative;
+}
+
+/* The unit out of focus in a single view: dimmed, and one click brings it into view. It also keeps
+   stray clicks and wheel turns from reaching that unit's keys and knobs. Sizes are in panel pixels
+   and get scaled with it. */
+.cockpit-peek {
+  position: absolute;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  padding: 0 48px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(5, 5, 5, 0.72);
+  cursor: pointer;
+  animation: cockpit-peek-in 0.3s ease-out;
+  transition: background 0.2s;
+}
+
+/* The visible part of the peeking unit is its edge next to the focused one. */
+.cockpit-peek-mfd {
+  justify-content: flex-start;
+}
+
+.cockpit-peek-pfd {
+  justify-content: flex-end;
+}
+
+.cockpit-peek:hover {
+  background: rgba(5, 5, 5, 0.5);
+}
+
+.cockpit-peek-label {
+  font-family: inherit;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: var(--text-dim);
+  transition: color 0.2s;
+}
+
+.cockpit-peek:hover .cockpit-peek-label {
+  color: var(--primary-color);
+  text-shadow: var(--glow-text);
+}
+
+@keyframes cockpit-peek-in {
+  from {
+    opacity: 0;
+  }
 }

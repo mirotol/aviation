@@ -36,13 +36,13 @@
 
 .telemetry-toggle {
   position: absolute;
-  top: 20px;
+  top: 12px;
   right: 20px;
   z-index: 100;
 
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
-  padding: 8px 16px;
+  padding: 7px 16px;
   min-width: 160px;
 
   font-size: 0.7rem;
@@ -72,7 +72,9 @@
   flex-direction: column;
   height: 100vh;
   background-color: var(--bg-black);
-  overflow: hidden;
+  /* clip, not hidden: nothing may scroll this box, not even focus or scrollIntoView reaching for
+     the off-screen side panel or the display unit out of view. */
+  overflow: clip;
 }
 
 .main-flight-deck {
@@ -80,14 +82,14 @@
   --side-panel-width: 400px;
 
   flex-grow: 1;
-  display: flex;
+  min-height: 0;
   position: relative;
   width: 100%;
   height: 100%; /* Force it to fill the app-container */
 
-  /* Critical for centering the Cockpit vertically and horizontally */
-  align-items: center;
-  justify-content: center;
+  /* The cockpit takes whatever height the playback bar below it leaves. */
+  display: flex;
+  flex-direction: column;
 }
 
 .side-data-panel {
@@ -99,7 +101,7 @@
   width: var(--side-panel-width);
   background-color: var(--bg-dark); /* Using dark background variable */
   border-left: 1px solid var(--border-color);
-  padding: 80px 24px 24px;
+  padding: 64px 24px 24px;
   overflow-y: auto;
   box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(10px); /* Hardware glass effect */
