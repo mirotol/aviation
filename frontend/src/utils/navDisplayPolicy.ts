@@ -1,4 +1,9 @@
-export function shouldShowNavPoint(point: any, displayRangeNM: number): boolean {
+export function shouldShowNavPoint(
+  point: { type?: string } | null,
+  displayRangeNM: number
+): boolean {
+  if (!point) return false;
+
   if (point.type === 'large_airport' || point.type === 'medium_airport') {
     return true;
   }

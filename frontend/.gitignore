@@ -25,3 +25,6 @@ dist-ssr
 
 .env
 
+
+# TypeScript incremental build info
+*.tsbuildinfo

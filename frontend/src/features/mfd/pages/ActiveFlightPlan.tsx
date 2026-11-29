@@ -73,13 +73,9 @@ export const ActiveFlightPlan: React.FC = () => {
     );
   };
 
-  // Save cursor position when cursor is active
-  useEffect(() => {
-    if (cursorActive) {
-      setLastCursorPosition({ row: focusIndex, col: focusColumn });
-    }
-  }, [focusIndex, focusColumn, cursorActive]);
-
+  // TODO(menu-system refactor): this effect syncs popup state from other state. It should become
+  // explicit transitions in a plain-TS flight plan editor. Until then the lint exceptions below
+  // keep the existing (working) behaviour unchanged.
   useEffect(() => {
     if (showWaypointInfo && !showDuplicateSelection) {
       // If we are already displaying search results (e.g. from a duplicate selection)
@@ -125,6 +121,9 @@ export const ActiveFlightPlan: React.FC = () => {
         setIsExplicitlySelected(false);
       }
     }
+    // Intentionally not re-run when flightPlan/searchResults change: doing so would overwrite
+    // the user's in-progress search. See TODO above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showWaypointInfo, showDuplicateSelection, focusIndex, isExplicitlySelected]);
 
   const handleSearch = useCallback(async (query: string) => {
@@ -304,14 +303,16 @@ export const ActiveFlightPlan: React.FC = () => {
     setOnMfdCrsr(() => () => {
       if (showWaypointInfo || showDuplicateSelection) return; // Don't toggle cursor during waypoint operations
 
-      setCursorActive((prev) => {
-        if (!prev) {
-          // Activating cursor - restore last position
-          setFocusIndex(lastCursorPosition.row);
-          setFocusColumn(lastCursorPosition.col);
-        }
-        return !prev;
-      });
+      if (cursorActive) {
+        // Deactivating cursor - remember where it was
+        setLastCursorPosition({ row: focusIndex, col: focusColumn });
+        setCursorActive(false);
+      } else {
+        // Activating cursor - restore last position
+        setFocusIndex(lastCursorPosition.row);
+        setFocusColumn(lastCursorPosition.col);
+        setCursorActive(true);
+      }
     });
 
     return () => {
@@ -331,6 +332,7 @@ export const ActiveFlightPlan: React.FC = () => {
     totalRows,
     flightPlan,
     hasFlightPlan,
+    setFlightPlan,
     updateFlightPlan,
     waypointSearchQuery,
     waypointCharIndex,

@@ -3,9 +3,9 @@ import PFD from '../../pfd/components/PFD';
 import MFD from '../../mfd/components/MFD';
 import { EFISUnit } from '../../../components/common/EFISUnit';
 import '../styles/Cockpit.css';
-import { PageProvider as MFDProvider } from '../../mfd/pages/PageContext';
-import { PFDProvider } from '../../pfd/pages/PFDContext';
-import { BrightnessProvider } from '../../../context/BrightnessContext';
+import { PageProvider as MFDProvider } from '../../mfd/pages/PageProvider';
+import { PFDProvider } from '../../pfd/pages/PFDProvider';
+import { BrightnessProvider } from '../../../context/BrightnessProvider';
 
 export default function Cockpit() {
   return (

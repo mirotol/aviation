@@ -78,7 +78,7 @@ const NavigationDisplay: React.FC<NavigationDisplayProps> = ({ initialRangeNM = 
     observer.observe(containerRef.current);
 
     return () => observer.disconnect();
-  }, [COMPASS_SCALE]);
+  }, []);
 
   const [rangeIndex, setRangeIndex] = useState(() => {
     const idx = RANGES.indexOf(initialRangeNM);
