@@ -1,5 +1,5 @@
 import React from 'react';
-import { useFlightData } from '../../playback/hooks/useFlightData';
+import { useFlightData } from '../../../avionics/telemetry';
 import '../styles/AirSpeedTape.css';
 
 export default function AirSpeedTape() {

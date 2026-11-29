@@ -37,16 +37,23 @@ The frontend for the Aviation project is a React-based simulation of a modern gl
 
 ## Project Structure
 
-- `src/components/pfd`: Primary Flight Display assembly and components.
-- `src/components/mfd`: Multi-Function Display assembly.
-- `src/components/navigation`: Moving map and navigation display logic.
-- `src/components/cockpit`: Unified cockpit layout (PFD + MFD).
-- `src/components/cockpit/efis`: Electronic Flight Instrument System (EFIS) components like Bezels, Knobs, and Buttons.
-- `src/components/attitudeindicator`: The ADI (Attitude Director Indicator) core.
-- `src/components/altimeter`: Altimeter tape module.
-- `src/components/airspeed`: Airspeed tape module.
-- `src/contexts`: Global state management (WebSocket, Flight Plan).
-- `src/hooks`: Custom hooks for telemetry consumption and playback state.
+- `src/avionics/`: The G1000 logic in plain TypeScript (no React), unit-tested in `src/avionics/__tests__`:
+  - `core/`: a small observable `store`, bezel events (`bezel.ts`), the per-display `InputRouter`, and the 12-slot `SoftkeyMenuSystem`.
+  - `pfd/`, `mfd/`: display state, softkey menus, MFD page catalog, PFD Setup Menu.
+  - `fms/`: active flight plan and the Active Flight Plan page editor.
+  - `telemetry.ts`: latest flight data from the backend; `link.ts`: outgoing backend commands.
+  - `cockpit.ts`: the running app's instances; `hooks.ts`: React hooks for reading them.
+- `src/features/`: React views per feature (`pfd`, `mfd`, `cockpit`, `playback`, `telemetry`, `navigation`).
+- `src/components/`: Shared bezel hardware (knobs, keys, softkeys) and screen layouts.
+- `src/providers/`: The STOMP/WebSocket connection.
+
+### How input flows
+
+Bezel knobs and keys only publish a `BezelEvent` (for example "MFD FMS inner knob, clockwise").
+Each display has an `InputRouter`: a stack of handlers where the topmost one gets the event first.
+The display's base behaviour (page selection, softkeys, FPL/MENU keys) sits at the bottom, and any
+window that is open (PFD Setup Menu, Active Flight Plan, ...) pushes a handler on top while it is
+mounted, using `useInputLayer`. Softkey menus are data: 12 slots, each with a label and an action.
 
 ## Getting Started
 

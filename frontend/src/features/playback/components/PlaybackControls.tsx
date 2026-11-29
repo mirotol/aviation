@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import '../styles/PlaybackControls.css';
 import { useWebSocket } from '../../../hooks/useWebSocket';
+import { useFlightData } from '../../../avionics/telemetry';
 import { formatZuluTime } from '../../../utils/timeUtils';
 
 const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4, 8, 16];
 
 export const PlaybackControls: React.FC = () => {
-  const { snapshot, isPaused, speed, setPaused, setSpeed, seek, activeProvider } = useWebSocket();
+  const { isPaused, speed, setPaused, setSpeed, seek, activeProvider } = useWebSocket();
+  const snapshot = useFlightData();
 
   // Local state for the timeline dragging
   const [localPercentage, setLocalPercentage] = useState<number | null>(null);

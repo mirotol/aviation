@@ -34,7 +34,6 @@ export interface NavPoint {
 }
 
 export interface WebSocketContextType {
-  snapshot: FlightSnapshot | null;
   switchProvider: (provider: 'simulated' | 'recorded', fileName?: string) => void;
   setPaused: (paused: boolean) => void;
   setSpeed: (speed: number) => void;
@@ -45,7 +44,6 @@ export interface WebSocketContextType {
   activeProvider: 'simulated' | 'recorded';
   selectedFlight: string | null;
   reconnectCountdown: number | null;
-  updateFlightPlan: (waypoints: NavPoint[]) => void;
 }
 
 export const WebSocketContext = createContext<WebSocketContextType | null>(null);

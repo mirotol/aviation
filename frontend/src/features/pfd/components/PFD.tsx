@@ -3,14 +3,14 @@ import AttitudeIndicator from './AttitudeIndicator';
 import AltimeterTape from './AltimeterTape';
 import AirSpeedTape from './AirSpeedTape';
 import '../../../components/common/styles/EFISUnit.css';
-import { usePFDContext } from '../pages/PFDContext';
+import { useSoftkeyDepth } from '../../../avionics/hooks';
 import { SoftkeyBar } from '../../cockpit/components/SoftkeyBar';
 import { ScreenLayout } from '../../../components/layout/ScreenLayout';
 import { PFDAnnunciationBar } from './PFDAnnunciationBar';
 import { PFDMenu } from './PFDMenu';
 
 const PFD: React.FC = () => {
-  const { pfdSoftkeyStack } = usePFDContext();
+  const softkeyDepth = useSoftkeyDepth('PFD');
 
   return (
     <ScreenLayout
@@ -26,7 +26,7 @@ const PFD: React.FC = () => {
 
           <PFDMenu />
 
-          {pfdSoftkeyStack.length > 0 && (
+          {softkeyDepth > 0 && (
             <div
               className="pfd-mode-indicator"
               style={{
@@ -42,7 +42,7 @@ const PFD: React.FC = () => {
                 border: '1px solid var(--aviation-green)',
               }}
             >
-              {pfdSoftkeyStack.length > 1 ? 'SUB' : 'ROOT'}
+              {softkeyDepth > 1 ? 'SUB' : 'ROOT'}
             </div>
           )}
         </div>

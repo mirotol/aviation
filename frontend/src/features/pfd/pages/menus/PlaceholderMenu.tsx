@@ -1,13 +1,14 @@
-import React, { useEffect } from 'react';
-import { usePFDContext } from '../PFDContext';
+import React from 'react';
+import { pfd } from '../../../../avionics/cockpit';
+import { isKey } from '../../../../avionics/core/bezel';
+import { useInputLayer } from '../../../../avionics/hooks';
 
 export const PlaceholderMenu: React.FC<{ title: string }> = ({ title }) => {
-  const { closePfdMenu, setOnPfdClr } = usePFDContext();
-
-  useEffect(() => {
-    setOnPfdClr(() => () => closePfdMenu());
-    return () => setOnPfdClr(undefined);
-  }, [closePfdMenu, setOnPfdClr]);
+  useInputLayer('PFD', (e) => {
+    if (!isKey(e, 'CLR')) return false;
+    pfd.closeMenu();
+    return true;
+  });
 
   return (
     <>

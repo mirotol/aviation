@@ -1,17 +1,16 @@
 import React from 'react';
 import './styles/DisplayViewport.css';
-import { useBrightness } from '../../context/BrightnessContext';
+import { DisplayId } from '../../avionics/core/bezel';
+import { useDisplayBrightness } from '../../avionics/hooks';
 
 interface DisplayViewportProps {
   children: React.ReactNode;
-  type?: 'PFD' | 'MFD';
+  type: DisplayId;
 }
 
 export const DisplayViewport: React.FC<DisplayViewportProps> = ({ children, type }) => {
-  const { pfdBrightness, mfdBrightness } = useBrightness();
-
-  const brightness = type === 'PFD' ? pfdBrightness : mfdBrightness;
-  const dimAmount = 1 - brightness / 100;
+  const { level } = useDisplayBrightness(type);
+  const dimAmount = 1 - level / 100;
 
   return (
     <div className="display-viewport">

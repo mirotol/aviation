@@ -1,12 +1,14 @@
-import React, { useMemo, useRef, useState, useLayoutEffect, useEffect } from 'react';
+import React, { useMemo, useRef, useState, useLayoutEffect } from 'react';
 import Map, { Source, Layer } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useFlightData } from '../../playback/hooks/useFlightData';
-import { useFlightPlan } from '../../../hooks/useFlightPlan';
+import { useFlightData } from '../../../avionics/telemetry';
+import { useFlightPlan } from '../../../avionics/fms/flightPlan';
+import { mfd } from '../../../avionics/cockpit';
+import { useStore } from '../../../avionics/core/store';
+import { mapRangeNM } from '../../../avionics/mfd/mfd';
 import { useNearbyNavData } from '../../../hooks/useNearbyNavData';
 import { flightPlanToGeoJSON } from '../../../utils/navDataUtils';
 import { shouldShowNavPoint } from '../../../utils/navDisplayPolicy';
-import { usePageContext } from '../pages/PageContext';
 import '../styles/NavigationDisplay.css';
 import mapStyleJson from '../../../styles/mapStyle.json';
 import type { StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
@@ -31,25 +33,18 @@ if (mapStyle.glyphs) {
   mapStyle.glyphs = mapStyle.glyphs.replace('{MAPTILER_API_KEY}', apiKey);
 }
 
-interface NavigationDisplayProps {
-  initialRangeNM?: number;
-}
-
 // Read CSS variables in TS
 const getCssVar = (varName: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
-
-// Predefined range options in nautical miles
-const RANGES = [2, 5, 10, 20, 40, 80, 160, 320];
 
 // Scale factor for the compass relative to the smaller dimension of the container.
 // 0.75 means the compass will take up 75% of the height (or width, whichever is smaller).
 const COMPASS_SCALE = 0.75;
 
-const NavigationDisplay: React.FC<NavigationDisplayProps> = ({ initialRangeNM = 20 }) => {
+/** Moving map. The range is set with the MFD RANGE knob (see avionics/mfd/mfd.ts). */
+const NavigationDisplay: React.FC = () => {
   const snapshot = useFlightData();
-  const { flightPlan } = useFlightPlan();
-  const { setOnMfdRangeKnob, setOnMfdJoystickPush } = usePageContext();
+  const flightPlan = useFlightPlan();
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -80,11 +75,7 @@ const NavigationDisplay: React.FC<NavigationDisplayProps> = ({ initialRangeNM = 
     return () => observer.disconnect();
   }, []);
 
-  const [rangeIndex, setRangeIndex] = useState(() => {
-    const idx = RANGES.indexOf(initialRangeNM);
-    return idx >= 0 ? idx : 2;
-  });
-  const rangeNM = RANGES[rangeIndex];
+  const rangeNM = useStore(mfd.store, mapRangeNM);
 
   // Mapbox colors
   const colors = useMemo(
@@ -123,23 +114,6 @@ const NavigationDisplay: React.FC<NavigationDisplayProps> = ({ initialRangeNM = 
       snapshot.position
     );
   }, [flightPlan, snapshot]);
-
-  const handleRangeChange = (delta: number) => {
-    setRangeIndex((prev) => Math.min(Math.max(prev + delta, 0), RANGES.length - 1));
-  };
-
-  useEffect(() => {
-    setOnMfdRangeKnob(() => (dir: 'inc' | 'dec') => {
-      handleRangeChange(dir === 'inc' ? 1 : -1);
-    });
-    setOnMfdJoystickPush(() => () => {
-      console.log('MFD Range Joystick Pushed - Pan/Scroll toggle placeholder');
-    });
-    return () => {
-      setOnMfdRangeKnob(undefined);
-      setOnMfdJoystickPush(undefined);
-    };
-  }, [setOnMfdRangeKnob, setOnMfdJoystickPush, rangeIndex]); // re-bind so it has fresh handleRangeChange/rangeIndex if needed
 
   const latitude = snapshot?.position?.latitude ?? 0;
   const longitude = snapshot?.position?.longitude ?? 0;

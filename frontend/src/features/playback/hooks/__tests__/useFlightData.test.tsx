@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
-import { useFlightData } from '../useFlightData';
+import { useFlightData } from '../../../../avionics/telemetry';
 import { WebSocketProvider } from '../../../../providers/WebSocketProvider';
 import { FlightSnapshot } from '../../../../providers/WebSocketContext';
 
