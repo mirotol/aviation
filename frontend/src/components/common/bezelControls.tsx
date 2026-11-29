@@ -5,16 +5,34 @@ import { useActiveKey } from '../../avionics/hooks';
 import { Knob } from './Knob';
 import { BezelButton } from './BezelButton';
 
+/**
+ * Bezel print for a knob push function, as on the NXi bezel: a small "PUSH" over the function,
+ * optionally after the knob's name (e.g. "VOL PUSH ID").
+ */
+export const PushPrint: React.FC<{ name?: string; push: string }> = ({ name, push }) => (
+  <>
+    {name && <span>{name}</span>}
+    <span className="bezel-print-push">
+      <small>PUSH</small>
+      <span>{push}</span>
+    </span>
+  </>
+);
+
 /** A bezel knob that publishes its turns and pushes as bezel events. */
 export const BezelKnob: React.FC<{
   display: DisplayId;
   knob: KnobId;
-  label: string;
+  /** Printed above the knob. */
+  label?: string;
+  /** Printed below the knob. */
+  caption?: React.ReactNode;
   isSingle?: boolean;
-}> = ({ display, knob, label, isSingle }) => (
+}> = ({ display, knob, label, caption, isSingle }) => (
   <Knob
     id={`${display}_${knob}`}
     label={label}
+    caption={caption}
     isSingle={isSingle}
     onTurn={(ring, dir) => dispatchBezelEvent({ type: 'knobTurn', display, knob, ring, dir })}
     onPush={() => dispatchBezelEvent({ type: 'knobPush', display, knob })}
@@ -57,5 +75,19 @@ export const DoubleArrowIcon = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
     />
+  </svg>
+);
+
+/** The Direct-to key symbol: a D crossed by an arrow. */
+export const DirectToIcon = () => (
+  <svg width="26" height="14" viewBox="0 0 26 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M 8 2 L 12 2 A 5 5 0 0 1 12 12 L 8 12 Z"
+      stroke="white"
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+    />
+    <path d="M 2 7 L 23 7" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+    <path d="M 19 3.5 L 24 7 L 19 10.5 Z" fill="white" />
   </svg>
 );

@@ -2,6 +2,7 @@ import React from 'react';
 import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { currentGroup } from '../../../avionics/mfd/mfd';
+import { PAGE_GROUP_LABELS } from '../../../avionics/mfd/pageCatalog';
 import { useFlightData } from '../../../avionics/telemetry';
 import { useActiveLeg } from '../../../avionics/hooks';
 import { formatDuration } from '../../../utils/timeUtils';
@@ -14,7 +15,7 @@ interface MFDPageHeaderProps {
 
 export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
   const snapshot = useFlightData();
-  const groupLabel = useStore(mfd.store, currentGroup);
+  const groupLabel = PAGE_GROUP_LABELS[useStore(mfd.store, currentGroup)];
 
   const leg = useActiveLeg();
 

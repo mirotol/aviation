@@ -1,0 +1,119 @@
+import { menu, MenuNavigation, Softkey, SoftkeyMenu } from '../core/softkeys';
+
+/**
+ * PFD softkey menus of the G1000 NXi (Cessna NAV III).
+ *
+ * Names follow the NXi Pilot's Guide (190-02177-00, Table 1-3); slot positions follow the Working
+ * Title G1000 NXi (msfs-avionics-mirror, Shared/UI/Menus). Labels without an action are shown but
+ * not implemented yet.
+ */
+
+export interface PfdMenuActions {
+  /** PFD Opt > STD Baro: set the altimeter to standard pressure. */
+  standardBaro?: () => void;
+}
+
+export function createPfdMenus(nav: MenuNavigation, actions: PfdMenuActions = {}): SoftkeyMenu {
+  const back: Softkey = { label: 'Back', action: () => nav.pop() };
+  const alerts: Softkey = { label: 'Alerts' };
+  const ident: Softkey = { label: 'Ident' };
+  const sub = (label: string, target: SoftkeyMenu): Softkey => ({
+    label,
+    action: () => nav.push(target),
+  });
+
+  const layoutMenu = menu({
+    0: { label: 'Map Off' },
+    1: { label: 'Inset Map' },
+    2: { label: 'HSI Map' },
+    3: { label: 'TFC Map' },
+    7: { label: 'Wx LGND' },
+    10: back,
+    11: alerts,
+  });
+
+  const mapHsiMenu = menu({
+    0: sub('Layout', layoutMenu),
+    1: { label: 'Detail' },
+    2: { label: 'Traffic' },
+    3: { label: 'Topo' },
+    4: { label: 'Rel Ter' },
+    5: { label: 'NEXRAD' },
+    6: { label: 'METAR' },
+    7: { label: 'Lightning' },
+    10: back,
+    11: alerts,
+  });
+
+  const svtMenu = menu({
+    0: { label: 'Pathways' },
+    1: { label: 'Terrain' },
+    2: { label: 'HDG LBL' },
+    3: { label: 'APT Sign' },
+    10: back,
+    11: alerts,
+  });
+
+  const windMenu = menu({
+    1: { label: 'Off' },
+    2: { label: 'Option 1' },
+    3: { label: 'Option 2' },
+    4: { label: 'Option 3' },
+    10: back,
+    11: alerts,
+  });
+
+  const altUnitsMenu = menu({
+    5: { label: 'Meters' },
+    7: { label: 'IN' },
+    8: { label: 'HPA' },
+    10: back,
+    11: alerts,
+  });
+
+  const pfdOptMenu = menu({
+    0: sub('SVT', svtMenu),
+    2: sub('Wind', windMenu),
+    3: { label: 'DME' },
+    4: { label: 'Bearing 1' },
+    6: { label: 'Bearing 2' },
+    8: sub('ALT Units', altUnitsMenu),
+    9: { label: 'STD Baro', action: actions.standardBaro },
+    10: back,
+    11: alerts,
+  });
+
+  const codeMenu = menu({
+    ...Object.fromEntries(Array.from({ length: 8 }, (_, d) => [d, { label: String(d) }])),
+    8: ident,
+    9: { label: 'BKSP' },
+    10: back,
+    11: alerts,
+  });
+
+  const xpdrMenu = menu({
+    2: { label: 'Standby' },
+    3: { label: 'On' },
+    4: { label: 'ALT' },
+    6: { label: 'VFR' },
+    7: sub('Code', codeMenu),
+    8: ident,
+    10: back,
+    11: alerts,
+  });
+
+  // Slot 0 is unlabelled on the NXi PFD.
+  return menu({
+    1: sub('Map/HSI', mapHsiMenu),
+    2: { label: 'TFC Map' },
+    3: sub('PFD Opt', pfdOptMenu),
+    4: { label: 'OBS' },
+    5: { label: 'CDI' },
+    6: { label: 'ADF/DME' },
+    7: sub('XPDR', xpdrMenu),
+    8: ident,
+    9: { label: 'Tmr/Ref' },
+    10: { label: 'Nearest' },
+    11: alerts,
+  });
+}

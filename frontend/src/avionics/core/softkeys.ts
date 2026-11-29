@@ -18,6 +18,25 @@ export function menu(slots: Record<number, Softkey>): SoftkeyMenu {
 
 export const EMPTY_MENU: SoftkeyMenu = menu({});
 
+/** What softkey actions can do to the menu system they belong to. */
+export interface MenuNavigation {
+  push(m: SoftkeyMenu): void;
+  pop(): void;
+  reset(): void;
+}
+
+/**
+ * Navigation that forwards to a menu system created later. Menus are built before the system
+ * that shows them (it needs the root menu), so their actions can't hold the system directly.
+ */
+export function deferredNavigation(system: () => SoftkeyMenuSystem): MenuNavigation {
+  return {
+    push: (m) => system().push(m),
+    pop: () => system().pop(),
+    reset: () => system().reset(),
+  };
+}
+
 interface SoftkeyState {
   /** Sub-menus pushed on top of the root menu; the last one is shown. */
   stack: readonly SoftkeyMenu[];

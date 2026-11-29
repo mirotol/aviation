@@ -33,3 +33,18 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 4px;
 }
+
+.fms-knob-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+/* Holding CLR shows the default map: printed under the CLR key. */
+.default-map-print {
+  position: absolute;
+  top: -12px;
+  left: -2px;
+  width: 30px;
+}

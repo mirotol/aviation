@@ -1,7 +1,8 @@
 import { InputRouter } from '../core/inputRouter';
 import { BezelEvent, DisplayId, KeyId } from '../core/bezel';
 import { createPfd } from '../pfd/pfd';
-import { createMfd, currentPage, mapRangeNM } from '../mfd/mfd';
+import { createMfd, currentGroup, currentPage, mapRangeNM } from '../mfd/mfd';
+import { MAIN_PAGE_GROUPS, MFD_PAGE_CATALOG, MFDPageGroup } from '../mfd/pageCatalog';
 import { createDisplaySettings } from '../displaySettings';
 import { createSetupMenu, nextField } from '../pfd/setupMenu';
 
@@ -33,93 +34,230 @@ describe('PFD', () => {
     expect(pfd.activeKey()).toBeNull();
   });
 
-  it('opens the PFD softkey sub-menu and goes back', () => {
+  it('shows the NXi root softkeys in slot order', () => {
+    const pfd = createPfd(new InputRouter());
+    expect(labels(pfd.softkeys.store.get().visible)).toEqual([
+      '',
+      'Map/HSI',
+      'TFC Map',
+      'PFD Opt',
+      'OBS',
+      'CDI',
+      'ADF/DME',
+      'XPDR',
+      'Ident',
+      'Tmr/Ref',
+      'Nearest',
+      'Alerts',
+    ]);
+  });
+
+  it('walks the Map/HSI and Layout sub-menus and backs out one level at a time', () => {
     const router = new InputRouter();
     const pfd = createPfd(router);
-    expect(labels(pfd.softkeys.store.get().visible)).toEqual([
-      'INSET',
-      '',
-      '',
-      '',
-      '',
-      'PFD',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'ALERTS',
-    ]);
+    const press = (index: number) => router.dispatch({ type: 'softkey', display: 'PFD', index });
+    const visible = () => labels(pfd.softkeys.store.get().visible);
 
-    router.dispatch({ type: 'softkey', display: 'PFD', index: 5 });
-    expect(labels(pfd.softkeys.store.get().visible)).toEqual([
+    press(1); // Map/HSI
+    expect(visible()).toEqual([
+      'Layout',
+      'Detail',
+      'Traffic',
+      'Topo',
+      'Rel Ter',
+      'NEXRAD',
+      'METAR',
+      'Lightning',
       '',
-      'METRIC',
-      'DFLTS',
       '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'BACK',
-      'ALERTS',
+      'Back',
+      'Alerts',
     ]);
-
-    router.dispatch({ type: 'softkey', display: 'PFD', index: 10 });
+    press(0); // Layout
+    expect(visible().slice(0, 4)).toEqual(['Map Off', 'Inset Map', 'HSI Map', 'TFC Map']);
+    press(10);
+    expect(visible()[0]).toBe('Layout');
+    press(10);
     expect(pfd.softkeys.store.get().stack).toHaveLength(0);
+  });
+
+  it('PFD Opt > STD Baro sets standard pressure; XPDR > Code shows the digits', () => {
+    const router = new InputRouter();
+    const standardBaro = jest.fn();
+    const pfd = createPfd(router, { standardBaro });
+    const press = (index: number) => router.dispatch({ type: 'softkey', display: 'PFD', index });
+    const visible = () => labels(pfd.softkeys.store.get().visible);
+
+    press(3); // PFD Opt
+    expect(visible()).toEqual([
+      'SVT',
+      '',
+      'Wind',
+      'DME',
+      'Bearing 1',
+      '',
+      'Bearing 2',
+      '',
+      'ALT Units',
+      'STD Baro',
+      'Back',
+      'Alerts',
+    ]);
+    press(9);
+    expect(standardBaro).toHaveBeenCalled();
+
+    pfd.softkeys.reset();
+    press(7); // XPDR
+    expect(visible().slice(2, 9)).toEqual(['Standby', 'On', 'ALT', '', 'VFR', 'Code', 'Ident']);
+    press(7); // Code
+    expect(visible()).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      'Ident',
+      'BKSP',
+      'Back',
+      'Alerts',
+    ]);
   });
 });
 
 describe('MFD', () => {
-  it('cycles page groups with the large FMS knob and pages with the small one', () => {
+  const groupAndPage = (mfd: ReturnType<typeof createMfd>) =>
+    `${currentGroup(mfd.store.get())} ${currentPage(mfd.store.get()).name}`;
+
+  it('cycles Map, WPT, Aux, FPL and NRST with the large FMS knob and pages with the small one', () => {
     const router = new InputRouter();
     const mfd = createMfd(router);
+    const groups = [mfd.store.get().group];
+    for (let i = 0; i < 5; i++) {
+      router.dispatch(fms('outer'));
+      groups.push(mfd.store.get().group);
+    }
+    expect(groups).toEqual(['MAP', 'WPT', 'AUX', 'FPL', 'NRST', 'MAP']);
 
-    router.dispatch(fms('outer'));
-    expect(mfd.store.get().group).toBe('WPT');
-    router.dispatch(fms('outer', 'dec'));
-    router.dispatch(fms('outer', 'dec'));
-    expect(mfd.store.get().group).toBe('NRST');
-
+    router.dispatch(fms('outer', 'dec')); // NRST
     router.dispatch(fms('inner'));
-    expect(currentPage(mfd.store.get()).name).toBe('Nearest Intersections');
+    expect(groupAndPage(mfd)).toBe('NRST Nearest Intersections');
+  });
+
+  it('lists the NXi pages of each group', () => {
+    const names = (group: MFDPageGroup) => MFD_PAGE_CATALOG[group].map((p) => p.name);
+    expect(names('MAP')).toEqual([
+      'Navigation Map',
+      'IFR/VFR Charts',
+      'Traffic Map',
+      'Weather Data Link',
+      'TAWS-B',
+    ]);
+    expect(names('FPL')).toEqual(['Active Flight Plan', 'Flight Plan Catalog']);
+    expect(names('PROC')).toEqual(['Departure Loading', 'Arrival Loading', 'Approach Loading']);
+    expect(MAIN_PAGE_GROUPS).not.toContain('PROC');
   });
 
   it('remembers the selected page per group', () => {
     const router = new InputRouter();
     const mfd = createMfd(router);
-    router.dispatch(fms('inner')); // NAV page 2
+    router.dispatch(fms('inner')); // Map page 2
     router.dispatch(fms('outer')); // WPT
-    router.dispatch(fms('outer', 'dec')); // back to NAV
-    expect(currentPage(mfd.store.get()).name).toBe('Traffic Map');
+    router.dispatch(fms('outer', 'dec')); // back to Map
+    expect(groupAndPage(mfd)).toBe('MAP IFR/VFR Charts');
   });
 
-  it('opens FPL over the current group and blocks group changes while open', () => {
+  it('opens the Active Flight Plan with the FPL key and returns with it', () => {
     const router = new InputRouter();
     const mfd = createMfd(router);
+    router.dispatch(fms('outer')); // WPT
     router.dispatch(key('MFD', 'FPL'));
-    expect(currentPage(mfd.store.get()).name).toBe('Active Flight Plan');
+    expect(groupAndPage(mfd)).toBe('FPL Active Flight Plan');
     expect(mfd.activeKey()).toBe('FPL');
 
-    router.dispatch(fms('outer'));
-    expect(mfd.store.get().group).toBe('NAV');
+    router.dispatch(fms('inner')); // the small knob reaches the catalog
+    expect(groupAndPage(mfd)).toBe('FPL Flight Plan Catalog');
 
     router.dispatch(key('MFD', 'FPL'));
-    expect(mfd.store.get().modal).toBeNull();
+    expect(groupAndPage(mfd)).toBe('WPT Airport Information');
+    expect(mfd.activeKey()).toBeNull();
+
+    // A second FPL press always starts on the Active Flight Plan page.
+    router.dispatch(key('MFD', 'FPL'));
+    expect(groupAndPage(mfd)).toBe('FPL Active Flight Plan');
   });
 
-  it('shows the current page softkeys', () => {
+  it('opens PROC pages only from the PROC key, where the FMS knob does not scroll them', () => {
     const router = new InputRouter();
     const mfd = createMfd(router);
-    expect(labels(mfd.softkeys.store.get().visible).slice(0, 3)).toEqual([
-      'TRAFFIC',
-      'TOPO',
-      'TERRAIN',
+    router.dispatch(key('MFD', 'PROC'));
+    expect(groupAndPage(mfd)).toBe('PROC Departure Loading');
+    expect(mfd.activeKey()).toBe('PROC');
+
+    router.dispatch(fms('inner'));
+    router.dispatch(fms('outer'));
+    expect(groupAndPage(mfd)).toBe('PROC Departure Loading');
+
+    router.dispatch({ type: 'softkey', display: 'MFD', index: 10 }); // Go Back
+    expect(groupAndPage(mfd)).toBe('MAP Navigation Map');
+  });
+
+  it('shows the Navigation Map softkeys and their sub-menus', () => {
+    const router = new InputRouter();
+    const mfd = createMfd(router);
+    const press = (index: number) => router.dispatch({ type: 'softkey', display: 'MFD', index });
+    const visible = () => labels(mfd.softkeys.store.get().visible);
+
+    expect(visible()).toEqual([
+      'Engine',
+      '',
+      'Map Opt',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'Detail',
+      'Charts',
+      'Checklist',
     ]);
+
+    press(2); // Map Opt
+    expect(visible()).toEqual([
+      'Traffic',
+      '',
+      'Inset',
+      'TER',
+      'AWY Off',
+      '',
+      'NEXRAD',
+      'XM LTNG',
+      'METAR',
+      'Legend',
+      'Back',
+      '',
+    ]);
+    press(10);
+
+    press(0); // Engine
+    expect(visible().slice(0, 3)).toEqual(['Engine', 'Lean', 'System']);
+    press(2); // System swaps the EIS menu
+    expect(visible()[7]).toBe('GAL REM');
+    press(10); // Back to the page root
+    expect(visible()[2]).toBe('Map Opt');
+  });
+
+  it('returns to the page root menu when the page changes', () => {
+    const router = new InputRouter();
+    const mfd = createMfd(router);
+    router.dispatch({ type: 'softkey', display: 'MFD', index: 2 }); // Map Opt
     router.dispatch(fms('outer')); // WPT - Airport Information
-    expect(labels(mfd.softkeys.store.get().visible).slice(0, 2)).toEqual(['INFO', 'DP']);
+    expect(mfd.softkeys.store.get().stack).toHaveLength(0);
+    router.dispatch(fms('inner', 'dec')); // User Waypoint Information has no softkeys
+    expect(labels(mfd.softkeys.store.get().visible).every((l) => l === '')).toBe(true);
   });
 
   it('steps the map range within limits', () => {

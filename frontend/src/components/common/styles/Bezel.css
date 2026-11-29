@@ -7,3 +7,30 @@
   display: flex;
   flex-direction: row;
 }
+
+/* Small print on the bezel beside keys and knobs (EMERG, DEFAULT MAP). */
+.bezel-print {
+  color: var(--text-dim);
+  font-size: 7px;
+  font-weight: bold;
+  line-height: 1;
+  text-align: center;
+}
+
+/* The NAV/COM frequency transfer keys sit beside their volume knobs, toward the display. */
+.swap-key-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin-top: -10px;
+}
+
+.swap-key-row.swap-key-right {
+  align-items: flex-end;
+}
+
+.swap-key-row.swap-key-left {
+  align-items: flex-start;
+}

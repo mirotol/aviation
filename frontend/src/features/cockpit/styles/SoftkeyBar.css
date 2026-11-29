@@ -18,7 +18,8 @@
   align-items: center;
   justify-content: center;
   border-left: 1px solid rgba(255, 255, 255, 0.1);
-  text-transform: uppercase;
+  /* NXi softkey labels are mixed case (Map/HSI, PFD Opt). */
+  white-space: nowrap;
 }
 
 .softkey-label:first-child {
