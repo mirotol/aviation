@@ -74,7 +74,10 @@ export function createAirData() {
   /** Sets the altimeter to standard pressure (BARO knob push, PFD Opt > STD Baro softkey). */
   const setStandardBaro = () => store.set({ baroInHg: STANDARD_BARO_INHG });
 
-  /** BARO knob (large ring of CRS/BARO): 0.01 inHg per click; push for standard pressure. */
+  /**
+   * BARO knob (large ring of CRS/BARO): 0.01 inHg per click; push for standard pressure. The CDI
+   * handles the small ring, and the push while GPS OBS mode is on (see cdi.ts).
+   */
   const handle = (e: BezelEvent): boolean => {
     if (isKnobTurn(e, 'CRS_BARO', 'outer')) {
       const step = e.dir === 'inc' ? BARO_STEP_INHG : -BARO_STEP_INHG;

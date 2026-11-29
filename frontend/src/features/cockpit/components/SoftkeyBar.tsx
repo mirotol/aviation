@@ -13,7 +13,10 @@ export const SoftkeyBar: React.FC<{ type: DisplayId }> = ({ type }) => {
   return (
     <div className="softkey-bar">
       {softkeys.map((key, i) => (
-        <div key={i} className={`softkey-label ${key?.label ? 'has-label' : ''}`}>
+        <div
+          key={i}
+          className={`softkey-label ${key?.label ? 'has-label' : ''} ${key?.on ? 'on' : ''}`}
+        >
           {key?.label}
         </div>
       ))}

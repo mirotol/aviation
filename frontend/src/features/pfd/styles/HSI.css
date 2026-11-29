@@ -115,7 +115,12 @@
   text-anchor: end;
 }
 
-/* Selected heading (upper left, cyan) and desired track (upper right, magenta) */
+/* OBS annunciation, lower right of the aircraft symbol */
+.hsi-obs {
+  text-anchor: start;
+}
+
+/* Selected heading (upper left, cyan) and desired track or OBS course (upper right, magenta) */
 .hsi-readout {
   position: absolute;
   top: 4px;

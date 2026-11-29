@@ -6,6 +6,8 @@ export interface Softkey {
   label: string;
   /** Called when the bezel button under this label is pressed. */
   action?: () => void;
+  /** Lights the softkey's green annunciator (a mode that is on, e.g. OBS). */
+  on?: boolean;
 }
 
 /** Exactly 12 slots, left to right. `null` is an unlabelled, inactive key. */

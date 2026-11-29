@@ -41,7 +41,16 @@ export function bearingDeg(a: LatLon, b: LatLon): number {
  * miles. Positive when the aircraft is right of the course line.
  */
 export function crossTrackNm(from: LatLon, to: LatLon, position: LatLon): number {
-  const angularDistance = distanceNm(from, position) / EARTH_RADIUS_NM;
-  const bearingDiff = toRad(bearingDeg(from, position) - bearingDeg(from, to));
+  return courseCrossTrackNm(from, bearingDeg(from, to), position);
+}
+
+/**
+ * Signed cross-track distance of `position` from the great circle through `fix` on the given
+ * course (degrees true), in nautical miles. Positive when the aircraft is right of the course
+ * line, looking along the course. Used for an OBS course through the active waypoint.
+ */
+export function courseCrossTrackNm(fix: LatLon, courseDeg: number, position: LatLon): number {
+  const angularDistance = distanceNm(fix, position) / EARTH_RADIUS_NM;
+  const bearingDiff = toRad(bearingDeg(fix, position) - courseDeg);
   return Math.asin(Math.sin(angularDistance) * Math.sin(bearingDiff)) * EARTH_RADIUS_NM;
 }
