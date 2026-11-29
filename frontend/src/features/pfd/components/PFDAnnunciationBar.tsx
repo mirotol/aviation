@@ -1,6 +1,7 @@
 import React from 'react';
 import '../styles/PFDAnnunciationBar.css';
-import { autopilot } from '../../../avionics/cockpit';
+import { airData, autopilot } from '../../../avionics/cockpit';
+import { indicatedAltitude } from '../../../avionics/airData';
 import { useStore } from '../../../avionics/core/store';
 import { useActiveLeg } from '../../../avionics/hooks';
 import { useFlightData } from '../../../avionics/telemetry';
@@ -15,10 +16,13 @@ export const PFDAnnunciationBar: React.FC = () => {
   const lateralMode = useStore(autopilot.store, (s) => s.lateralMode);
   const selectedAltitude = useStore(autopilot.store, (s) => s.selectedAltitude);
   const snapshot = useFlightData();
+  const baro = useStore(airData.store, (s) => s.baroInHg);
 
   // Vertical mode: holding the selected altitude, or climbing/descending toward it in VS
   // with altitude capture (ALTS) armed.
-  const altitude = snapshot?.altitude.altitude ?? selectedAltitude;
+  const altitude = snapshot
+    ? indicatedAltitude(snapshot.altitude.altitude, baro)
+    : selectedAltitude;
   const verticalSpeed = snapshot?.altitude.verticalSpeed ?? 0;
   const holdingAltitude = Math.abs(altitude - selectedAltitude) < ALTITUDE_HOLD_BAND_FT;
 

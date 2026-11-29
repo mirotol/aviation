@@ -19,6 +19,9 @@ import java.util.List;
  * 2. It calculates a 'nextAdvanceTime' (the real-world timestamp when we should move to the next row).
  * 3. The distance between these two anchors is derived from the CSV's delta-timestamps, 
  *    scaled by the 'speedMultiplier'.
+ *
+ * Commands (seek, speed, pause) arrive on the STOMP inbound thread while the scheduler thread
+ * ticks, and they update several related fields together, so the public methods are synchronized.
  */
 @Component
 @Scope("prototype") // Create new instance for each client
@@ -40,7 +43,7 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
     }
 
     @Override
-    public PlaybackProgress getProgress() {
+    public synchronized PlaybackProgress getProgress() {
         if (flightData.isEmpty()) return null;
         
         double rawPercentage = (double) index / (flightData.size() - 1);
@@ -57,12 +60,12 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
     }
 
     @Override
-    public FlightSnapshot getCurrentSnapshot() {
+    public synchronized FlightSnapshot getCurrentSnapshot() {
         if (flightData == null || flightData.isEmpty()) return null;
         return flightData.get(index).withProgress(getProgress());
     }
     
-    public void initialize(String resourcePath) {
+    public synchronized void initialize(String resourcePath) {
         try {
             flightData = CsvFlightLoader.load(getClass().getResourceAsStream(resourcePath));
             if (!flightData.isEmpty()) {
@@ -89,7 +92,7 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
      * relative progress within the current sample interval.
      */
     @Override
-    public void tick() {
+    public synchronized void tick() {
         if (flightData.isEmpty() || index >= flightData.size() - 1) return;
 
         long now = clock.millis();
@@ -126,7 +129,7 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
         this.nextAdvanceTime = lastAdvanceTime + (long) (deltaMillis / speedMultiplier);
     }
 
-    public void reset() {
+    public synchronized void reset() {
         index = 0;
         long now = clock.millis();
         lastAdvanceTime = now;
@@ -135,7 +138,7 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
     }
 
     @Override
-    public void setPaused(boolean paused) {
+    public synchronized void setPaused(boolean paused) {
         this.paused = paused;
     }
 
@@ -148,7 +151,7 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
      * @param percentage Value between 0.0 and 1.0 representing flight progress.
      */
     @Override
-    public void setSeek(double percentage) {
+    public synchronized void setSeek(double percentage) {
         if (flightData.isEmpty()) return;
 
         // 1. Calculate new index
@@ -173,7 +176,7 @@ public class RecordedFlightDataProvider implements SeekableFlightDataProvider {
      * current relative progress within the active sample interval at the new speed.
      */
     @Override
-    public void setSpeedMultiplier(double multiplier) {
+    public synchronized void setSpeedMultiplier(double multiplier) {
         if (!flightData.isEmpty() && index < flightData.size() - 1) {
             long now = clock.millis();
             long elapsedCsvTime = (long) ((now - lastAdvanceTime) * this.speedMultiplier);

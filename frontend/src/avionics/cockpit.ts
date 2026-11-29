@@ -11,6 +11,7 @@ import {
   WAYPOINT_ARRIVAL_NM,
 } from './fms/flightPlan';
 import { telemetryStore } from './telemetry';
+import { createAirData, pressureAltitudeFor } from './airData';
 import { onChannelReset, sendCommand } from './link';
 
 /**
@@ -30,9 +31,13 @@ export const autopilot = createAutopilot({
   currentHeading: () => telemetryStore.get().snapshot?.attitude.heading ?? null,
   hasActiveWaypoint: () => !!flightPlanStore.get().waypoints?.length,
 });
-// HDG/ALT knobs and AFCS keys work from either bezel.
-routers.PFD.push(autopilot.handle);
-routers.MFD.push(autopilot.handle);
+export const airData = createAirData();
+
+// HDG/ALT/BARO knobs and AFCS keys work from either bezel.
+for (const router of Object.values(routers)) {
+  router.push(autopilot.handle);
+  router.push(airData.handle);
+}
 
 export const softkeySystems = { PFD: pfd.softkeys, MFD: mfd.softkeys } as const;
 
@@ -47,6 +52,7 @@ export function dispatchBezelEvent(event: BezelEvent) {
 const AUTOPILOT_RESEND_MS = 2000;
 let lastSent: AutopilotTargets | null = null;
 let lastSentAt = 0;
+let lastBaro = 0;
 
 function currentActiveLeg() {
   const snapshot = telemetryStore.get().snapshot;
@@ -56,7 +62,12 @@ function currentActiveLeg() {
 
 function syncAutopilot() {
   if (!telemetryStore.get().snapshot) return;
-  const targets = commandedTargets(autopilot.store.get(), currentActiveLeg()?.bearing ?? null);
+  const commanded = commandedTargets(autopilot.store.get(), currentActiveLeg()?.bearing ?? null);
+  // The selected altitude is what the altimeter should read; the aircraft flies pressure altitude.
+  const targets = {
+    ...commanded,
+    altitude: pressureAltitudeFor(commanded.altitude, airData.store.get().baroInHg),
+  };
   const now = Date.now();
   const due =
     !lastSent || targetsDiffer(targets, lastSent) || now - lastSentAt > AUTOPILOT_RESEND_MS;
@@ -69,6 +80,7 @@ function syncAutopilot() {
 function onTelemetry() {
   const snapshot = telemetryStore.get().snapshot;
   if (!snapshot) return;
+  airData.update(snapshot);
 
   const plan = flightPlanStore.get();
   const next = sequenceActiveWaypoint(plan, snapshot.position);
@@ -91,6 +103,13 @@ function onTelemetry() {
 
 telemetryStore.subscribe(onTelemetry);
 autopilot.store.subscribe(syncAutopilot);
+airData.store.subscribe(() => {
+  // Only the altimeter setting affects the targets; the trend updates 20 times a second.
+  if (airData.store.get().baroInHg !== lastBaro) {
+    lastBaro = airData.store.get().baroInHg;
+    syncAutopilot();
+  }
+});
 flightPlanStore.subscribe(() => {
   // Without a plan there is nothing for NAV mode to follow.
   if (!flightPlanStore.get().waypoints?.length && autopilot.store.get().lateralMode === 'NAV') {
