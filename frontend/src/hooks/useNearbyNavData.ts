@@ -118,7 +118,7 @@ export function useNearbyNavData(
       lastFetchPos.current = currentPos;
 
       const url =
-        `http://localhost:8080/api/nav/nearby` +
+        `/api/nav/nearby` +
         `?lat=${currentPos.lat}` +
         `&lon=${currentPos.lon}` +
         `&radius=${fetchRadiusNM}`;
