@@ -1,51 +1,322 @@
 import { createStore } from './core/store';
-import { BezelEvent, isKey, isKnobPush, isKnobTurn } from './core/bezel';
+import { BezelEvent, isKey, isKnobPush, isKnobTurn, KeyId } from './core/bezel';
 import { normalize180, normalize360 } from './fms/geo';
 
 /**
- * The autopilot (GFC 700 style, simplified): the pilot's selected heading and altitude, and the
- * lateral mode that decides what heading the aircraft is told to fly.
+ * The GFC 700 automatic flight control system: the flight director's lateral and vertical
+ * modes, the autopilot that flies them, and the pilot's selected heading and altitude.
  *
- * - HDG: fly the selected heading (heading bug).
- * - NAV: fly toward the active flight plan waypoint ("GPS" on the PFD).
+ * Behaviour follows the G1000 NXi Pilot's Guide (190-02177-00), Section 7:
+ * - FD and mode keys turn the flight director on in the modes of Table 7-1 (default ROL/PIT).
+ * - Mode keys are press-on, press-off; deselecting the active mode reverts to the default mode
+ *   for that axis ("Flight Director Modes").
+ * - AP engages the autopilot, and the flight director in ROL/PIT if it was off (7.1 "Basic
+ *   Autopilot Operation", 7.4 "Engagement"). The FD key is disabled while the AP is engaged.
+ *   Pressing AP again disengages it with a 5-second flashing yellow AP (7.4 "Disengagement").
+ * - Vertical modes and references, NOSE UP/DN increments: Table 7-2. ALTS arms with PIT, VS and
+ *   FLC; it becomes active near the selected altitude and ALT takes over within 50 ft.
+ * - Lateral modes: Table 7-3; ROL holds the bank per Table 7-4. NAV/APR arm when the CDI is
+ *   more than one dot off and capture within one dot ("Navigation Modes", "Approach Modes").
+ * - Automatic transitions flash the new mode for 10 seconds.
  *
- * The vertical mode always captures and holds the selected altitude.
+ * GPS is the only navigation source and the database has no approaches, so APR flies the active
+ * GPS leg like NAV (annunciated GPS, as GPS approach mode is) and never arms GP. VNV, CWS, GA
+ * and the yaw damper are not modelled (no VNV profiles; the 172S has no yaw damper).
  */
-export type LateralMode = 'HDG' | 'NAV';
+export type LateralMode = 'ROL' | 'HDG' | 'GPS';
+export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT';
 
 export interface AutopilotState {
   selectedHeading: number;
+  /** The ALT bug, as the altimeter reads (indicated altitude). */
   selectedAltitude: number;
+  /** The airspeed the simulated pilot holds with power; FLC's airspeed reference sets it. */
   selectedAirspeed: number;
+
+  apEngaged: boolean;
+  fdActive: boolean;
   lateralMode: LateralMode;
+  /** GPS armed (white): NAV or APR was pressed with the CDI more than a dot off course. */
+  lateralArmed: 'GPS' | null;
+  /** The GPS mode was selected with APR rather than NAV. */
+  approach: boolean;
+  verticalMode: VerticalMode;
+
+  /** ROL: bank held, degrees right positive. */
+  rollReference: number;
+  /** PIT: pitch held, degrees nose up. */
+  pitchReference: number;
+  /** ALT (and ALTS): altitude held, indicated feet. */
+  altitudeReference: number;
+  /** VS: feet per minute. */
+  verticalSpeedReference: number;
+  /** FLC: indicated knots. */
+  airspeedReference: number;
+
+  /** With the autopilot off, the pitch the hands-off aircraft keeps (null until known). */
+  manualPitch: number | null;
+  /** Times (ms) until which the AP disconnect and automatic mode transitions flash; 0 = no. */
+  apDisconnectUntil: number;
+  lateralFlashUntil: number;
+  verticalFlashUntil: number;
 }
 
-/** What the aircraft is asked to fly (sent to the backend as /app/autopilot). */
-export interface AutopilotTargets {
-  heading: number;
+/** What the aircraft is doing, as the flight director sees it. */
+export interface AircraftState {
+  /** Indicated altitude, feet. */
   altitude: number;
+  verticalSpeed: number;
+  /** Indicated airspeed, knots. */
   airspeed: number;
+  trueAirspeed: number;
+  pitch: number;
+  roll: number;
+  heading: number;
 }
 
 export const MAX_SELECTED_ALTITUDE = 20_000;
+
+// Flight director limits and reference steps (Pilot's Guide Tables 7-2 to 7-4)
+export const PITCH_LIMITS = { min: -15, max: 20 } as const;
+export const PITCH_STEP_DEG = 0.5;
+export const VS_LIMITS = { min: -2000, max: 1500 } as const;
+export const VS_STEP_FPM = 100;
+/**
+ * The guide gives FLC reference ranges only for the Cessna 350/400; for the 172S the range runs
+ * from 60 KIAS to Vne (inferred).
+ */
+export const FLC_LIMITS = { min: 60, max: 163 } as const;
+export const FLC_STEP_KT = 1;
+/** ALT reference step for NOSE UP/DN (inferred: the reference is kept to the nearest 10 ft). */
+export const ALT_STEP_FT = 10;
+export const MAX_ROLL_DEG = 22;
+/** Below this bank, ROL rolls the wings level (Table 7-4). */
+export const ROL_WINGS_LEVEL_BELOW_DEG = 6;
+/** ALTS hands over to ALT within this many feet of the selected altitude. */
+export const ALT_CAPTURE_FT = 50;
+/** One CDI dot in en-route GPS scale (full scale is two dots, 2 NM). */
+export const CDI_ONE_DOT_NM = 1;
+export const TRANSITION_FLASH_MS = 10_000;
+export const AP_DISCONNECT_FLASH_MS = 5_000;
+/**
+ * ALTS becomes active this many feet from the selected altitude per fpm of vertical speed:
+ * the aircraft's level-off law (3 fpm per foot of error), so the capture starts the level-off.
+ */
+const ALTS_CAPTURE_FT_PER_FPM = 1 / 3;
 
 /** Matches the simulator's starting state, so connecting doesn't command a sudden change. */
 export const INITIAL_AUTOPILOT: AutopilotState = {
   selectedHeading: 40,
   selectedAltitude: 3000,
   selectedAirspeed: 110,
-  lateralMode: 'HDG',
+  apEngaged: false,
+  fdActive: false,
+  lateralMode: 'ROL',
+  lateralArmed: null,
+  approach: false,
+  verticalMode: 'PIT',
+  rollReference: 0,
+  pitchReference: 0,
+  altitudeReference: 3000,
+  verticalSpeedReference: 0,
+  airspeedReference: 110,
+  manualPitch: null,
+  apDisconnectUntil: 0,
+  lateralFlashUntil: 0,
+  verticalFlashUntil: 0,
 };
 
 export interface AutopilotDeps {
-  /** Current aircraft heading, for HDG SYNC (push the HDG knob). */
-  currentHeading(): number | null;
-  /** Whether there is an active waypoint that NAV mode could fly to. */
-  hasActiveWaypoint(): boolean;
+  /** The aircraft's current state, or null without telemetry. */
+  aircraft(): AircraftState | null;
+  /** Cross-track error of the active GPS course in NM (right +), or null with no GPS course. */
+  gpsCrossTrack(): number | null;
+  /** Clock for the flashing annunciations; defaults to Date.now. */
+  now?(): number;
 }
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+/** Table 7-4: wings level under 6°, otherwise hold the bank up to 22°. */
+export function rollHoldReference(roll: number): number {
+  if (Math.abs(roll) < ROL_WINGS_LEVEL_BELOW_DEG) return 0;
+  return clamp(roll, -MAX_ROLL_DEG, MAX_ROLL_DEG);
+}
+
+export const pitchHoldReference = (pitch: number) =>
+  clamp(Math.round(pitch / PITCH_STEP_DEG) * PITCH_STEP_DEG, PITCH_LIMITS.min, PITCH_LIMITS.max);
+
+export const verticalSpeedReference = (vs: number) =>
+  clamp(Math.round(vs / VS_STEP_FPM) * VS_STEP_FPM, VS_LIMITS.min, VS_LIMITS.max);
+
+export const airspeedReference = (ias: number) =>
+  clamp(Math.round(ias), FLC_LIMITS.min, FLC_LIMITS.max);
+
+export const altitudeReference = (altitude: number) => Math.round(altitude / 10) * 10;
+
+/** Whether ALTS (selected altitude capture) is armed: with PIT, VS or FLC active. */
+export const altsArmed = (s: AutopilotState) =>
+  s.fdActive && (s.verticalMode === 'PIT' || s.verticalMode === 'VS' || s.verticalMode === 'FLC');
+
+const VERTICAL_KEYS: Partial<Record<KeyId, 'ALT' | 'VS' | 'FLC'>> = {
+  AFCS_ALT: 'ALT',
+  VS: 'VS',
+  FLC: 'FLC',
+};
 
 export function createAutopilot(deps: AutopilotDeps) {
   const store = createStore<AutopilotState>({ ...INITIAL_AUTOPILOT });
+  const now = () => (deps.now ? deps.now() : Date.now());
+
+  /** ROL and PIT synchronised to the present attitude. */
+  const defaultLateral = (a: AircraftState | null): Partial<AutopilotState> => ({
+    lateralMode: 'ROL',
+    rollReference: rollHoldReference(a?.roll ?? 0),
+  });
+  const defaultVertical = (a: AircraftState | null): Partial<AutopilotState> => ({
+    verticalMode: 'PIT',
+    pitchReference: pitchHoldReference(a?.pitch ?? 0),
+  });
+
+  /** Turns the flight director on in ROL/PIT, if it is off (Table 7-1). */
+  const ensureFlightDirector = () => {
+    if (store.get().fdActive) return;
+    const a = deps.aircraft();
+    store.set({
+      fdActive: true,
+      lateralArmed: null,
+      approach: false,
+      lateralFlashUntil: 0,
+      verticalFlashUntil: 0,
+      ...defaultLateral(a),
+      ...defaultVertical(a),
+    });
+  };
+
+  const pressAp = () => {
+    const s = store.get();
+    if (s.apEngaged) {
+      store.set({
+        apEngaged: false,
+        apDisconnectUntil: now() + AP_DISCONNECT_FLASH_MS,
+        manualPitch: deps.aircraft()?.pitch ?? null,
+      });
+      return;
+    }
+    ensureFlightDirector();
+    store.set({ apEngaged: true, apDisconnectUntil: 0 });
+  };
+
+  const pressFd = () => {
+    const s = store.get();
+    if (s.apEngaged) return; // disabled while the autopilot is engaged
+    if (s.fdActive) store.set({ fdActive: false, lateralArmed: null, approach: false });
+    else ensureFlightDirector();
+  };
+
+  const pressHdg = () => {
+    const s = store.get();
+    if (s.fdActive && s.lateralMode === 'HDG') {
+      store.set(defaultLateral(deps.aircraft()));
+      return;
+    }
+    ensureFlightDirector();
+    // An armed GPS mode stays armed: HDG is how the pilot sets up the intercept.
+    store.set({
+      lateralMode: 'HDG',
+      approach: store.get().lateralArmed ? store.get().approach : false,
+    });
+  };
+
+  /** NAV (approach = false) or APR (approach = true). */
+  const pressNavOrApr = (approach: boolean) => {
+    const crossTrack = deps.gpsCrossTrack();
+    // Needs an active GPS course; otherwise the key does nothing (Table 7-1, note **).
+    if (crossTrack === null) return;
+    const s = store.get();
+    const selected = s.fdActive && (s.lateralMode === 'GPS' || s.lateralArmed === 'GPS');
+    if (selected && s.approach === approach) {
+      // Deselect: an active GPS mode reverts to ROL; an armed one is cancelled.
+      store.set(
+        s.lateralMode === 'GPS'
+          ? { ...defaultLateral(deps.aircraft()), lateralArmed: null, approach: false }
+          : { lateralArmed: null, approach: false }
+      );
+      return;
+    }
+    ensureFlightDirector();
+    if (store.get().lateralMode === 'GPS' || Math.abs(crossTrack) < CDI_ONE_DOT_NM) {
+      store.set({ lateralMode: 'GPS', lateralArmed: null, approach });
+    } else {
+      store.set({ lateralArmed: 'GPS', approach });
+    }
+  };
+
+  const pressVerticalMode = (mode: 'ALT' | 'VS' | 'FLC') => {
+    const s = store.get();
+    const a = deps.aircraft();
+    if (s.fdActive && s.verticalMode === mode) {
+      store.set({ ...defaultVertical(a), verticalFlashUntil: 0 });
+      return;
+    }
+    ensureFlightDirector();
+    if (mode === 'ALT') {
+      store.set({
+        verticalMode: 'ALT',
+        altitudeReference: altitudeReference(a?.altitude ?? s.selectedAltitude),
+      });
+    } else if (mode === 'VS') {
+      store.set({
+        verticalMode: 'VS',
+        verticalSpeedReference: verticalSpeedReference(a?.verticalSpeed ?? 0),
+      });
+    } else {
+      const reference = airspeedReference(a?.airspeed ?? s.selectedAirspeed);
+      store.set({ verticalMode: 'FLC', airspeedReference: reference, selectedAirspeed: reference });
+    }
+    store.set({ verticalFlashUntil: 0 });
+  };
+
+  /** NOSE UP (+1) / NOSE DN (-1): changes the active vertical mode's reference (Table 7-2). */
+  const pressNose = (dir: 1 | -1) => {
+    const s = store.get();
+    if (!s.fdActive) return;
+    switch (s.verticalMode) {
+      case 'PIT':
+        store.set({
+          pitchReference: clamp(
+            s.pitchReference + dir * PITCH_STEP_DEG,
+            PITCH_LIMITS.min,
+            PITCH_LIMITS.max
+          ),
+        });
+        break;
+      case 'VS':
+        store.set({
+          verticalSpeedReference: clamp(
+            s.verticalSpeedReference + dir * VS_STEP_FPM,
+            VS_LIMITS.min,
+            VS_LIMITS.max
+          ),
+        });
+        break;
+      case 'FLC': {
+        // Nose up trades speed for climb: the airspeed reference goes down.
+        const reference = clamp(
+          s.airspeedReference - dir * FLC_STEP_KT,
+          FLC_LIMITS.min,
+          FLC_LIMITS.max
+        );
+        store.set({ airspeedReference: reference, selectedAirspeed: reference });
+        break;
+      }
+      case 'ALT':
+        store.set({ altitudeReference: s.altitudeReference + dir * ALT_STEP_FT });
+        break;
+      case 'ALTS':
+        break;
+    }
+  };
 
   /** HDG and ALT knobs and the AFCS mode keys, on either display's bezel. */
   const handle = (e: BezelEvent): boolean => {
@@ -56,52 +327,183 @@ export function createAutopilot(deps: AutopilotDeps) {
       return true;
     }
     if (isKnobPush(e, 'HDG')) {
-      const heading = deps.currentHeading();
-      if (heading !== null) store.set({ selectedHeading: Math.round(normalize360(heading)) % 360 });
+      const heading = deps.aircraft()?.heading;
+      if (heading !== undefined) {
+        store.set({ selectedHeading: Math.round(normalize360(heading)) % 360 });
+      }
       return true;
     }
     if (isKnobTurn(e, 'ALT')) {
       const delta = e.ring === 'outer' ? 1000 : 100;
       store.set((s) => ({
-        selectedAltitude: Math.min(
-          Math.max(s.selectedAltitude + step * delta, 0),
-          MAX_SELECTED_ALTITUDE
-        ),
+        selectedAltitude: clamp(s.selectedAltitude + step * delta, 0, MAX_SELECTED_ALTITUDE),
       }));
+      // Changing the selected altitude during ALTS reverts to PIT with ALTS re-armed.
+      const s = store.get();
+      if (s.fdActive && s.verticalMode === 'ALTS') {
+        store.set({ ...defaultVertical(deps.aircraft()), verticalFlashUntil: 0 });
+      }
       return true;
     }
-    if (isKey(e, 'AFCS_HDG')) {
-      store.set({ lateralMode: 'HDG' });
-      return true;
+    if (e.type !== 'key') return false;
+
+    if (isKey(e, 'AP')) pressAp();
+    else if (isKey(e, 'FD')) pressFd();
+    else if (isKey(e, 'AFCS_HDG')) pressHdg();
+    else if (isKey(e, 'AFCS_NAV')) pressNavOrApr(false);
+    else if (isKey(e, 'APR')) pressNavOrApr(true);
+    else if (isKey(e, 'NOSE_UP')) pressNose(1);
+    else if (isKey(e, 'NOSE_DN')) pressNose(-1);
+    else {
+      const vertical = VERTICAL_KEYS[e.key];
+      if (!vertical) return false; // VNV: no vertical profiles to fly
+      pressVerticalMode(vertical);
     }
-    if (isKey(e, 'AFCS_NAV')) {
-      if (deps.hasActiveWaypoint()) store.set({ lateralMode: 'NAV' });
-      return true;
-    }
-    return false;
+    return true;
   };
 
-  /** Leaves NAV mode, holding the given heading (e.g. after the final waypoint). */
-  const revertToHeading = (heading: number) =>
-    store.set({ lateralMode: 'HDG', selectedHeading: Math.round(normalize360(heading)) % 360 });
+  /**
+   * Automatic mode transitions, run on each telemetry update: GPS capture or loss, ALTS and ALT
+   * capture, and the end of flashing annunciations.
+   */
+  const update = () => {
+    const s = store.get();
+    const a = deps.aircraft();
+    const t = now();
+    const patch: Partial<AutopilotState> = {};
 
-  return { store, handle, revertToHeading };
+    if (s.apDisconnectUntil && t >= s.apDisconnectUntil) patch.apDisconnectUntil = 0;
+    if (s.lateralFlashUntil && t >= s.lateralFlashUntil) patch.lateralFlashUntil = 0;
+    if (s.verticalFlashUntil && t >= s.verticalFlashUntil) patch.verticalFlashUntil = 0;
+    if (!s.apEngaged && s.manualPitch === null && a) patch.manualPitch = a.pitch;
+
+    if (s.fdActive) {
+      const crossTrack = deps.gpsCrossTrack();
+      if (crossTrack === null) {
+        // Loss of the GPS course: an active GPS mode reverts to ROL with the wings rolled level.
+        if (s.lateralMode === 'GPS') {
+          Object.assign(patch, { lateralMode: 'ROL', rollReference: 0, approach: false });
+          patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
+        }
+        if (s.lateralArmed) Object.assign(patch, { lateralArmed: null, approach: false });
+      } else if (s.lateralArmed === 'GPS' && Math.abs(crossTrack) < CDI_ONE_DOT_NM) {
+        Object.assign(patch, { lateralMode: 'GPS', lateralArmed: null });
+        patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
+      }
+
+      if (a) {
+        const error = s.selectedAltitude - a.altitude;
+        if (altsArmed(s) && altsCaptureDue(error, a.verticalSpeed)) {
+          Object.assign(patch, { verticalMode: 'ALTS', altitudeReference: s.selectedAltitude });
+          patch.verticalFlashUntil = t + TRANSITION_FLASH_MS;
+        } else if (s.verticalMode === 'ALTS' && Math.abs(error) < ALT_CAPTURE_FT) {
+          Object.assign(patch, { verticalMode: 'ALT', altitudeReference: s.selectedAltitude });
+          patch.verticalFlashUntil = t + TRANSITION_FLASH_MS;
+        }
+      }
+    }
+
+    if (Object.keys(patch).length) store.set(patch);
+  };
+
+  /** Leaves GPS mode for HDG on the given heading (after the final waypoint). */
+  const revertToHeading = (heading: number) =>
+    store.set({
+      lateralMode: 'HDG',
+      lateralArmed: null,
+      approach: false,
+      selectedHeading: Math.round(normalize360(heading)) % 360,
+    });
+
+  return { store, handle, update, revertToHeading };
 }
 
 export type Autopilot = ReturnType<typeof createAutopilot>;
 
 /**
- * The targets the autopilot commands. In NAV mode the heading comes from the navigation source
- * (the bearing to the active waypoint, or a heading that tracks the OBS course); without an
- * active waypoint it falls back to the selected heading.
+ * Whether the selected altitude is close enough to start capturing it: within the level-off
+ * distance for the present vertical speed while moving toward it, or within 50 ft.
+ */
+export function altsCaptureDue(errorFt: number, verticalSpeed: number): boolean {
+  if (Math.abs(errorFt) < ALT_CAPTURE_FT) return true;
+  const towards = Math.sign(errorFt) === Math.sign(verticalSpeed);
+  return towards && Math.abs(errorFt) <= Math.abs(verticalSpeed) * ALTS_CAPTURE_FT_PER_FPM;
+}
+
+// --- What the aircraft is told to fly ------------------------------------------------------
+
+export type VerticalCommand = 'ALTITUDE' | 'VERTICAL_SPEED' | 'PITCH' | 'FLIGHT_LEVEL_CHANGE';
+
+/**
+ * What the aircraft is asked to fly (sent to the backend as /app/autopilot). The heading is
+ * flown unless `bank` is set; `vertical` says which of altitude, vertical speed, pitch or
+ * airspeed (FLC, toward the altitude) the pitch axis holds.
+ */
+export interface AutopilotTargets {
+  heading: number;
+  /** Indicated altitude here; the cockpit converts it to pressure altitude before sending. */
+  altitude: number;
+  airspeed: number;
+  bank: number | null;
+  vertical: VerticalCommand;
+  verticalSpeed: number | null;
+  pitch: number | null;
+}
+
+/**
+ * The commands for the aircraft. With the autopilot engaged, they come from the flight
+ * director's active modes; in GPS mode the heading comes from the navigation source (the bearing
+ * to the active waypoint, or a heading that tracks the OBS course). With the autopilot off, the
+ * hands-off aircraft keeps its wings level and the pitch it had when the autopilot came off.
  */
 export function commandedTargets(
   state: AutopilotState,
-  navHeading: number | null
+  navHeading: number | null,
+  aircraft: AircraftState | null
 ): AutopilotTargets {
-  const heading =
-    state.lateralMode === 'NAV' && navHeading !== null ? navHeading : state.selectedHeading;
-  return { heading, altitude: state.selectedAltitude, airspeed: state.selectedAirspeed };
+  const base: AutopilotTargets = {
+    heading: state.selectedHeading,
+    altitude: state.selectedAltitude,
+    airspeed: state.selectedAirspeed,
+    bank: null,
+    vertical: 'ALTITUDE',
+    verticalSpeed: null,
+    pitch: null,
+  };
+
+  if (!state.apEngaged) {
+    return {
+      ...base,
+      heading: aircraft?.heading ?? state.selectedHeading,
+      bank: 0,
+      vertical: 'PITCH',
+      pitch: state.manualPitch ?? aircraft?.pitch ?? 0,
+    };
+  }
+
+  const lateral: Partial<AutopilotTargets> =
+    state.lateralMode === 'ROL'
+      ? { bank: state.rollReference }
+      : state.lateralMode === 'GPS' && navHeading !== null
+        ? { heading: navHeading }
+        : {};
+
+  const vertical: Partial<AutopilotTargets> = (() => {
+    switch (state.verticalMode) {
+      case 'PIT':
+        return { vertical: 'PITCH', pitch: state.pitchReference };
+      case 'VS':
+        return { vertical: 'VERTICAL_SPEED', verticalSpeed: state.verticalSpeedReference };
+      case 'FLC':
+        return { vertical: 'FLIGHT_LEVEL_CHANGE', airspeed: state.airspeedReference };
+      case 'ALTS':
+        return { vertical: 'ALTITUDE', altitude: state.selectedAltitude };
+      case 'ALT':
+        return { vertical: 'ALTITUDE', altitude: state.altitudeReference };
+    }
+  })();
+
+  return { ...base, ...lateral, ...vertical };
 }
 
 /** Whether two target sets differ enough to be worth sending again. */
@@ -109,6 +511,137 @@ export function targetsDiffer(a: AutopilotTargets, b: AutopilotTargets): boolean
   return (
     Math.abs(normalize180(a.heading - b.heading)) >= 0.5 ||
     a.altitude !== b.altitude ||
-    a.airspeed !== b.airspeed
+    a.airspeed !== b.airspeed ||
+    a.bank !== b.bank ||
+    a.vertical !== b.vertical ||
+    a.verticalSpeed !== b.verticalSpeed ||
+    a.pitch !== b.pitch
   );
+}
+
+// --- What the PFD shows ---------------------------------------------------------------------
+
+/** The AFCS Status Box (Pilot's Guide Fig. 7-2): armed modes white, active green. */
+export interface AfcsAnnunciation {
+  lateralArmed: string | null;
+  lateralActive: string | null;
+  lateralFlashing: boolean;
+  /** Green AP while engaged; yellow, flashing, for 5 s after a manual disconnect. */
+  autopilot: 'engaged' | 'disconnected' | null;
+  verticalActive: string | null;
+  verticalReference: string | null;
+  verticalFlashing: boolean;
+  verticalArmed: string | null;
+}
+
+export function afcsAnnunciation(s: AutopilotState): AfcsAnnunciation {
+  const autopilot = s.apEngaged ? 'engaged' : s.apDisconnectUntil ? 'disconnected' : null;
+  if (!s.fdActive) {
+    return {
+      lateralArmed: null,
+      lateralActive: null,
+      lateralFlashing: false,
+      autopilot,
+      verticalActive: null,
+      verticalReference: null,
+      verticalFlashing: false,
+      verticalArmed: null,
+    };
+  }
+  return {
+    lateralArmed: s.lateralArmed,
+    lateralActive: s.lateralMode,
+    lateralFlashing: s.lateralFlashUntil > 0,
+    autopilot,
+    verticalActive: s.verticalMode,
+    verticalReference: verticalReferenceText(s),
+    verticalFlashing: s.verticalFlashUntil > 0,
+    verticalArmed: altsArmed(s) ? 'ALTS' : s.verticalMode === 'ALTS' ? 'ALT' : null,
+  };
+}
+
+function verticalReferenceText(s: AutopilotState): string | null {
+  switch (s.verticalMode) {
+    case 'VS': {
+      const vs = s.verticalSpeedReference;
+      return `${vs > 0 ? '↑' : vs < 0 ? '↓' : ''}${Math.abs(vs)}FPM`;
+    }
+    case 'FLC':
+      return `${s.airspeedReference}KT`;
+    case 'ALT':
+      return `${s.altitudeReference}FT`;
+    case 'ALTS':
+      return `${s.selectedAltitude}FT`;
+    case 'PIT':
+      return null;
+  }
+}
+
+/** FLC's Airspeed Reference, shown above the airspeed tape with a bug, or null. */
+export const airspeedReferenceBug = (s: AutopilotState) =>
+  s.fdActive && s.verticalMode === 'FLC' ? s.airspeedReference : null;
+
+/** VS mode's Vertical Speed Reference, shown above the VSI with a bug, or null. */
+export const verticalSpeedReferenceBug = (s: AutopilotState) =>
+  s.fdActive && s.verticalMode === 'VS' ? s.verticalSpeedReference : null;
+
+/** Command Bar attitude, degrees: where the flight director wants the nose and the wings. */
+export interface FlightDirectorCommand {
+  pitch: number;
+  roll: number;
+}
+
+/** Bank commanded per degree of heading error, as the aircraft's turn law. */
+const FD_BANK_PER_DEG = 1.5;
+/** Feet per minute per knot of true airspeed (1 kt = 101.27 fpm). */
+const FPM_PER_KT = 101.27;
+/** FLC: degrees of pitch per knot of airspeed error. */
+const FD_PITCH_PER_KT = 0.5;
+
+/**
+ * The Command Bars' pitch and roll: the attitude that gets the aircraft onto the active modes'
+ * references, within the flight director's limits (+20°/-15° pitch, 22° roll, 7.2). Null with
+ * the flight director off.
+ */
+export function flightDirectorCommand(
+  s: AutopilotState,
+  a: AircraftState,
+  navHeading: number | null
+): FlightDirectorCommand | null {
+  if (!s.fdActive) return null;
+
+  const headingTarget =
+    s.lateralMode === 'GPS' && navHeading !== null ? navHeading : s.selectedHeading;
+  const roll =
+    s.lateralMode === 'ROL'
+      ? s.rollReference
+      : clamp(
+          normalize180(headingTarget - a.heading) * FD_BANK_PER_DEG,
+          -MAX_ROLL_DEG,
+          MAX_ROLL_DEG
+        );
+
+  // Pitch change for a vertical speed change: the flight path angle difference.
+  const pitchFor = (vs: number) => {
+    const fpm = Math.max(a.trueAirspeed, 1) * FPM_PER_KT;
+    const ratio = (v: number) => clamp(v / fpm, -1, 1);
+    return a.pitch + ((Math.asin(ratio(vs)) - Math.asin(ratio(a.verticalSpeed))) * 180) / Math.PI;
+  };
+  const pitch = (() => {
+    switch (s.verticalMode) {
+      case 'PIT':
+        return s.pitchReference;
+      case 'VS':
+        return pitchFor(s.verticalSpeedReference);
+      case 'FLC':
+        return a.pitch + (a.airspeed - s.airspeedReference) * FD_PITCH_PER_KT;
+      case 'ALTS':
+      case 'ALT': {
+        const target = s.verticalMode === 'ALT' ? s.altitudeReference : s.selectedAltitude;
+        return pitchFor(clamp((target - a.altitude) * 3, -800, 700));
+      }
+    }
+  })();
+
+  return { pitch: clamp(pitch, PITCH_LIMITS.min, PITCH_LIMITS.max), roll };
 }

@@ -146,7 +146,8 @@
 }
 
 .afcs-lateral {
-  justify-content: flex-start;
+  justify-content: space-between; /* armed on the left, active beside the AP field */
+  gap: 8px;
 }
 
 .afcs-center {
@@ -154,7 +155,8 @@
 }
 
 .afcs-vertical {
-  justify-content: flex-end;
+  justify-content: space-between; /* active and its reference, then the armed mode */
+  gap: 8px;
 }
 
 /* ===============================
@@ -170,9 +172,24 @@
 }
 
 .afcs-box .mode-reference {
-  color: var(--text-dim);
+  color: var(--aviation-green);
   font-weight: normal;
   font-size: 12px;
+}
+
+.afcs-box .ap-disconnect {
+  color: var(--instrument-yellow);
+}
+
+/* Automatic mode transitions and the AP disconnect flash (Pilot's Guide 7.2, 7.4) */
+.afcs-box .flashing {
+  animation: afcs-flash 1s steps(1, end) infinite;
+}
+
+@keyframes afcs-flash {
+  50% {
+    visibility: hidden;
+  }
 }
 
 /* ===============================

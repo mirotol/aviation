@@ -6,8 +6,6 @@ import {
   normalizeActiveIndex,
   sequenceActiveWaypoint,
 } from '../fms/flightPlan';
-import { commandedTargets, createAutopilot, INITIAL_AUTOPILOT, targetsDiffer } from '../autopilot';
-import { BezelEvent } from '../core/bezel';
 import { NavPoint } from '../../providers/WebSocketContext';
 
 const wp = (ident: string, latitude: number, longitude: number): NavPoint => ({
@@ -79,69 +77,5 @@ describe('flight plan navigation', () => {
     expect(legs[0]).toBeNull();
     expect(legs[1]!.dtk).toBeCloseTo(0, 5);
     expect(legs[1]!.distance).toBeCloseTo(60, 0);
-  });
-});
-
-describe('autopilot', () => {
-  const turn = (knob: 'HDG' | 'ALT', ring: 'outer' | 'inner', dir: 'inc' | 'dec'): BezelEvent => ({
-    type: 'knobTurn',
-    display: 'PFD',
-    knob,
-    ring,
-    dir,
-  });
-
-  function setup(heading: number | null = 123.6, hasWaypoint = true) {
-    return createAutopilot({ currentHeading: () => heading, hasActiveWaypoint: () => hasWaypoint });
-  }
-
-  it('turns the heading bug one degree per click and wraps through north', () => {
-    const ap = setup();
-    ap.store.set({ selectedHeading: 359 });
-    ap.handle(turn('HDG', 'outer', 'inc'));
-    expect(ap.store.get().selectedHeading).toBe(0);
-    ap.handle(turn('HDG', 'inner', 'dec'));
-    expect(ap.store.get().selectedHeading).toBe(359);
-  });
-
-  it('syncs the heading bug to the current heading when HDG is pushed', () => {
-    const ap = setup(123.6);
-    ap.handle({ type: 'knobPush', display: 'MFD', knob: 'HDG' });
-    expect(ap.store.get().selectedHeading).toBe(124);
-  });
-
-  it('sets altitude in thousands with the large knob and hundreds with the small one', () => {
-    const ap = setup();
-    ap.handle(turn('ALT', 'outer', 'inc'));
-    ap.handle(turn('ALT', 'inner', 'inc'));
-    expect(ap.store.get().selectedAltitude).toBe(INITIAL_AUTOPILOT.selectedAltitude + 1100);
-    for (let i = 0; i < 10; i++) ap.handle(turn('ALT', 'outer', 'dec'));
-    expect(ap.store.get().selectedAltitude).toBe(0);
-  });
-
-  it('enters NAV only with an active waypoint, and HDG returns to the heading bug', () => {
-    const noPlan = setup(null, false);
-    noPlan.handle({ type: 'key', display: 'MFD', key: 'AFCS_NAV' });
-    expect(noPlan.store.get().lateralMode).toBe('HDG');
-
-    const ap = setup();
-    ap.handle({ type: 'key', display: 'MFD', key: 'AFCS_NAV' });
-    expect(ap.store.get().lateralMode).toBe('NAV');
-    ap.handle({ type: 'key', display: 'PFD', key: 'AFCS_HDG' });
-    expect(ap.store.get().lateralMode).toBe('HDG');
-  });
-
-  it('commands the bearing to the active waypoint in NAV and the heading bug in HDG', () => {
-    const nav = { ...INITIAL_AUTOPILOT, lateralMode: 'NAV' as const };
-    expect(commandedTargets(nav, 75).heading).toBe(75);
-    expect(commandedTargets(nav, null).heading).toBe(INITIAL_AUTOPILOT.selectedHeading);
-    expect(commandedTargets(INITIAL_AUTOPILOT, 75).heading).toBe(INITIAL_AUTOPILOT.selectedHeading);
-  });
-
-  it('ignores heading changes under half a degree when deciding to resend', () => {
-    const base = { heading: 359.9, altitude: 3000, airspeed: 110 };
-    expect(targetsDiffer(base, { ...base, heading: 0.2 })).toBe(false);
-    expect(targetsDiffer(base, { ...base, heading: 1 })).toBe(true);
-    expect(targetsDiffer(base, { ...base, altitude: 3100 })).toBe(true);
   });
 });

@@ -1,5 +1,7 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
+import { autopilot, flightDirectorCue } from '../../../avionics/cockpit';
+import { useStore } from '../../../avionics/core/store';
 import '../styles/AttitudeIndicator.css';
 
 const RADIUS = 220;
@@ -10,6 +12,9 @@ export default function AttitudeIndicator() {
   const snapshot = useFlightData();
   const pitch = snapshot?.attitude.pitch ?? 0;
   const roll = snapshot?.attitude.roll ?? 0;
+  // Re-render on mode changes as well as telemetry; the cue itself is computed by the avionics.
+  useStore(autopilot.store, (s) => s);
+  const cue = flightDirectorCue();
 
   // Helper to convert polar angles to SVG coordinates
   const getCoords = (angleInDegrees: number) => {
@@ -25,7 +30,7 @@ export default function AttitudeIndicator() {
 
   const arcPath = `M ${startCoords.x} ${startCoords.y} A ${RADIUS} ${RADIUS} 0 0 1 ${endCoords.x} ${endCoords.y}`;
 
-  const pitchPixelsPerDegree = 16; // Was 10
+  const pitchPixelsPerDegree = 16;
   const pitchOffset = pitch * pitchPixelsPerDegree;
 
   // Every 5 degrees from -30 to 30
@@ -125,6 +130,20 @@ export default function AttitudeIndicator() {
           })}
         </svg>
       </div>
+
+      {cue && (
+        <div
+          className="command-bars"
+          style={{
+            transform: `translate(-50%, -50%) translateY(${-(cue.pitch - pitch) * pitchPixelsPerDegree}px) rotate(${cue.roll - roll}deg)`,
+          }}
+        >
+          {/* Flight director Command Bars: a magenta single cue (Pilot's Guide 7.2) */}
+          <svg viewBox="-120 -10 240 50" className="command-bars-svg">
+            <path d="M 0 0 L -112 26 L -112 34 L 0 11 L 112 34 L 112 26 Z" />
+          </svg>
+        </div>
+      )}
 
       <div className="aircraft-symbol">
         <svg viewBox="0 0 200 60" className="aircraft-svg">

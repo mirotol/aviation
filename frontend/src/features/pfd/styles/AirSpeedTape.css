@@ -216,3 +216,21 @@
   color: var(--text-bright);
   font-size: 0.8rem;
 }
+
+/* FLC Airspeed Reference (Pilot's Guide 7.3): cyan readout in the header and a bug on the tape */
+.airspeed-tape-container .indicator-header .airspeed-reference {
+  color: var(--universal-cyan);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.airspeed-tape-container .airspeed-reference-bug {
+  position: absolute;
+  right: 0;
+  width: 10px;
+  height: 18px;
+  transform: translateY(50%);
+  background: var(--universal-cyan);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 60% 50%);
+  z-index: 6;
+}

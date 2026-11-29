@@ -76,3 +76,26 @@
   transition: top 0.1s linear;
   z-index: 5;
 }
+
+/* VS mode's Vertical Speed Reference (Pilot's Guide 7.3): cyan readout above the scale and a bug */
+.vsi-reference {
+  position: absolute;
+  top: 150px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: var(--universal-cyan);
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.vsi-reference-bug {
+  position: absolute;
+  left: 0;
+  width: 10px;
+  height: 16px;
+  transform: translateY(-50%);
+  background: var(--universal-cyan);
+  clip-path: polygon(0 0, 100% 0, 40% 50%, 100% 100%, 0 100%);
+  z-index: 4;
+}

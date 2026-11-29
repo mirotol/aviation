@@ -134,6 +134,26 @@
   justify-content: center;
 }
 
+.command-bars {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240px;
+  height: 50px;
+  z-index: 45; /* under the aircraft symbol, which the bars never cover */
+  pointer-events: none;
+  transition: transform 0.1s linear;
+}
+
+.command-bars-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--universal-magenta);
+  stroke: black;
+  stroke-width: 1;
+}
+
 .aircraft-svg {
   width: 100%;
   height: 100%;
