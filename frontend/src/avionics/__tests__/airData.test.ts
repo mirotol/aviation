@@ -34,12 +34,13 @@ describe('altimeter setting', () => {
     expect(pressureAltitudeFor(3200, 30.12)).toBeCloseTo(3000, 6);
   });
 
-  it('steps 0.01 inHg per BARO click and resets to standard when pushed', () => {
+  it('steps 0.01 inHg per BARO click; the knob push belongs to the course', () => {
     const airData = createAirData();
     airData.handle(baroTurn('inc'));
     airData.handle(baroTurn('inc'));
     expect(airData.store.get().baroInHg).toBe(29.94);
-    airData.handle({ type: 'knobPush', display: 'PFD', knob: 'CRS_BARO' });
+    expect(airData.handle({ type: 'knobPush', display: 'PFD', knob: 'CRS_BARO' })).toBe(false);
+    airData.setStandardBaro(); // PFD Opt > STD Baro
     expect(airData.store.get().baroInHg).toBe(STANDARD_BARO_INHG);
   });
 

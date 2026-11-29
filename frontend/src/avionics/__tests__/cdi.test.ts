@@ -1,5 +1,5 @@
 import { courseGuidance, createCdi, interceptHeading, stepCourse, toCourse } from '../cdi';
-import { createAirData, STANDARD_BARO_INHG } from '../airData';
+import { createAirData } from '../airData';
 import { activeLegInfo, FlightPlanState } from '../fms/flightPlan';
 import { courseCrossTrackNm, LatLon } from '../fms/geo';
 import { InputRouter } from '../core/inputRouter';
@@ -90,7 +90,7 @@ describe('CRS knob and OBS mode', () => {
     expect(cdi.store.get().selectedCourse).toBe(18);
   });
 
-  it('leaves the push to BARO (standard pressure) outside OBS mode', () => {
+  it('always takes the push for the course, never for BARO', () => {
     const router = new InputRouter();
     const airData = createAirData();
     const cdi = setup();
@@ -98,11 +98,11 @@ describe('CRS knob and OBS mode', () => {
     router.push(cdi.handle);
     airData.store.set({ baroInHg: 30.12 });
 
-    router.dispatch(push);
-    expect(airData.store.get().baroInHg).toBe(STANDARD_BARO_INHG);
+    // Outside OBS mode the push is consumed but changes nothing you can see.
+    expect(router.dispatch(push)).toBe(true);
+    expect(airData.store.get().baroInHg).toBe(30.12);
 
     cdi.toggleObs();
-    airData.store.set({ baroInHg: 30.12 });
     cdi.handle(crs('inc'));
     router.dispatch(push);
     expect(airData.store.get().baroInHg).toBe(30.12);
