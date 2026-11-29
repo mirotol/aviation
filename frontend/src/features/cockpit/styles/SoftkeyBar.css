@@ -29,3 +29,18 @@
 .softkey-label.has-label {
   background: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent);
 }
+
+/* Green annunciator of a softkey whose mode is on (e.g. OBS) */
+.softkey-label.on {
+  position: relative;
+}
+
+.softkey-label.on::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 30%;
+  right: 30%;
+  height: 3px;
+  background: var(--success-color);
+}

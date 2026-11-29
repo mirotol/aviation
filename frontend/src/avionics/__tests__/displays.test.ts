@@ -125,6 +125,22 @@ describe('PFD', () => {
       'Alerts',
     ]);
   });
+
+  it('OBS toggles OBS mode and lights its annunciator once the root menu refreshes', () => {
+    const router = new InputRouter();
+    let obs = false;
+    const toggleObs = jest.fn(() => {
+      obs = !obs;
+    });
+    const pfd = createPfd(router, { toggleObs, obsActive: () => obs });
+    const obsKey = () => pfd.softkeys.store.get().visible[4];
+
+    expect(obsKey()).toMatchObject({ label: 'OBS', on: false });
+    router.dispatch({ type: 'softkey', display: 'PFD', index: 4 });
+    expect(toggleObs).toHaveBeenCalledTimes(1);
+    pfd.softkeys.refresh();
+    expect(obsKey()).toMatchObject({ label: 'OBS', on: true });
+  });
 });
 
 describe('MFD', () => {

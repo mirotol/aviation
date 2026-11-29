@@ -91,17 +91,16 @@ export function createAutopilot(deps: AutopilotDeps) {
 export type Autopilot = ReturnType<typeof createAutopilot>;
 
 /**
- * The targets the autopilot commands. In NAV mode the heading is the bearing to the active
- * waypoint; without one it falls back to the selected heading.
+ * The targets the autopilot commands. In NAV mode the heading comes from the navigation source
+ * (the bearing to the active waypoint, or a heading that tracks the OBS course); without an
+ * active waypoint it falls back to the selected heading.
  */
 export function commandedTargets(
   state: AutopilotState,
-  bearingToActiveWaypoint: number | null
+  navHeading: number | null
 ): AutopilotTargets {
   const heading =
-    state.lateralMode === 'NAV' && bearingToActiveWaypoint !== null
-      ? bearingToActiveWaypoint
-      : state.selectedHeading;
+    state.lateralMode === 'NAV' && navHeading !== null ? navHeading : state.selectedHeading;
   return { heading, altitude: state.selectedAltitude, airspeed: state.selectedAirspeed };
 }
 

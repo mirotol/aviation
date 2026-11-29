@@ -11,9 +11,20 @@ import { menu, MenuNavigation, Softkey, SoftkeyMenu } from '../core/softkeys';
 export interface PfdMenuActions {
   /** PFD Opt > STD Baro: set the altimeter to standard pressure. */
   standardBaro?: () => void;
+  /** OBS: toggle GPS OBS mode. */
+  toggleObs?: () => void;
+  /** Whether OBS mode is on, for the OBS softkey's annunciator. */
+  obsActive?: () => boolean;
 }
 
-export function createPfdMenus(nav: MenuNavigation, actions: PfdMenuActions = {}): SoftkeyMenu {
+/**
+ * Returns the root menu builder. The root is rebuilt on every call so softkeys that show a
+ * mode (OBS) reflect the current state; sub-menus are built once.
+ */
+export function createPfdMenus(
+  nav: MenuNavigation,
+  actions: PfdMenuActions = {}
+): () => SoftkeyMenu {
   const back: Softkey = { label: 'Back', action: () => nav.pop() };
   const alerts: Softkey = { label: 'Alerts' };
   const ident: Softkey = { label: 'Ident' };
@@ -103,17 +114,18 @@ export function createPfdMenus(nav: MenuNavigation, actions: PfdMenuActions = {}
   });
 
   // Slot 0 is unlabelled on the NXi PFD.
-  return menu({
-    1: sub('Map/HSI', mapHsiMenu),
-    2: { label: 'TFC Map' },
-    3: sub('PFD Opt', pfdOptMenu),
-    4: { label: 'OBS' },
-    5: { label: 'CDI' },
-    6: { label: 'ADF/DME' },
-    7: sub('XPDR', xpdrMenu),
-    8: ident,
-    9: { label: 'Tmr/Ref' },
-    10: { label: 'Nearest' },
-    11: alerts,
-  });
+  return () =>
+    menu({
+      1: sub('Map/HSI', mapHsiMenu),
+      2: { label: 'TFC Map' },
+      3: sub('PFD Opt', pfdOptMenu),
+      4: { label: 'OBS', action: actions.toggleObs, on: actions.obsActive?.() ?? false },
+      5: { label: 'CDI' },
+      6: { label: 'ADF/DME' },
+      7: sub('XPDR', xpdrMenu),
+      8: ident,
+      9: { label: 'Tmr/Ref' },
+      10: { label: 'Nearest' },
+      11: alerts,
+    });
 }

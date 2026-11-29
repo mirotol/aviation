@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { autopilot } from '../../../avionics/cockpit';
+import { autopilot, cdi } from '../../../avionics/cockpit';
+import { courseGuidance } from '../../../avionics/cdi';
 import { useStore } from '../../../avionics/core/store';
 import { useActiveLeg } from '../../../avionics/hooks';
 import { TREND_SECONDS, turnRateDegPerSec } from '../../../avionics/airData';
@@ -17,6 +18,8 @@ const STANDARD_RATE_DEG = 3 * TREND_SECONDS;
 const TURN_RATE_LIMIT_DEG = 24;
 
 const pad3 = (deg: number) => String(((Math.round(deg) % 360) + 360) % 360).padStart(3, '0');
+/** A course as the G1000 shows it: 001–360, north is 360. */
+const courseText = (deg: number) => (pad3(deg) === '000' ? '360' : pad3(deg));
 const CARDINALS: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
 
 /** Point on a circle of radius r at a compass angle (0 = up, clockwise). */
@@ -27,13 +30,23 @@ const polar = (deg: number, r: number) => {
 
 /**
  * Horizontal Situation Indicator: heading-up compass card with the heading bug, track diamond,
- * GPS course pointer and deviation bar, turn rate indicator, and the selected heading and
- * desired track readouts.
+ * GPS course pointer, deviation bar and TO/FROM flag, turn rate indicator, and the selected
+ * heading and desired track readouts. In GPS OBS mode the course pointer follows the selected
+ * course (CRS knob), which replaces DTK in the readout.
  */
 export default function HSI() {
   const snapshot = useFlightData();
   const selectedHeading = useStore(autopilot.store, (s) => s.selectedHeading);
   const leg = useActiveLeg();
+  const obsActive = useStore(cdi.store, (s) => s.obsActive);
+  const selectedCourse = useStore(cdi.store, (s) => s.selectedCourse);
+  const guidance = useMemo(
+    () =>
+      leg && snapshot
+        ? courseGuidance(leg, { obsActive, selectedCourse }, snapshot.position)
+        : null,
+    [leg, snapshot, obsActive, selectedCourse]
+  );
 
   const heading = snapshot?.attitude.heading ?? 0;
   const track = snapshot?.groundTrack.track ?? heading;
@@ -46,8 +59,8 @@ export default function HSI() {
   );
 
   // Aircraft right of course: the course line (deviation bar) appears to the left.
-  const deviation = leg
-    ? Math.max(-1.2, Math.min(1.2, -leg.crossTrack / ENROUTE_FULL_SCALE_NM)) * 2 * DOT_SPACING
+  const deviation = guidance
+    ? Math.max(-1.2, Math.min(1.2, -guidance.crossTrack / ENROUTE_FULL_SCALE_NM)) * 2 * DOT_SPACING
     : 0;
 
   const ticks = Array.from({ length: 72 }, (_, i) => i * 5);
@@ -126,8 +139,8 @@ export default function HSI() {
           </g>
 
           {/* GPS course pointer and course deviation indicator, when a leg is active */}
-          {leg && (
-            <g transform={`rotate(${leg.dtk})`}>
+          {guidance && (
+            <g transform={`rotate(${guidance.course})`}>
               {[-2, -1, 1, 2].map((dot) => (
                 <circle key={dot} cx={dot * DOT_SPACING} cy={0} r={4} className="hsi-cdi-dot" />
               ))}
@@ -137,12 +150,20 @@ export default function HSI() {
               />
               <rect x={-3} y={CARD_R - 62} width={6} height={44} className="hsi-course" />
               <rect x={deviation - 3} y={-46} width={6} height={92} className="hsi-course" />
-              {/* TO indicator */}
-              <path
-                d="M 0 -60 l 9 12 h -18 z"
-                transform="translate(32, 20)"
-                className="hsi-course"
-              />
+              {/* TO/FROM indicator: points along the course when TO, away from it when FROM */}
+              {guidance.toFrom === 'TO' ? (
+                <path
+                  d="M 0 -60 l 9 12 h -18 z"
+                  transform="translate(32, 20)"
+                  className="hsi-course"
+                />
+              ) : (
+                <path
+                  d="M 0 60 l 9 -12 h -18 z"
+                  transform="translate(32, -20)"
+                  className="hsi-course"
+                />
+              )}
             </g>
           )}
         </g>
@@ -163,14 +184,20 @@ export default function HSI() {
             GPS
           </text>
         )}
+        {leg && obsActive && (
+          <text x={46} y={14} className="hsi-source hsi-obs">
+            OBS
+          </text>
+        )}
       </svg>
 
       <div className="hsi-readout left">
         HDG <span className="hsi-selected-heading">{pad3(selectedHeading)}°</span>
       </div>
-      {leg && (
+      {guidance && (
         <div className="hsi-readout right">
-          DTK <span className="hsi-dtk">{pad3(leg.dtk)}°</span>
+          {obsActive ? 'CRS' : 'DTK'}{' '}
+          <span className="hsi-dtk">{courseText(guidance.course)}°</span>
         </div>
       )}
     </div>

@@ -25,7 +25,7 @@ export function createPfd(router: InputRouter, actions: PfdMenuActions = {}) {
     deferredNavigation(() => softkeys),
     actions
   );
-  const softkeys = new SoftkeyMenuSystem(() => rootMenu);
+  const softkeys = new SoftkeyMenuSystem(rootMenu);
 
   // Base input layer: whatever no open window handles.
   router.push((e) => {
