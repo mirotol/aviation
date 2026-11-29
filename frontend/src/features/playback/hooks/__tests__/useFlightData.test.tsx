@@ -12,12 +12,12 @@ jest.mock('sockjs-client', () => {
 const mockTimestamp = Date.now();
 const fakeSnapshot: FlightSnapshot = {
   timestamp: mockTimestamp,
-  attitude: { pitch: 1, roll: 2, yaw: 3 },
-  altitude: { altitude: 1000, kollsmanPressure: 29.92 },
-  airSpeed: { speed: 250 },
+  attitude: { pitch: 1, roll: 2, heading: 3 },
+  altitude: { altitude: 1000, kollsmanPressure: 29.92, verticalSpeed: 500 },
+  airSpeed: { indicated: 250, trueAirspeed: 255 },
+  groundTrack: { groundSpeed: 255, track: 3 },
   position: { latitude: 0, longitude: 0 },
   progress: null,
-  activeWaypointIndex: 0,
 };
 
 // Mock STOMP client
@@ -65,13 +65,15 @@ describe('useFlightData hook', () => {
     // Attitude verification
     expect(snapshot.attitude.pitch).toBe(1);
     expect(snapshot.attitude.roll).toBe(2);
-    expect(snapshot.attitude.yaw).toBe(3);
+    expect(snapshot.attitude.heading).toBe(3);
 
     // Altitude verification
     expect(snapshot.altitude.altitude).toBe(1000);
     expect(snapshot.altitude.kollsmanPressure).toBe(29.92);
 
     // Airspeed verification
-    expect(snapshot.airSpeed.speed).toBe(250);
+    expect(snapshot.airSpeed.indicated).toBe(250);
+    expect(snapshot.groundTrack.groundSpeed).toBe(255);
+    expect(snapshot.altitude.verticalSpeed).toBe(500);
   });
 });

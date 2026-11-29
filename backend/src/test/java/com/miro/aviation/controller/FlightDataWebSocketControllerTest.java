@@ -1,5 +1,6 @@
 package com.miro.aviation.controller;
 
+import com.miro.aviation.model.AutopilotTargets;
 import com.miro.aviation.model.FlightSnapshot;
 import com.miro.aviation.service.RecordedFlightDataProvider;
 import com.miro.aviation.service.SimulatedFlightDataProvider;
@@ -182,5 +183,39 @@ class FlightDataWebSocketControllerTest {
         
         // Verification
         verify(mockRecordedProvider).setSeek(0.75);
+    }
+
+    @Test
+    void shouldSendAutopilotTargetsToTheSimulator() {
+        SimpMessageHeaderAccessor header = SimpMessageHeaderAccessor.create();
+        header.setSessionId("pilot");
+        controller.switchProvider(Map.of("type", "simulated"), header);
+
+        AutopilotTargets targets = new AutopilotTargets(270, 4500, 100);
+        controller.setAutopilotTargets(targets, header);
+
+        verify(mockSimulatedProvider).setAutopilotTargets(targets);
+    }
+
+    @Test
+    void shouldIgnoreAutopilotTargetsDuringRecordedPlayback() {
+        SimpMessageHeaderAccessor header = SimpMessageHeaderAccessor.create();
+        header.setSessionId("viewer");
+        controller.switchProvider(Map.of("type", "recorded"), header);
+
+        controller.setAutopilotTargets(new AutopilotTargets(270, 4500, 100), header);
+
+        verifyNoInteractions(mockSimulatedProvider);
+    }
+
+    @Test
+    void shouldIgnoreSeekForTheSimulator() {
+        SimpMessageHeaderAccessor header = SimpMessageHeaderAccessor.create();
+        header.setSessionId("pilot");
+        controller.switchProvider(Map.of("type", "simulated"), header);
+
+        controller.seek(Map.of("percentage", 0.5), header);
+
+        verify(mockRecordedProvider, never()).setSeek(anyDouble());
     }
 }

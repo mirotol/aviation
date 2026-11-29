@@ -15,6 +15,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         registry.addEndpoint("/ws")
                 .setAllowedOriginPatterns("*")
                 .withSockJS(); // fallback for older browsers
+
+        // Process each client's messages in the order they were sent (e.g. switchProvider before
+        // the autopilot targets that follow it). Without this, the inbound thread pool may reorder them.
+        registry.setPreserveReceiveOrder(true);
     }
 
     @Override

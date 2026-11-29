@@ -4,7 +4,7 @@ import '../styles/AirSpeedTape.css';
 
 export default function AirSpeedTape() {
   const snapshot = useFlightData();
-  const speed = snapshot?.airSpeed.speed ?? 0;
+  const speed = snapshot?.airSpeed.indicated ?? 0;
 
   // Each 10 knots = 60 pixels on our larger tape
   const pixelsPerKnot = 6;

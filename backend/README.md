@@ -49,26 +49,47 @@ The backend for the Aviation project is a Spring Boot application designed to ha
 
 The application uses STOMP over WebSockets for real-time data delivery.
 
-- **Telemetry Stream**: Subscribe to `/user/queue/flightData` to receive `FlightSnapshot` objects.
+- **Telemetry Stream**: Subscribe to `/user/queue/flightData` to receive `FlightSnapshot` objects:
+  attitude (pitch, roll, heading), altitude (altitude, kollsmanPressure, verticalSpeed), air speed
+  (indicated, trueAirspeed), ground track (groundSpeed, track), position and playback progress.
 - **Broadcast Frequency**: 20 Hz (every 50 ms).
-- **Control Mappings**:
-  - `/app/switchProvider`: payload `{"type": "simulated" | "recorded", "fileName": string?}`
+- **Control Mappings** (messages are processed in the order each client sends them):
+  - `/app/switchProvider`: payload `{"type": "simulated" | "recorded", "fileName": string?, "paused": boolean?, "speed": number?}`
   - `/app/pause`: payload `{"paused": boolean}`
   - `/app/speed`: payload `{"speed": double}`
+  - `/app/seek`: payload `{"percentage": double}` (recorded flights only)
+  - `/app/autopilot`: payload `{"heading": double, "altitude": double, "airspeed": double}` (simulator only)
+
+### REST
+
+- `GET /api/flights`: available recorded flight files.
+- `GET /api/nav/nearby?lat=&lon=&radius=`, `/api/nav/navaids/nearby`, `/api/nav/search?q=`, `/api/nav/airport/{code}`: navigation database (OurAirports data).
 
 ## Simulation Architecture
 
-The backend utilizes a polymorphic `FlightDataProvider` interface to handle different data sources:
+The backend is the "aircraft": it produces aircraft state. Avionics logic (flight plan, waypoint
+sequencing, autopilot modes) lives in the cockpit frontend, which sends autopilot targets back.
 
-- **`SimulatedFlightDataProvider`**: Uses internal simulation clocking and `tick(deltaTime)` scaling to ensure smooth, high-fidelity physics regardless of playback speed.
-- **`RecordedFlightDataProvider`**: Manages CSV index calculations with time-anchoring to allow seamless speed changes and pausing of historical data.
+- **`FlightDataProvider`**: `tick()`, `getCurrentSnapshot()`, pause and speed control.
+  - **`SteerableFlightDataProvider`** adds `setAutopilotTargets()`. Implemented by
+    `SimulatedFlightDataProvider`, a Cessna 172S that starts airborne near Helsinki-Vantaa.
+  - **`SeekableFlightDataProvider`** adds `setSeek()` and `getProgress()`. Implemented by
+    `RecordedFlightDataProvider`, which plays back CSV recordings with time anchoring so that speed
+    changes and pausing stay smooth.
+- **`FlightModel`**: a deterministic point-mass model. It banks up to 20° toward the target heading
+  (about a standard-rate turn), climbs at up to 700 fpm and descends at up to 800 fpm toward the
+  target altitude, and accelerates toward the target airspeed. True airspeed uses the 2% per 1,000 ft
+  rule. There is no wind.
 
 ## Data Format
 
-The system expects flight data in CSV format located in `src/main/resources/flights/`.
+Recorded flights are CSV files in `src/main/resources/flights/` (Flightradar24 export format).
 
-**Required CSV Headers:**
-`Timestamp`, `Altitude`, `Speed`, `Direction`, `Pitch`, `Roll`.
+**Required CSV Headers:** `Timestamp` (epoch seconds), `Altitude` (ft), `Speed` (ground speed, kt),
+`Direction` (track, degrees). Optional: `Position` (`"lat,lon"`).
+
+A recording has no air data or attitude, so assuming no wind, the loader derives indicated and true
+airspeed, vertical speed, roll (from the rate of turn) and pitch (from the flight path angle).
 
 ## Code Coverage
 
