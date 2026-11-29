@@ -60,11 +60,13 @@ const NavigationDisplay: React.FC = () => {
 
     const updateSize = () => {
       if (!containerRef.current) return;
-      const rect = containerRef.current.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setContainerSize({ width: rect.width, height: rect.height });
+      // Layout size, not getBoundingClientRect(): the cockpit panel is CSS-scaled to fit the
+      // viewport, and the overlay is drawn in the unscaled coordinate space.
+      const { offsetWidth: width, offsetHeight: height } = containerRef.current;
+      if (width > 0 && height > 0) {
+        setContainerSize({ width, height });
         // Map size for instruments is now scaled
-        setMapSizePx(Math.min(rect.width, rect.height) * COMPASS_SCALE);
+        setMapSizePx(Math.min(width, height) * COMPASS_SCALE);
       }
     };
 

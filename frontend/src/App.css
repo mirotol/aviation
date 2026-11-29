@@ -70,12 +70,15 @@
 .app-container {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
   background-color: var(--bg-black);
   overflow: hidden;
 }
 
 .main-flight-deck {
+  /* Outer width of the telemetry side panel; the cockpit reserves this much when it is open. */
+  --side-panel-width: 400px;
+
   flex-grow: 1;
   display: flex;
   position: relative;
@@ -92,7 +95,8 @@
   right: 0;
   top: 0;
   bottom: 0;
-  width: 350px;
+  box-sizing: border-box;
+  width: var(--side-panel-width);
   background-color: var(--bg-dark); /* Using dark background variable */
   border-left: 1px solid var(--border-color);
   padding: 80px 24px 24px;

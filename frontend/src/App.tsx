@@ -10,7 +10,7 @@ function App() {
 
   return (
     <div className="app-container">
-      <div className="main-flight-deck">
+      <div className={`main-flight-deck ${showInfo ? 'info-open' : ''}`}>
         <Cockpit />
         <button
           className={`telemetry-toggle ${showInfo ? 'active' : ''}`}
