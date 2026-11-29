@@ -3,3 +3,6 @@
 
 ### Local reference docs (README images in docs/images stay tracked) ###
 docs/*.md
+
+### Copyrighted Garmin manuals (personal reference copies only) ###
+docs/manuals/
