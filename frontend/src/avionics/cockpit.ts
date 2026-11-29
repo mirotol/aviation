@@ -24,14 +24,14 @@ export const routers: Record<DisplayId, InputRouter> = {
 };
 
 export const displaySettings = createDisplaySettings();
-export const pfd = createPfd(routers.PFD);
+export const airData = createAirData();
+export const pfd = createPfd(routers.PFD, { standardBaro: airData.setStandardBaro });
 export const mfd = createMfd(routers.MFD);
 
 export const autopilot = createAutopilot({
   currentHeading: () => telemetryStore.get().snapshot?.attitude.heading ?? null,
   hasActiveWaypoint: () => !!flightPlanStore.get().waypoints?.length,
 });
-export const airData = createAirData();
 
 // HDG/ALT/BARO knobs and AFCS keys work from either bezel.
 for (const router of Object.values(routers)) {

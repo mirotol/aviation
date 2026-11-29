@@ -5,7 +5,10 @@ import './styles/Knob.css';
 interface KnobProps {
   id?: string;
   size?: 'small' | 'large';
+  /** Printed above the knob. */
   label?: string;
+  /** Printed below the knob, e.g. what pushing it does. */
+  caption?: React.ReactNode;
   /** A single knob has no inner ring; turning it reports the outer ring. */
   isSingle?: boolean;
   onTurn?: (ring: 'outer' | 'inner', dir: Direction) => void;
@@ -28,6 +31,7 @@ export const Knob: React.FC<KnobProps> = ({
   id,
   size = 'large',
   label,
+  caption,
   isSingle = false,
   onTurn,
   onPush,
@@ -74,6 +78,7 @@ export const Knob: React.FC<KnobProps> = ({
 
   return (
     <div className={`bezel-knob-container ${size}`} data-knob-id={id}>
+      {label && <div className="knob-label">{label}</div>}
       <div
         ref={outerRef}
         className={`bezel-knob outer-ring ${hoverRing === 'outer' ? 'hover' : ''}`}
@@ -106,7 +111,7 @@ export const Knob: React.FC<KnobProps> = ({
         )}
       </div>
 
-      {label && <div className="knob-label">{label}</div>}
+      {caption && <div className="knob-caption">{caption}</div>}
     </div>
   );
 };

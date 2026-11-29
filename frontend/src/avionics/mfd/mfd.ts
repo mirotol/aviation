@@ -1,20 +1,23 @@
 import { createStore } from '../core/store';
 import { isKey, isKnobTurn, KeyId } from '../core/bezel';
 import { InputRouter } from '../core/inputRouter';
-import { EMPTY_MENU, SoftkeyMenuSystem } from '../core/softkeys';
+import { deferredNavigation, EMPTY_MENU, SoftkeyMenuSystem } from '../core/softkeys';
 import { MAIN_PAGE_GROUPS, MFD_PAGE_CATALOG, MFDPageGroup, PageInfo } from './pageCatalog';
+import { createMfdMenus } from './mfdMenus';
 
 /** Navigation map ranges in nautical miles, selected with the RANGE knob. */
 export const MAP_RANGES_NM = [2, 5, 10, 20, 40, 80, 160, 320] as const;
 const DEFAULT_RANGE_INDEX = MAP_RANGES_NM.indexOf(20);
 
 export interface MfdState {
-  /** Group selected with the FMS knob. */
+  /** Group selected with the large FMS knob (or the FPL key). */
   group: MFDPageGroup;
   /** Selected page index, remembered per group. */
   selections: Record<MFDPageGroup, number>;
-  /** FPL or PROC when opened from its bezel key; shown instead of `group`. */
-  modal: MFDPageGroup | null;
+  /** PROC while opened from its bezel key; shown instead of `group`. */
+  modal: 'PROC' | null;
+  /** Group shown before the FPL key opened the flight plan; pressing FPL again returns to it. */
+  fplReturnGroup: MFDPageGroup | null;
   mapRangeIndex: number;
 }
 
@@ -27,36 +30,73 @@ const wrap = (value: number, length: number) => (value + length) % length;
 
 export function createMfd(router: InputRouter) {
   const store = createStore<MfdState>({
-    group: 'NAV',
-    selections: { NAV: 0, WPT: 0, AUX: 0, NRST: 0, FPL: 0, PROC: 0 },
+    group: 'MAP',
+    selections: { MAP: 0, WPT: 0, AUX: 0, FPL: 0, NRST: 0, PROC: 0 },
     modal: null,
+    fplReturnGroup: null,
     mapRangeIndex: DEFAULT_RANGE_INDEX,
   });
 
+  // The FMS knob doesn't scroll through the PROC pages (Pilot's Guide, Procedure Pages).
   const stepGroup = (delta: number) =>
     store.set((s) => {
       if (s.modal) return {};
       const index = MAIN_PAGE_GROUPS.indexOf(s.group);
-      return { group: MAIN_PAGE_GROUPS[wrap(index + delta, MAIN_PAGE_GROUPS.length)] };
+      return {
+        group: MAIN_PAGE_GROUPS[wrap(index + delta, MAIN_PAGE_GROUPS.length)],
+        fplReturnGroup: null,
+      };
     });
 
   const stepPage = (delta: number) =>
     store.set((s) => {
-      const group = currentGroup(s);
-      const count = MFD_PAGE_CATALOG[group].length;
-      return { selections: { ...s.selections, [group]: wrap(s.selections[group] + delta, count) } };
+      if (s.modal) return {};
+      const count = MFD_PAGE_CATALOG[s.group].length;
+      return {
+        selections: { ...s.selections, [s.group]: wrap(s.selections[s.group] + delta, count) },
+      };
     });
 
-  const toggleModal = (modal: MFDPageGroup) =>
-    store.set((s) => ({ modal: s.modal === modal ? null : modal }));
+  /** FPL key: show the Active Flight Plan page, or go back to the page shown before it. */
+  const toggleFpl = () =>
+    store.set((s) => {
+      if (!s.modal && s.group === 'FPL') {
+        return { group: s.fplReturnGroup ?? 'MAP', fplReturnGroup: null };
+      }
+      return {
+        modal: null,
+        group: 'FPL',
+        selections: { ...s.selections, FPL: 0 },
+        fplReturnGroup: s.group === 'FPL' ? s.fplReturnGroup : s.group,
+      };
+    });
+
+  const toggleProc = () => store.set((s) => ({ modal: s.modal === 'PROC' ? null : 'PROC' }));
+  const closeProc = () => store.set({ modal: null });
 
   const stepRange = (delta: number) =>
     store.set((s) => ({
       mapRangeIndex: Math.min(Math.max(s.mapRangeIndex + delta, 0), MAP_RANGES_NM.length - 1),
     }));
 
-  const softkeys = new SoftkeyMenuSystem(() => currentPage(store.get()).softkeys ?? EMPTY_MENU);
-  store.subscribe(() => softkeys.refresh());
+  const menus = createMfdMenus(
+    deferredNavigation(() => softkeys),
+    { closeProcedures: closeProc }
+  );
+  const rootMenu = () => {
+    const id = currentPage(store.get()).menu;
+    return id ? menus[id] : EMPTY_MENU;
+  };
+  const softkeys = new SoftkeyMenuSystem(rootMenu);
+
+  // A new page starts at its own root menu.
+  let shownPageId = currentPage(store.get()).id;
+  store.subscribe(() => {
+    const pageId = currentPage(store.get()).id;
+    if (pageId === shownPageId) return;
+    shownPageId = pageId;
+    softkeys.reset();
+  });
 
   // Base input layer: page selection, map range, softkeys, FPL/PROC keys.
   router.push((e) => {
@@ -78,20 +118,23 @@ export function createMfd(router: InputRouter) {
       return true;
     }
     if (isKey(e, 'FPL')) {
-      toggleModal('FPL');
+      toggleFpl();
       return true;
     }
     if (isKey(e, 'PROC')) {
-      toggleModal('PROC');
+      toggleProc();
       return true;
     }
     return false;
   });
 
-  const activeKey = (s = store.get()): KeyId | null =>
-    s.modal === 'FPL' ? 'FPL' : s.modal === 'PROC' ? 'PROC' : null;
+  /** The bezel key whose page is shown, for its annunciator. */
+  const activeKey = (s = store.get()): KeyId | null => {
+    if (s.modal === 'PROC') return 'PROC';
+    return s.group === 'FPL' ? 'FPL' : null;
+  };
 
-  return { store, softkeys, stepGroup, stepPage, toggleModal, stepRange, activeKey };
+  return { store, softkeys, stepGroup, stepPage, toggleFpl, toggleProc, stepRange, activeKey };
 }
 
 export type Mfd = ReturnType<typeof createMfd>;

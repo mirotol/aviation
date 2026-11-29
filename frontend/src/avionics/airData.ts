@@ -71,6 +71,9 @@ export function createAirData() {
     });
   };
 
+  /** Sets the altimeter to standard pressure (BARO knob push, PFD Opt > STD Baro softkey). */
+  const setStandardBaro = () => store.set({ baroInHg: STANDARD_BARO_INHG });
+
   /** BARO knob (large ring of CRS/BARO): 0.01 inHg per click; push for standard pressure. */
   const handle = (e: BezelEvent): boolean => {
     if (isKnobTurn(e, 'CRS_BARO', 'outer')) {
@@ -83,13 +86,13 @@ export function createAirData() {
       return true;
     }
     if (isKnobPush(e, 'CRS_BARO')) {
-      store.set({ baroInHg: STANDARD_BARO_INHG });
+      setStandardBaro();
       return true;
     }
     return false;
   };
 
-  return { store, update, handle };
+  return { store, update, handle, setStandardBaro };
 }
 
 export type AirData = ReturnType<typeof createAirData>;

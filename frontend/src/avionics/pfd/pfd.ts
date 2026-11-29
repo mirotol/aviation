@@ -1,7 +1,8 @@
 import { createStore } from '../core/store';
 import { KeyId } from '../core/bezel';
 import { InputRouter } from '../core/inputRouter';
-import { menu, SoftkeyMenu, SoftkeyMenuSystem } from '../core/softkeys';
+import { deferredNavigation, SoftkeyMenuSystem } from '../core/softkeys';
+import { createPfdMenus, PfdMenuActions } from './pfdMenus';
 
 /** Windows that open over the PFD from the bezel keys. */
 export type PFDMenuMode = 'SETUP' | 'DIRECT_TO' | 'FPL' | 'PROC';
@@ -13,39 +14,17 @@ const MENU_KEYS: Partial<Record<KeyId, PFDMenuMode>> = {
   PROC: 'PROC',
 };
 
-export function createPfd(router: InputRouter) {
+export function createPfd(router: InputRouter, actions: PfdMenuActions = {}) {
   const store = createStore<{ menu: PFDMenuMode | null }>({ menu: null });
 
   const toggleMenu = (mode: PFDMenuMode) =>
     store.set((s) => ({ menu: s.menu === mode ? null : mode }));
   const closeMenu = () => store.set({ menu: null });
 
-  // Softkey menus. Labels without actions are not implemented yet.
-  const back = { label: 'BACK', action: () => softkeys.pop() };
-  const alerts = { label: 'ALERTS' };
-
-  const insetMenu: SoftkeyMenu = menu({
-    0: { label: 'OFF', action: () => softkeys.pop() },
-    1: { label: 'DCLTR' },
-    2: { label: 'TRAFFIC' },
-    3: { label: 'TOPO' },
-    10: back,
-    11: alerts,
-  });
-
-  const pfdMenu: SoftkeyMenu = menu({
-    1: { label: 'METRIC' },
-    2: { label: 'DFLTS' },
-    10: back,
-    11: alerts,
-  });
-
-  const rootMenu: SoftkeyMenu = menu({
-    0: { label: 'INSET', action: () => softkeys.push(insetMenu) },
-    5: { label: 'PFD', action: () => softkeys.push(pfdMenu) },
-    11: alerts,
-  });
-
+  const rootMenu = createPfdMenus(
+    deferredNavigation(() => softkeys),
+    actions
+  );
   const softkeys = new SoftkeyMenuSystem(() => rootMenu);
 
   // Base input layer: whatever no open window handles.

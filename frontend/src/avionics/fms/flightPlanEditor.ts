@@ -206,6 +206,8 @@ export function createFlightPlanEditor(deps: FlightPlanEditorDeps) {
     }
 
     if (e.type === 'knobTurn' && e.knob === 'FMS') {
+      // With the cursor off, the FMS knob selects MFD pages as usual.
+      if (!s.cursorActive && s.popup === 'none') return false;
       const step = e.dir === 'inc' ? 1 : -1;
 
       if (s.popup === 'duplicate') {
@@ -237,7 +239,7 @@ export function createFlightPlanEditor(deps: FlightPlanEditorDeps) {
           store.set({ column: COLUMNS[(index + step + COLUMNS.length) % COLUMNS.length] });
         }
       }
-      // While this page is open the FMS knob never changes MFD pages.
+      // While the cursor or a popup is active the FMS knob never changes MFD pages.
       return true;
     }
 

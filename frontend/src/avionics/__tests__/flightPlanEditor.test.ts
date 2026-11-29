@@ -76,13 +76,15 @@ describe('buildRows', () => {
 });
 
 describe('flight plan editor', () => {
-  it('ignores the knobs until the cursor is turned on, and remembers its position', () => {
+  it('leaves the knobs to page selection until the cursor is on, and remembers its position', () => {
     const { editor } = setup([wp('A'), wp('B')]);
-    editor.handle(outer());
+    // Not handled here, so the MFD turns pages (e.g. to the Flight Plan Catalog).
+    expect(editor.handle(outer())).toBe(false);
+    expect(editor.handle(inner())).toBe(false);
     expect(editor.store.get().row).toBe(0);
 
     editor.handle(push);
-    editor.handle(outer());
+    expect(editor.handle(outer())).toBe(true);
     expect(editor.store.get()).toMatchObject({ cursorActive: true, row: 1 });
 
     editor.handle(push);

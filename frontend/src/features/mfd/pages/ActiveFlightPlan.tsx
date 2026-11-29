@@ -28,14 +28,14 @@ async function searchWaypoints(ident: string): Promise<NavPoint[]> {
   return response.json();
 }
 
-/** The Active Flight Plan window (MFD FPL key). Editing logic is in avionics/fms/flightPlanEditor. */
+/** The Active Flight Plan (MFD FPL page group, or the FPL key). Editing logic is in avionics/fms/flightPlanEditor. */
 export const ActiveFlightPlan: React.FC = () => {
   const [editor] = useState(() =>
     createFlightPlanEditor({
       getPlan: () => flightPlanStore.get().waypoints,
       editPlan: editFlightPlan,
       search: searchWaypoints,
-      closePage: () => mfd.toggleModal('FPL'),
+      closePage: () => mfd.toggleFpl(),
     })
   );
   useInputLayer('MFD', editor.handle);

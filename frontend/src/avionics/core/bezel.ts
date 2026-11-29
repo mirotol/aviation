@@ -36,7 +36,6 @@ export type KeyId =
   | 'AFCS_NAV'
   | 'VNV'
   | 'APR'
-  | 'BC'
   | 'VS'
   | 'NOSE_UP'
   | 'FLC'
