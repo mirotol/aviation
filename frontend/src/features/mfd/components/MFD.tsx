@@ -1,6 +1,7 @@
 import React from 'react';
 import '../../../components/common/styles/EFISUnit.css';
-import { usePageContext, MFD_PAGES } from '../pages/PageContext';
+import { usePageContext } from '../pages/PageContext';
+import { MFD_PAGES } from '../pages/mfdPages';
 import { SoftkeyBar } from '../../cockpit/components/SoftkeyBar';
 import { MFDPageHeader } from './MFDPageHeader';
 import { ScreenLayout } from '../../../components/layout/ScreenLayout';
@@ -32,13 +33,7 @@ const MFD: React.FC = () => {
 
   return (
     <ScreenLayout
-      top={
-        <MFDPageHeader
-          title={mfdModalPage === 'FPL' ? 'Active Flight Plan' : pageDef.name}
-          pageIndex={mfdPageSelection + 1}
-          pageCount={MFD_PAGES[currentGroup].length}
-        />
-      }
+      top={<MFDPageHeader title={mfdModalPage === 'FPL' ? 'Active Flight Plan' : pageDef.name} />}
       leftSide={<EngineDisplay />}
       content={mfdModalPage === 'FPL' ? content : <PageComponent />}
       bottom={<SoftkeyBar type="MFD" />}

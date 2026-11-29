@@ -2,7 +2,8 @@ import React from 'react';
 import { Knob } from './Knob';
 import { BezelButton } from './BezelButton';
 import './styles/RightSidePanel.css';
-import { usePageContext, MFD_PAGES } from '../../features/mfd/pages/PageContext';
+import { usePageContext } from '../../features/mfd/pages/PageContext';
+import { MFD_PAGES } from '../../features/mfd/pages/mfdPages';
 import { usePFDContext } from '../../features/pfd/pages/PFDContext';
 
 const DoubleArrowIcon = () => (
@@ -112,7 +113,11 @@ export const RightSidePanel: React.FC<{ unitType?: 'PFD' | 'MFD' }> = ({ unitTyp
   return (
     <div className="side-panel right-side-panel">
       <div className="side-panel-top-group">
-        <Knob id={`${prefix}VOL_ID`} label="VOL/SQ" onPush={(id) => console.log(`${id} Pushed`)} />
+        <Knob
+          id={`${prefix}COM_VOL_SQ`}
+          label="VOL/SQ"
+          onPush={(id) => console.log(`${id} Pushed`)}
+        />
         <BezelButton
           id={`${prefix}COM_SWAP`}
           label={<DoubleArrowIcon />}

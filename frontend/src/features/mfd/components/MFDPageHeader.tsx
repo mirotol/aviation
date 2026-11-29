@@ -6,11 +6,9 @@ import '../styles/MFDPageHeader.css';
 
 interface MFDPageHeaderProps {
   title: string;
-  pageIndex: number;
-  pageCount: number;
 }
 
-export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title, pageIndex, pageCount }) => {
+export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
   const { snapshot } = useWebSocket();
   const { mfdPageGroup, mfdModalPage } = usePageContext();
 

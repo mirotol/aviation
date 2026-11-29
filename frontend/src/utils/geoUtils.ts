@@ -63,8 +63,8 @@ export function projectToDisplay(
   const dx = dLon * 60 * Math.cos((ownship.lat * Math.PI) / 180);
 
   // Convert to pixels
-  let px = dx * scale;
-  let py = -dy * scale; // Y is inverted in screen space
+  const px = dx * scale;
+  const py = -dy * scale; // Y is inverted in screen space
 
   // Rotate based on track (Track Up display)
   const angleRad = (trackDeg * Math.PI) / 180;

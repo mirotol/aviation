@@ -19,12 +19,12 @@ export function useAvailableFlights() {
           switchProvider('recorded', data[0]);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         console.warn('Backend unavailable, retrying fetch on next mount...');
         fetchedRef.current = false; // Allow retry if it failed
       })
       .finally(() => setIsLoading(false));
-  }, []); // Empty dependency array: fetch ONLY on mount
+  }, [activeProvider, selectedFlight, switchProvider]); // fetchedRef guard: fetches only once (retries after a failure)
 
   return { availableFlights, isLoading };
 }

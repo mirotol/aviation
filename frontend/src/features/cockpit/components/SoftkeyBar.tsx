@@ -14,7 +14,8 @@ interface SoftkeyBarProps {
 export const SoftkeyBar: React.FC<SoftkeyBarProps> = ({ type }) => {
   const mfdContext = usePageContext();
   const pfdContext = usePFDContext();
-  const softkeys = type === 'MFD' ? mfdContext.getVisibleSoftkeys() : pfdContext.getVisibleSoftkeys();
+  const softkeys =
+    type === 'MFD' ? mfdContext.getVisibleSoftkeys() : pfdContext.getVisibleSoftkeys();
 
   return (
     <div className="softkey-bar">

@@ -1,9 +1,4 @@
-export interface NavPoint {
-  ident: string;
-  type: string;
-  latitude: number; // Matched to Java NavPoint
-  longitude: number; // Matched to Java NavPoint
-}
+import { NavPoint } from '../providers/WebSocketContext';
 
 /**
  * Converts NavPoints to a GeoJSON FeatureCollection for MapLibre.

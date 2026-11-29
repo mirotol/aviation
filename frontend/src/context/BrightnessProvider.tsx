@@ -1,19 +1,5 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
-
-export type DisplayMode = 'AUTO' | 'MANUAL';
-
-interface BrightnessContextType {
-  pfdMode: DisplayMode;
-  pfdBrightness: number;
-  mfdMode: DisplayMode;
-  mfdBrightness: number;
-  setPfdMode: (mode: DisplayMode) => void;
-  setPfdBrightness: (brightness: number) => void;
-  setMfdMode: (mode: DisplayMode) => void;
-  setMfdBrightness: (brightness: number) => void;
-}
-
-const BrightnessContext = createContext<BrightnessContextType | undefined>(undefined);
+import React, { useState, useCallback } from 'react';
+import { BrightnessContext, DisplayMode } from './BrightnessContext';
 
 export const BrightnessProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [pfdMode, setPfdMode] = useState<DisplayMode>('AUTO');
@@ -45,12 +31,4 @@ export const BrightnessProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       {children}
     </BrightnessContext.Provider>
   );
-};
-
-export const useBrightness = () => {
-  const context = useContext(BrightnessContext);
-  if (!context) {
-    throw new Error('useBrightness must be used within a BrightnessProvider');
-  }
-  return context;
 };

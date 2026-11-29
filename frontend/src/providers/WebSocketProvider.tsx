@@ -107,7 +107,8 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
       stopCountdown();
     };
     // The connection should stay open during provider switches.
-  }, []);
+    // setFlightPlan is a stable state setter, so this still runs only once.
+  }, [setFlightPlan]);
 
   const switchProvider = useCallback(
     (provider: 'simulated' | 'recorded', fileName?: string) => {
