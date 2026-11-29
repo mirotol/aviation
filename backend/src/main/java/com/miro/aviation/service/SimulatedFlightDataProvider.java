@@ -30,8 +30,9 @@ public class SimulatedFlightDataProvider implements SteerableFlightDataProvider 
             new FlightModel(START_POSITION, START_ALTITUDE_FT, START_IAS_KT, START_HEADING_DEG);
 
     private long simulatedTime;
-    private double speedMultiplier = 1.0;
-    private boolean paused = false;
+    // Written by the STOMP inbound thread, read by the scheduler thread.
+    private volatile double speedMultiplier = 1.0;
+    private volatile boolean paused = false;
 
     public SimulatedFlightDataProvider(Clock clock) {
         this.simulatedTime = clock.millis();

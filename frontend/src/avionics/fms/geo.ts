@@ -35,3 +35,13 @@ export function bearingDeg(a: LatLon, b: LatLon): number {
   const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
   return normalize360(toDeg(Math.atan2(y, x)));
 }
+
+/**
+ * Signed cross-track distance of `position` from the great circle `from` → `to`, in nautical
+ * miles. Positive when the aircraft is right of the course line.
+ */
+export function crossTrackNm(from: LatLon, to: LatLon, position: LatLon): number {
+  const angularDistance = distanceNm(from, position) / EARTH_RADIUS_NM;
+  const bearingDiff = toRad(bearingDeg(from, position) - bearingDeg(from, to));
+  return Math.asin(Math.sin(angularDistance) * Math.sin(bearingDiff)) * EARTH_RADIUS_NM;
+}

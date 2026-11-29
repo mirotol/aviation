@@ -1,0 +1,144 @@
+/* Horizontal Situation Indicator, overlaid on the lower part of the attitude display */
+.hsi {
+  position: absolute;
+  left: 50%;
+  /* Low enough that the heading readout clears the attitude indicator's aircraft symbol */
+  bottom: -8px;
+  width: 300px;
+  height: 300px;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.hsi-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hsi-face {
+  fill: rgba(0, 0, 0, 0.55);
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1;
+}
+
+.hsi-tick {
+  stroke: var(--text-bright);
+  stroke-width: 1.5;
+}
+
+.hsi-tick.major {
+  stroke-width: 2;
+}
+
+.hsi-label {
+  fill: var(--text-bright);
+  font-size: 15px;
+  font-weight: bold;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.hsi-label.cardinal {
+  font-size: 18px;
+}
+
+.hsi-heading-bug {
+  fill: var(--universal-cyan);
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.hsi-track-diamond {
+  fill: var(--universal-magenta);
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.hsi-course {
+  fill: var(--universal-magenta);
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.hsi-cdi-dot {
+  fill: none;
+  stroke: var(--text-bright);
+  stroke-width: 2;
+}
+
+.hsi-lubber {
+  fill: var(--text-bright);
+}
+
+.hsi-aircraft {
+  fill: var(--text-bright);
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.hsi-heading-box {
+  fill: #000;
+  stroke: var(--text-bright);
+  stroke-width: 1.5;
+}
+
+.hsi-heading-text {
+  fill: var(--text-bright);
+  font-size: 15px;
+  font-weight: bold;
+  text-anchor: middle;
+}
+
+.hsi-turn-arc {
+  fill: none;
+  stroke: var(--text-bright);
+  stroke-width: 1.5;
+}
+
+.hsi-turn-tick {
+  stroke: var(--text-bright);
+  stroke-width: 2;
+}
+
+.hsi-turn-trend {
+  fill: none;
+  stroke: var(--universal-magenta);
+  stroke-width: 4;
+}
+
+.hsi-source {
+  fill: var(--universal-magenta);
+  font-size: 13px;
+  font-weight: bold;
+  text-anchor: end;
+}
+
+/* Selected heading (upper left, cyan) and desired track (upper right, magenta) */
+.hsi-readout {
+  position: absolute;
+  top: 4px;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.hsi-readout.left {
+  left: 0;
+}
+
+.hsi-readout.right {
+  right: 0;
+}
+
+.hsi-selected-heading {
+  color: var(--universal-cyan);
+}
+
+.hsi-dtk {
+  color: var(--universal-magenta);
+}

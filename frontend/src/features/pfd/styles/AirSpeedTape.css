@@ -129,3 +129,90 @@
   letter-spacing: 1px;
   z-index: 20;
 }
+
+/* --- Minor ticks, speed range strip, reference bugs, trend and TAS (G1000 airspeed tape) --- */
+
+.airspeed-tape-container .tape-tick.minor .tick-line {
+  width: 12px;
+}
+
+/* Colour-coded speed range strip along the right edge of the tape */
+.airspeed-tape-container .speed-band {
+  position: absolute;
+  right: 0;
+  width: 8px;
+  z-index: 2;
+}
+
+.airspeed-tape-container .speed-band.low {
+  background: #e00000;
+}
+
+/* The white flap range shares the strip with green; drawn narrower on the inside edge */
+.airspeed-tape-container .speed-band.flaps {
+  right: 4px;
+  width: 4px;
+  background: #ffffff;
+  z-index: 3;
+}
+
+.airspeed-tape-container .speed-band.normal {
+  background: #00c000;
+}
+
+.airspeed-tape-container .speed-band.caution {
+  background: #ffc000;
+}
+
+.airspeed-tape-container .speed-band.overspeed {
+  background: repeating-linear-gradient(
+    to bottom,
+    #e00000 0,
+    #e00000 8px,
+    #ffffff 8px,
+    #ffffff 16px
+  );
+}
+
+/* Reference speed bugs: black flags with cyan letters, just left of the speed strip */
+.airspeed-tape-container .vspeed-bug {
+  position: absolute;
+  right: 10px;
+  transform: translateY(50%);
+  padding: 0 3px;
+  background: #000;
+  border: 1px solid var(--universal-cyan);
+  color: var(--universal-cyan);
+  font-size: 0.7rem;
+  font-weight: bold;
+  line-height: 1.2;
+  z-index: 4;
+}
+
+/* Magenta 6-second trend vector, right of the speed strip */
+.airspeed-tape-container .trend-vector {
+  position: absolute;
+  right: 9px;
+  width: 3px;
+  background: var(--universal-magenta);
+  z-index: 25;
+}
+
+.airspeed-tape-container .pointer-box.overspeed {
+  background: #c00000;
+  color: #fff;
+}
+
+.airspeed-tape-container .pointer-box.overspeed-trend {
+  color: #ffc000;
+}
+
+.airspeed-tape-container .tas-box {
+  color: var(--text-main);
+  gap: 4px;
+}
+
+.airspeed-tape-container .tas-box .value {
+  color: var(--text-bright);
+  font-size: 0.8rem;
+}
