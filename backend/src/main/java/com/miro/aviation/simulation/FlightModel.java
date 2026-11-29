@@ -39,7 +39,8 @@ public class FlightModel {
     private double bankDeg;
     private double verticalSpeedFpm;
 
-    private AutopilotTargets targets;
+    // Written by the STOMP inbound thread, read by the scheduler thread.
+    private volatile AutopilotTargets targets;
 
     public FlightModel(Position start, double altitudeFt, double indicatedKt, double headingDeg) {
         this.latitude = start.latitude();

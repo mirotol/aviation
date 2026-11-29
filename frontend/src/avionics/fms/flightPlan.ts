@@ -1,6 +1,6 @@
 import { createStore, useStore } from '../core/store';
 import { NavPoint } from '../../providers/WebSocketContext';
-import { bearingDeg, distanceNm, LatLon } from './geo';
+import { bearingDeg, crossTrackNm, distanceNm, LatLon } from './geo';
 
 /**
  * The active flight plan: waypoints in order (origin first, destination last) and the index of
@@ -64,6 +64,8 @@ export interface ActiveLegInfo {
   distance: number;
   /** Estimated time en route to the active waypoint, seconds; null when not moving. */
   ete: number | null;
+  /** Distance right (+) or left (-) of the leg's course line, nautical miles; 0 when direct. */
+  crossTrack: number;
 }
 
 export function activeLegInfo(
@@ -84,6 +86,7 @@ export function activeLegInfo(
     bearing,
     distance,
     ete: groundSpeedKt > 30 ? (distance / groundSpeedKt) * 3600 : null,
+    crossTrack: from ? crossTrackNm(from, to, position) : 0,
   };
 }
 

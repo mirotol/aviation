@@ -2,6 +2,8 @@ import React from 'react';
 import AttitudeIndicator from './AttitudeIndicator';
 import AltimeterTape from './AltimeterTape';
 import AirSpeedTape from './AirSpeedTape';
+import VerticalSpeedIndicator from './VerticalSpeedIndicator';
+import HSI from './HSI';
 import '../../../components/common/styles/EFISUnit.css';
 import { useSoftkeyDepth } from '../../../avionics/hooks';
 import { SoftkeyBar } from '../../cockpit/components/SoftkeyBar';
@@ -21,8 +23,15 @@ const PFD: React.FC = () => {
           style={{ display: 'flex', width: '100%', height: '100%', position: 'relative' }}
         >
           <AirSpeedTape />
-          <AttitudeIndicator />
+          <div
+            className="pfd-center"
+            style={{ position: 'relative', flexGrow: 1, display: 'flex' }}
+          >
+            <AttitudeIndicator />
+            <HSI />
+          </div>
           <AltimeterTape />
+          <VerticalSpeedIndicator />
 
           <PFDMenu />
 
