@@ -52,7 +52,7 @@ describe('useAvailableFlights hook', () => {
     });
 
     expect(result.current.availableFlights).toEqual(mockFlights);
-    expect(global.fetch).toHaveBeenCalledWith('http://localhost:8080/api/flights');
+    expect(global.fetch).toHaveBeenCalledWith('/api/flights');
   });
 
   it('handles fetch errors gracefully', async () => {
