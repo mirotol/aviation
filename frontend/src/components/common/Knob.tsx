@@ -1,77 +1,98 @@
-import React, { useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Direction } from '../../avionics/core/bezel';
 import './styles/Knob.css';
 
 interface KnobProps {
   id?: string;
   size?: 'small' | 'large';
   label?: string;
+  /** A single knob has no inner ring; turning it reports the outer ring. */
   isSingle?: boolean;
-  onOuterChange?: (direction: 'inc' | 'dec', id?: string) => void;
-  onInnerChange?: (direction: 'inc' | 'dec', id?: string) => void;
-  onPush?: (id?: string) => void;
+  onTurn?: (ring: 'outer' | 'inner', dir: Direction) => void;
+  onPush?: () => void;
 }
 
+// Visual rotation per step: 36° means 10 steps for a full turn.
+const ROTATION_STEP = 36;
+// Ignore wheel events closer together than this, so high-precision mice and touchpads don't
+// produce several steps per notch.
+const WHEEL_THROTTLE_MS = 50;
+
+/**
+ * A rotary knob turned with the mouse wheel. Dual knobs have an outer and an inner ring.
+ *
+ * Wheel listeners are attached natively with `passive: false`: React registers wheel listeners
+ * as passive, which makes `preventDefault()` fail and lets the page scroll while turning a knob.
+ */
 export const Knob: React.FC<KnobProps> = ({
   id,
   size = 'large',
   label,
   isSingle = false,
-  onOuterChange,
-  onInnerChange,
+  onTurn,
   onPush,
 }) => {
   const [hoverRing, setHoverRing] = useState<'outer' | 'inner' | null>(null);
   const [outerRotation, setOuterRotation] = useState(0);
   const [innerRotation, setInnerRotation] = useState(0);
-  const [lastEventTime, setLastEventTime] = useState(0);
 
-  const handleWheel = (e: React.WheelEvent, target: 'inner' | 'outer') => {
-    e.preventDefault();
-    e.stopPropagation();
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const lastWheelTime = useRef(0);
+  const onTurnRef = useRef(onTurn);
+  useLayoutEffect(() => {
+    onTurnRef.current = onTurn;
+  });
 
-    const now = Date.now();
-    // Throttle wheel events to avoid double-triggering on high-precision mice/touchpads
-    if (now - lastEventTime < 50) return;
-    setLastEventTime(now);
+  useEffect(() => {
+    const handleWheel = (ring: 'outer' | 'inner') => (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
 
-    const direction: 'inc' | 'dec' = e.deltaY < 0 ? 'inc' : 'dec';
+      const now = Date.now();
+      if (now - lastWheelTime.current < WHEEL_THROTTLE_MS) return;
+      lastWheelTime.current = now;
 
-    // Visual rotation step, with 36 it means 10 steps for full circle
-    const rotationStep = 36;
+      const dir: Direction = e.deltaY < 0 ? 'inc' : 'dec';
+      const delta = dir === 'inc' ? ROTATION_STEP : -ROTATION_STEP;
+      if (ring === 'outer') setOuterRotation((r) => r + delta);
+      else setInnerRotation((r) => r + delta);
+      onTurnRef.current?.(ring, dir);
+    };
 
-    if (target === 'outer') {
-      setOuterRotation((prev) => prev + (direction === 'inc' ? rotationStep : -rotationStep));
-      onOuterChange?.(direction, id);
-    } else {
-      setInnerRotation((prev) => prev + (direction === 'inc' ? rotationStep : -rotationStep));
-      onInnerChange?.(direction, id);
-    }
-  };
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    const onOuter = handleWheel('outer');
+    const onInner = handleWheel('inner');
+    outer?.addEventListener('wheel', onOuter, { passive: false });
+    inner?.addEventListener('wheel', onInner, { passive: false });
+    return () => {
+      outer?.removeEventListener('wheel', onOuter);
+      inner?.removeEventListener('wheel', onInner);
+    };
+  }, [isSingle]);
 
   return (
-    <div className={`bezel-knob-container ${size}`}>
+    <div className={`bezel-knob-container ${size}`} data-knob-id={id}>
       <div
+        ref={outerRef}
         className={`bezel-knob outer-ring ${hoverRing === 'outer' ? 'hover' : ''}`}
         onMouseEnter={() => setHoverRing('outer')}
         onMouseLeave={() => setHoverRing(null)}
-        onWheel={(e) => handleWheel(e, 'outer')}
-        onClick={() => onPush?.(id)}
+        onClick={() => onPush?.()}
         style={{ '--knob-rotation': `${outerRotation}deg` } as React.CSSProperties}
       >
         <div className="knob-indicator outer" />
 
         {!isSingle && (
           <div
+            ref={innerRef}
             className={`inner-ring ${hoverRing === 'inner' ? 'hover' : ''}`}
             onMouseEnter={() => setHoverRing('inner')}
             onMouseLeave={() => setHoverRing('outer')}
-            onWheel={(e) => {
-              e.stopPropagation();
-              handleWheel(e, 'inner');
-            }}
             onClick={(e) => {
               e.stopPropagation();
-              onPush?.(id);
+              onPush?.();
             }}
             style={
               {

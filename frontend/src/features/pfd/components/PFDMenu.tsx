@@ -1,11 +1,12 @@
 import React from 'react';
-import { usePFDContext } from '../pages/PFDContext';
+import { pfd } from '../../../avionics/cockpit';
+import { useStore } from '../../../avionics/core/store';
 import { PFDSetupMenu } from '../pages/menus/PFDSetupMenu';
 import { PlaceholderMenu } from '../pages/menus/PlaceholderMenu';
 import './PFDMenu.css';
 
 export const PFDMenu: React.FC = () => {
-  const { pfdMenuMode } = usePFDContext();
+  const pfdMenuMode = useStore(pfd.store, (s) => s.menu);
 
   if (!pfdMenuMode) return null;
 

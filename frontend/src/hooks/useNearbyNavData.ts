@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useFlightData } from '../features/playback/hooks/useFlightData';
+import { useFlightData } from '../avionics/telemetry';
 import { pointsToGeoJSON } from '../utils/navDataUtils';
 import { getDistanceNM, GeoPoint } from '../utils/geoUtils';
 

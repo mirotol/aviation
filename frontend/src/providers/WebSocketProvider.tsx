@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState, ReactNode, useCallback, useContext } from 'react';
+import React, { useEffect, useRef, useState, ReactNode, useCallback } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import { WebSocketContext, FlightSnapshot, NavPoint } from './WebSocketContext';
-import { FlightPlanContext } from './FlightPlanContext';
+import { WebSocketContext } from './WebSocketContext';
+import { setSnapshot } from '../avionics/telemetry';
+import { setLocalFlightPlan } from '../avionics/fms/flightPlan';
+import { setCommandSender } from '../avionics/link';
 
 interface WebSocketProviderProps {
   children: ReactNode;
@@ -11,10 +13,6 @@ interface WebSocketProviderProps {
 const RECONNECT_INTERVAL = 5000;
 
 export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
-  const flightPlanContext = useContext(FlightPlanContext);
-  const setFlightPlan = flightPlanContext?.setFlightPlan;
-
-  const [snapshot, setSnapshot] = useState<FlightSnapshot | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [activeProvider, setActiveProvider] = useState<'simulated' | 'recorded'>('simulated');
   const [selectedFlight, setSelectedFlight] = useState<string | null>(null);
@@ -62,6 +60,11 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
       onConnect: () => {
         setIsConnected(true);
         stopCountdown();
+        setCommandSender((destination, body) => {
+          if (!client.connected) return false;
+          client.publish({ destination, body: JSON.stringify(body) });
+          return true;
+        });
 
         client.subscribe('/user/queue/flightData', (message) => {
           setSnapshot(JSON.parse(message.body));
@@ -69,7 +72,7 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
 
         client.subscribe('/user/queue/flightPlan', (message) => {
           const plan = JSON.parse(message.body);
-          if (setFlightPlan) setFlightPlan(plan);
+          setLocalFlightPlan(plan);
         });
 
         // Initial sync on connection
@@ -103,42 +106,30 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
     clientRef.current = client;
 
     return () => {
+      setCommandSender(null);
       client.deactivate();
       stopCountdown();
     };
     // The connection should stay open during provider switches.
-    // setFlightPlan is a stable state setter, so this still runs only once.
-  }, [setFlightPlan]);
+  }, []);
 
-  const switchProvider = useCallback(
-    (provider: 'simulated' | 'recorded', fileName?: string) => {
-      if (clientRef.current?.connected) {
-        // Send everything in ONE payload to avoid race conditions
-        clientRef.current.publish({
-          destination: '/app/switchProvider',
-          body: JSON.stringify({
-            type: provider,
-            fileName: fileName,
-            paused: stateRef.current.isPaused, // Use current UI state
-            speed: stateRef.current.speed,
-          }),
-        });
-      }
-      setActiveProvider(provider);
-      if (fileName) setSelectedFlight(fileName);
-      // Clear old flight plan when switching to avoid visual artifacts
-      if (setFlightPlan) setFlightPlan(null);
-    },
-    [setFlightPlan]
-  );
-
-  const updateFlightPlan = useCallback((waypoints: NavPoint[]) => {
+  const switchProvider = useCallback((provider: 'simulated' | 'recorded', fileName?: string) => {
     if (clientRef.current?.connected) {
+      // Send everything in ONE payload to avoid race conditions
       clientRef.current.publish({
-        destination: '/app/updateFlightPlan',
-        body: JSON.stringify(waypoints),
+        destination: '/app/switchProvider',
+        body: JSON.stringify({
+          type: provider,
+          fileName: fileName,
+          paused: stateRef.current.isPaused, // Use current UI state
+          speed: stateRef.current.speed,
+        }),
       });
     }
+    setActiveProvider(provider);
+    if (fileName) setSelectedFlight(fileName);
+    // Clear old flight plan when switching to avoid visual artifacts
+    setLocalFlightPlan(null);
   }, []);
 
   const setPaused = useCallback((paused: boolean) => {
@@ -173,7 +164,6 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
   return (
     <WebSocketContext.Provider
       value={{
-        snapshot,
         switchProvider,
         setPaused,
         setSpeed,
@@ -184,7 +174,6 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
         activeProvider,
         selectedFlight,
         reconnectCountdown,
-        updateFlightPlan,
       }}
     >
       {children}

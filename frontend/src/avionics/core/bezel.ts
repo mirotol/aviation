@@ -1,0 +1,66 @@
+/**
+ * Bezel events: everything the pilot can do with the hardware around a display.
+ *
+ * Bezel components only publish these events. They never know what the current page or menu
+ * does with them; that decision belongs to the display's input router.
+ */
+
+export type DisplayId = 'PFD' | 'MFD';
+
+export type Direction = 'inc' | 'dec';
+
+export type KnobId =
+  | 'NAV_VOL'
+  | 'NAV'
+  | 'HDG'
+  | 'ALT'
+  | 'COM_VOL'
+  | 'COM'
+  | 'CRS_BARO'
+  | 'RANGE'
+  | 'FMS';
+
+export type KeyId =
+  | 'NAV_SWAP'
+  | 'COM_SWAP'
+  | 'DIRECT'
+  | 'MENU'
+  | 'FPL'
+  | 'PROC'
+  | 'CLR'
+  | 'ENT'
+  | 'AP'
+  | 'FD'
+  | 'AFCS_HDG'
+  | 'AFCS_ALT'
+  | 'AFCS_NAV'
+  | 'VNV'
+  | 'APR'
+  | 'BC'
+  | 'VS'
+  | 'NOSE_UP'
+  | 'FLC'
+  | 'NOSE_DN';
+
+export type BezelEvent =
+  | { type: 'knobTurn'; display: DisplayId; knob: KnobId; ring: 'outer' | 'inner'; dir: Direction }
+  | { type: 'knobPush'; display: DisplayId; knob: KnobId }
+  | { type: 'key'; display: DisplayId; key: KeyId }
+  | { type: 'softkey'; display: DisplayId; index: number };
+
+export type KnobTurnEvent = Extract<BezelEvent, { type: 'knobTurn' }>;
+
+/**
+ * Convenience predicates used by input handlers. The predicate type is narrowed to the specific
+ * knob, so a failed check doesn't rule out turns of other knobs in the `else` branch.
+ */
+export const isKnobTurn = <K extends KnobId>(
+  e: BezelEvent,
+  knob: K,
+  ring?: 'outer' | 'inner'
+): e is KnobTurnEvent & { knob: K } =>
+  e.type === 'knobTurn' && e.knob === knob && (ring === undefined || e.ring === ring);
+
+export const isKnobPush = (e: BezelEvent, knob: KnobId) => e.type === 'knobPush' && e.knob === knob;
+
+export const isKey = (e: BezelEvent, key: KeyId) => e.type === 'key' && e.key === key;

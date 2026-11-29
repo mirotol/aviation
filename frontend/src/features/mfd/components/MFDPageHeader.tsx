@@ -1,6 +1,8 @@
 import React from 'react';
-import { useWebSocket } from '../../../hooks/useWebSocket';
-import { usePageContext } from '../pages/PageContext';
+import { mfd } from '../../../avionics/cockpit';
+import { useStore } from '../../../avionics/core/store';
+import { currentGroup } from '../../../avionics/mfd/mfd';
+import { useFlightData } from '../../../avionics/telemetry';
 import { formatMetric } from '../../../utils/metricUtils';
 import '../styles/MFDPageHeader.css';
 
@@ -9,13 +11,11 @@ interface MFDPageHeaderProps {
 }
 
 export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
-  const { snapshot } = useWebSocket();
-  const { mfdPageGroup, mfdModalPage } = usePageContext();
+  const snapshot = useFlightData();
+  const groupLabel = useStore(mfd.store, currentGroup);
 
   const gs = snapshot ? Math.round(snapshot.airSpeed.speed) : null;
   const trk = snapshot ? Math.round(snapshot.attitude.yaw) : null;
-
-  const groupLabel = mfdModalPage || mfdPageGroup;
 
   return (
     <div className="mfd-page-header">

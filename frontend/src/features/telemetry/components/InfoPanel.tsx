@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useWebSocket } from '../../../hooks/useWebSocket';
-import { useFlightPlan } from '../../../hooks/useFlightPlan';
+import { clearFlightPlan, editFlightPlan, useFlightPlan } from '../../../avionics/fms/flightPlan';
+import { useFlightData } from '../../../avionics/telemetry';
 import { useAvailableFlights } from '../../playback/hooks/useAvailableFlights';
 import { formatZuluTime } from '../../../utils/timeUtils';
 import '../styles/InfoPanel.css';
@@ -8,16 +9,10 @@ import { NavPoint } from '../../../providers/WebSocketContext';
 import { FLIGHT_PLAN_PRESETS } from '../../navigation/data/flightPlanPresets';
 
 export default function InfoPanel() {
-  const {
-    snapshot,
-    switchProvider,
-    isConnected,
-    activeProvider,
-    selectedFlight,
-    reconnectCountdown,
-    updateFlightPlan,
-  } = useWebSocket();
-  const { flightPlan, setFlightPlan } = useFlightPlan();
+  const { switchProvider, isConnected, activeProvider, selectedFlight, reconnectCountdown } =
+    useWebSocket();
+  const snapshot = useFlightData();
+  const flightPlan = useFlightPlan();
   const [showJson, setShowJson] = useState(false);
   const { availableFlights } = useAvailableFlights();
 
@@ -28,12 +23,10 @@ export default function InfoPanel() {
     if (preset) {
       if (isPresetActive(preset)) {
         // If already active, clear it
-        setFlightPlan(null);
-        updateFlightPlan([]);
+        clearFlightPlan();
       } else {
         // Otherwise load it
-        setFlightPlan(preset);
-        updateFlightPlan(preset);
+        editFlightPlan(preset);
       }
     }
   };
