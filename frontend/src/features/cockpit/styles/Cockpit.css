@@ -1,12 +1,28 @@
 .cockpit-main {
-  flex-grow: 1;
+  /* Space kept clear around the panel: the telemetry toggle sits at the top right, the playback
+     controls float over the bottom, and the telemetry side panel slides in from the right. */
+  --cockpit-reserve-top: 64px;
+  --cockpit-reserve-bottom: 140px;
+  --cockpit-reserve-side: 20px;
+
+  flex: 1 1 auto;
+  /* Size to the viewport, not to the panel: useFitScale scales the panel into this box. */
+  min-width: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow: hidden;
   display: flex;
   /* Center the instrument panel on the screen */
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at top, #1a1a1a 0%, #050505 100%);
-  padding: 20px;
-  min-height: 100vh;
+  padding: var(--cockpit-reserve-top) var(--cockpit-reserve-side) var(--cockpit-reserve-bottom);
+  transition: padding-right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Shrink the panel out of the way of the open telemetry side panel (see App.css). */
+.main-flight-deck.info-open .cockpit-main {
+  padding-right: calc(var(--side-panel-width, 400px) + var(--cockpit-reserve-side));
 }
 
 .instrument-panel {
@@ -25,9 +41,13 @@
     0 0 100px rgba(0, 0, 0, 0.5),
     /* Ambient glow */ inset 0 1px 1px rgba(255, 255, 255, 0.1);
   position: relative;
-  transform: scale(var(--efis-scale, 0.9)) translateY(-50px);
+  /* Keep the native pixel size in layout; the panel is shrunk only visually. */
+  flex: none;
+  /* --fit-scale is set by useFitScale. Scaling the panel as one unit keeps the instruments' fixed
+     pixel geometry consistent. The centered layout box may overflow the container; the scaled
+     result fits inside it. */
+  transform: scale(var(--fit-scale, 1));
   transform-origin: center;
-  --efis-scale: 1;
 }
 
 .instrument-panel::after {
