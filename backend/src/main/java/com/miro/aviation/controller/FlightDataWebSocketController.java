@@ -1,6 +1,7 @@
 package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AutopilotTargets;
+import com.miro.aviation.model.ControlInputs;
 import com.miro.aviation.model.FlightSnapshot;
 import com.miro.aviation.service.*;
 import org.slf4j.Logger;
@@ -91,6 +92,18 @@ public class FlightDataWebSocketController {
     public void setAutopilotTargets(AutopilotTargets targets, SimpMessageHeaderAccessor headerAccessor) {
         if (userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
             steerable.setAutopilotTargets(targets);
+        }
+    }
+
+    /**
+     * The pilot's controls. Like the autopilot targets, only the simulator obeys them. A field
+     * left out (null) is left as it was.
+     */
+    @MessageMapping("/controls")
+    public void setControls(ControlInputs controls, SimpMessageHeaderAccessor headerAccessor) {
+        if (controls.throttle() != null
+                && userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
+            steerable.setThrottle(controls.throttle());
         }
     }
 

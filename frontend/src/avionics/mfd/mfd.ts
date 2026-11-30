@@ -3,7 +3,7 @@ import { isKey, isKnobTurn, KeyId } from '../core/bezel';
 import { InputRouter } from '../core/inputRouter';
 import { deferredNavigation, EMPTY_MENU, SoftkeyMenuSystem } from '../core/softkeys';
 import { MAIN_PAGE_GROUPS, MFD_PAGE_CATALOG, MFDPageGroup, PageInfo } from './pageCatalog';
-import { createMfdMenus } from './mfdMenus';
+import { createMfdMenus, MfdMenuActions } from './mfdMenus';
 
 /** Navigation map ranges in nautical miles, selected with the RANGE knob. */
 export const MAP_RANGES_NM = [2, 5, 10, 20, 40, 80, 160, 320] as const;
@@ -28,7 +28,7 @@ export const mapRangeNM = (s: MfdState) => MAP_RANGES_NM[s.mapRangeIndex];
 
 const wrap = (value: number, length: number) => (value + length) % length;
 
-export function createMfd(router: InputRouter) {
+export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
   const store = createStore<MfdState>({
     group: 'MAP',
     selections: { MAP: 0, WPT: 0, AUX: 0, FPL: 0, NRST: 0, PROC: 0 },
@@ -81,7 +81,7 @@ export function createMfd(router: InputRouter) {
 
   const menus = createMfdMenus(
     deferredNavigation(() => softkeys),
-    { closeProcedures: closeProc }
+    { ...actions, closeProcedures: closeProc }
   );
   const rootMenu = () => {
     const id = currentPage(store.get()).menu;

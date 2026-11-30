@@ -16,6 +16,8 @@ import { activeLegInfo, flightPlanStore, sequenceActiveWaypoint } from './fms/fl
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
 import { courseGuidance, createCdi, interceptHeading } from './cdi';
+import { createEis } from './eis';
+import { createThrottle } from './throttle';
 import { onChannelReset, sendCommand } from './link';
 
 /**
@@ -35,7 +37,15 @@ export const pfd = createPfd(routers.PFD, {
   toggleObs: cdi.toggleObs,
   obsActive: () => cdi.store.get().obsActive,
 });
-export const mfd = createMfd(routers.MFD);
+export const eis = createEis();
+export const mfd = createMfd(routers.MFD, {
+  eisDisplay: () => eis.store.get().display,
+  showEisDisplay: eis.showDisplay,
+  resetFuel: eis.resetFuel,
+  adjustFuelRemaining: eis.adjustFuelRemaining,
+  setFuelRemaining: eis.setFuelRemaining,
+});
+export const throttle = createThrottle({ telemetry: telemetryStore, send: sendCommand });
 
 export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
@@ -133,6 +143,7 @@ function onTelemetry() {
   const snapshot = telemetryStore.get().snapshot;
   if (!snapshot) return;
   airData.update(snapshot);
+  eis.update(snapshot);
 
   const plan = flightPlanStore.get();
   // OBS mode suspends automatic waypoint sequencing.
@@ -168,6 +179,7 @@ flightPlanStore.subscribe(() => {
   syncAutopilot();
 });
 onChannelReset(() => {
+  throttle.store.set({ pending: null });
   lastSent = null;
   syncAutopilot();
 });

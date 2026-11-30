@@ -1,0 +1,53 @@
+import React, { useEffect } from 'react';
+import { throttle } from '../../../avionics/cockpit';
+import { useStore } from '../../../avionics/core/store';
+import { useFlightData } from '../../../avionics/telemetry';
+import { isTypingTarget } from '../../cockpit/hooks/useCockpitViewPreference';
+
+/**
+ * The power lever, in the docked control bar. Only the simulated aircraft has one; a recorded
+ * flight shows nothing here. Keyboard: F1 idle, F2/F3 (or -/=) down/up, F4 full.
+ */
+export const ThrottleControl: React.FC = () => {
+  const reported = useFlightData()?.engine?.throttle ?? null;
+  const pending = useStore(throttle.store, (s) => s.pending);
+  const position = pending ?? reported;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
+      if (throttle.handleKey(e.key)) e.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  if (position === null) return null;
+  const percent = Math.round(position * 100);
+
+  return (
+    <>
+      <div className="divider" />
+      <label
+        className="throttle-control"
+        title="Throttle: F1 idle, F2 / F3 (or - / =) less / more, F4 full"
+      >
+        <span className="speed-label">Throttle</span>
+        <input
+          type="range"
+          className="throttle-slider"
+          aria-label="Throttle"
+          min="0"
+          max="100"
+          step="1"
+          value={percent}
+          style={{
+            background: `linear-gradient(to right, var(--primary-color) ${percent}%, #222 ${percent}%)`,
+          }}
+          onChange={(e) => throttle.set(Number(e.target.value) / 100)}
+        />
+        <span className="throttle-readout">{percent}%</span>
+      </label>
+    </>
+  );
+};

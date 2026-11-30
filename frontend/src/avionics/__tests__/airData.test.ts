@@ -17,6 +17,7 @@ const snapshot = (timestamp: number, indicated: number): FlightSnapshot => ({
   groundTrack: { groundSpeed: indicated, track: 0 },
   position: { latitude: 60, longitude: 25 },
   progress: null,
+  engine: null,
 });
 
 const baroTurn = (dir: 'inc' | 'dec'): BezelEvent => ({

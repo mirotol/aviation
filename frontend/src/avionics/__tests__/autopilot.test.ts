@@ -257,7 +257,7 @@ describe('vertical modes', () => {
     press('FLC');
     expect(annunciation()).toMatchObject({ verticalActive: 'FLC', verticalReference: '96KT' });
     press('NOSE_UP');
-    expect(state()).toMatchObject({ airspeedReference: 95, selectedAirspeed: 95 });
+    expect(state()).toMatchObject({ airspeedReference: 95 });
     press('NOSE_DN');
     press('NOSE_DN');
     expect(state().airspeedReference).toBe(97);

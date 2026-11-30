@@ -18,6 +18,7 @@ const fakeSnapshot: FlightSnapshot = {
   groundTrack: { groundSpeed: 255, track: 3 },
   position: { latitude: 0, longitude: 0 },
   progress: null,
+  engine: null,
 };
 
 // Mock STOMP client

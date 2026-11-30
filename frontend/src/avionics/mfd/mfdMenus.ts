@@ -1,4 +1,5 @@
 import { menu, MenuNavigation, Softkey, SoftkeyMenu } from '../core/softkeys';
+import type { EisDisplay } from '../eis';
 
 /**
  * MFD softkey menus of the G1000 NXi (Cessna NAV III, 172S).
@@ -20,6 +21,16 @@ export type MfdMenuId =
 export interface MfdMenuActions {
   /** PROC pages > Go Back: return to the page shown before the PROC key. */
   closeProcedures?: () => void;
+  /** Engine > Engine / System, and Back: which EIS display the strip shows. */
+  showEisDisplay?: (display: EisDisplay) => void;
+  /** The EIS display shown now. */
+  eisDisplay?: () => EisDisplay;
+  /** Engine > System > RST Fuel: reset the fuel totalizer. */
+  resetFuel?: () => void;
+  /** Engine > System > GAL REM > -10/-1/+1/+10 GAL. */
+  adjustFuelRemaining?: (deltaGal: number) => void;
+  /** Engine > System > GAL REM > 35 GAL / 53 GAL. */
+  setFuelRemaining?: (gallons: number) => void;
 }
 
 export function createMfdMenus(
@@ -32,43 +43,50 @@ export function createMfdMenus(
     action: () => nav.push(target()),
   });
 
-  // EIS softkeys (172S: Engine, Lean and System pages). Selecting another EIS page swaps the menu.
-  const eisPage = (label: string, target: () => SoftkeyMenu): Softkey => ({
+  // EIS softkeys (Pilot's Guide Table 3-1; menus and slots as the Working Title NXi's EngineMenu,
+  // SystemMenu and FuelRemMenu). The key of the EIS display shown is lit. Selecting another EIS
+  // display swaps the menu; Back returns to the Engine Display. Lean isn't built yet.
+  const eisPage = (label: string, display: EisDisplay, target: () => SoftkeyMenu): Softkey => ({
     label,
     action: () => {
+      actions.showEisDisplay?.(display);
       nav.reset();
       nav.push(target());
     },
   });
-  const eisSlots = (): Record<number, Softkey> => ({
-    0: eisPage('Engine', () => engineMenu),
-    1: eisPage('Lean', () => leanMenu),
-    2: eisPage('System', () => systemMenu),
+  const eisSlots = (shown: EisDisplay): Record<number, Softkey> => ({
+    0: { ...eisPage('Engine', 'ENGINE', () => engineMenu), on: shown === 'ENGINE' },
+    1: { label: 'Lean' },
+    2: { ...eisPage('System', 'SYSTEM', () => systemMenu), on: shown === 'SYSTEM' },
   });
-  const engineMenu: SoftkeyMenu = menu({ ...eisSlots(), 10: back });
-  const leanMenu: SoftkeyMenu = menu({
-    ...eisSlots(),
-    4: { label: 'CYL SLCT' },
-    5: { label: 'Assist' },
-    10: back,
+  const eisBack = (display: EisDisplay): Softkey => ({
+    label: 'Back',
+    action: () => {
+      actions.showEisDisplay?.(display);
+      nav.pop();
+    },
   });
+  const engineMenu: SoftkeyMenu = menu({ ...eisSlots('ENGINE'), 10: eisBack('ENGINE') });
   const fuelRemMenu: SoftkeyMenu = menu({
-    ...eisSlots(),
-    3: { label: '-10 GAL' },
-    4: { label: '-1 GAL' },
-    5: { label: '+1 GAL' },
-    6: { label: '+10 GAL' },
-    7: { label: '35 GAL' },
-    8: { label: '53 GAL' },
-    10: back,
+    ...eisSlots('SYSTEM'),
+    3: { label: '-10 GAL', action: () => actions.adjustFuelRemaining?.(-10) },
+    4: { label: '-1 GAL', action: () => actions.adjustFuelRemaining?.(-1) },
+    5: { label: '+1 GAL', action: () => actions.adjustFuelRemaining?.(1) },
+    6: { label: '+10 GAL', action: () => actions.adjustFuelRemaining?.(10) },
+    7: { label: '35 GAL', action: () => actions.setFuelRemaining?.(35) },
+    8: { label: '53 GAL', action: () => actions.setFuelRemaining?.(53) },
+    10: eisBack('SYSTEM'),
   });
   const systemMenu: SoftkeyMenu = menu({
-    ...eisSlots(),
-    6: { label: 'RST Fuel' },
+    ...eisSlots('SYSTEM'),
+    6: { label: 'RST Fuel', action: actions.resetFuel },
     7: sub('GAL REM', () => fuelRemMenu),
-    10: back,
+    10: eisBack('ENGINE'),
   });
-  const engine = sub('Engine', () => engineMenu);
+  // The Engine key opens the menu of the EIS display already shown (it stays across page changes).
+  const engine = sub('Engine', () =>
+    actions.eisDisplay?.() === 'SYSTEM' ? systemMenu : engineMenu
+  );
 
   const insetMenu = menu({
     0: { label: 'Off' },

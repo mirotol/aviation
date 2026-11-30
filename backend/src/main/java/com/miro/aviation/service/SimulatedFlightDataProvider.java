@@ -12,8 +12,8 @@ import java.time.Clock;
 /**
  * A simulated Cessna 172S that flies wherever the cockpit's autopilot commands.
  *
- * <p>It starts airborne just after departing Helsinki-Vantaa (EFHK), climbing out on runway
- * heading 040 at 3,000 ft and 110 KIAS.</p>
+ * <p>It starts airborne just after departing Helsinki-Vantaa (EFHK), level on runway heading
+ * 040 at 3,000 ft and 110 KIAS, with the throttle set to hold that speed and full tanks.</p>
  */
 @Component
 @Scope("prototype") // A new aircraft for each client
@@ -55,12 +55,18 @@ public class SimulatedFlightDataProvider implements SteerableFlightDataProvider 
                 model.airSpeed(),
                 model.groundTrack(),
                 model.position(),
-                null);
+                null,
+                model.engine());
     }
 
     @Override
     public void setAutopilotTargets(AutopilotTargets targets) {
         model.setTargets(targets);
+    }
+
+    @Override
+    public void setThrottle(double throttle) {
+        model.setThrottle(throttle);
     }
 
     public AutopilotTargets getAutopilotTargets() {

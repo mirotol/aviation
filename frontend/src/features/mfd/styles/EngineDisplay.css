@@ -1,19 +1,94 @@
+/* EIS strip (see EngineDisplay.tsx). Colours follow the G1000: white scales and pointers, green,
+   yellow and red bands, and red or yellow readouts out of limits. */
 .engine-display {
+  --eis-green: #22c32a;
+  --eis-yellow: #f2e20d;
+  --eis-red: #e0201b;
+
   width: 149px;
   height: 100%;
   background-color: #000;
   border-right: 1px solid #333;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  overflow: hidden;
 }
 
-.engine-display-placeholder {
-  color: var(--text-dim);
+.engine-display svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.engine-display text {
+  fill: #fff;
+  text-anchor: middle;
+  font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
+}
+
+.engine-display .eis-label {
   font-size: 14px;
+}
+
+.engine-display .eis-value {
+  font-size: 17px;
+}
+
+.engine-display .eis-big {
+  font-size: 30px;
+}
+
+.engine-display .eis-small {
+  font-size: 11px;
+}
+
+.engine-display .eis-tiny {
+  font-size: 10px;
+}
+
+.engine-display .eis-left {
+  text-anchor: start;
+}
+
+.engine-display .eis-right {
+  text-anchor: end;
+}
+
+.engine-display .eis-scale-line {
+  stroke: #fff;
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.engine-display .eis-needle {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.engine-display .eis-pointer {
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.engine-display .eis-pointer-mark {
+  fill: #000;
+  font-size: 9px;
   font-weight: bold;
-  border: 1px dashed #444;
-  padding: 10px;
+}
+
+.engine-display .eis-pointer.eis-red,
+.engine-display text.eis-red,
+.engine-display tspan.eis-red {
+  fill: var(--eis-red);
+}
+
+.engine-display .eis-pointer.eis-yellow,
+.engine-display text.eis-yellow {
+  fill: var(--eis-yellow);
+}
+
+.engine-display .eis-invalid line {
+  stroke: var(--eis-red);
+  stroke-width: 4;
 }

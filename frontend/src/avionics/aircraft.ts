@@ -27,3 +27,105 @@ export const VSPEED_BUGS: readonly { label: string; speed: number }[] = [
   { label: 'X', speed: 62 },
   { label: 'Y', speed: 74 },
 ];
+
+// --- Engine Indication System gauges ---------------------------------------------------------
+
+/** A coloured range on an EIS gauge: green normal, yellow caution, red warning. */
+export interface GaugeBand {
+  color: 'green' | 'yellow' | 'red';
+  from: number;
+  to: number;
+}
+
+export interface EisGauge {
+  min: number;
+  max: number;
+  bands: readonly GaugeBand[];
+  /** Tick marks along the scale. */
+  ticks: readonly number[];
+}
+
+const range = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+/**
+ * The 172S EIS gauges, read from the NXi Pilot's Guide's Model 172S figure (190-02177-00,
+ * Fig. 3-3), with the limits from the 172S POH: tachometer green 2100-2700 RPM and redline 2700;
+ * oil pressure minimum 20, normal 50-90, maximum 115 psi; oil temperature normal 100-245 and
+ * maximum 245 F; vacuum 4.5-5.5 inHg. The guide's figure shows the scales without numbers except
+ * RPM, fuel flow and fuel quantity, so the end values of the others, the EGT scale and the fuel
+ * quantity bands are inferred from where the bands sit in the figure.
+ */
+export const EIS_GAUGES = {
+  rpm: {
+    min: 0,
+    max: 3000,
+    bands: [
+      { color: 'green', from: 2100, to: 2700 },
+      { color: 'red', from: 2700, to: 3000 },
+    ],
+    ticks: [],
+  },
+  fuelFlow: {
+    min: 0,
+    max: 20,
+    bands: [{ color: 'green', from: 0, to: 11 }],
+    ticks: range(0, 20, 2),
+  },
+  oilPressure: {
+    min: 0,
+    max: 120,
+    bands: [
+      { color: 'red', from: 0, to: 20 },
+      { color: 'green', from: 50, to: 90 },
+      { color: 'red', from: 115, to: 120 },
+    ],
+    ticks: [0, 120],
+  },
+  oilTemperature: {
+    min: 75,
+    max: 250,
+    bands: [
+      { color: 'green', from: 100, to: 245 },
+      { color: 'red', from: 245, to: 250 },
+    ],
+    ticks: [75, 250],
+  },
+  egt: { min: 1000, max: 1600, bands: [], ticks: range(1000, 1600, 75) },
+  vacuum: {
+    min: 3,
+    max: 7,
+    bands: [{ color: 'green', from: 4.5, to: 5.5 }],
+    ticks: [3, 7],
+  },
+  /** Per tank; the scale's end is F (full, 28 gal of which 26.5 usable). */
+  fuelQuantity: {
+    min: 0,
+    max: 28,
+    bands: [
+      { color: 'red', from: 0, to: 1 },
+      { color: 'yellow', from: 1, to: 5 },
+      { color: 'green', from: 5, to: 24 },
+    ],
+    ticks: [0, 5, 10, 15, 20, 28],
+  },
+} as const satisfies Record<string, EisGauge>;
+
+/** Where a value sits along a gauge's scale, 0 to 1 (clamped at the ends). */
+export const gaugeFraction = (gauge: EisGauge, value: number) =>
+  Math.min(Math.max((value - gauge.min) / (gauge.max - gauge.min), 0), 1);
+
+/**
+ * The colour a reading takes: red or yellow when it is inside a red or yellow band, otherwise
+ * none (white). A value exactly on a limit (2700 RPM, 20 psi) is still within limits; a band that
+ * reaches the end of the scale also covers everything beyond it.
+ */
+export function gaugeAlert(gauge: EisGauge, value: number): 'red' | 'yellow' | null {
+  const inside = (b: GaugeBand) =>
+    (b.from <= gauge.min || value > b.from) && (b.to >= gauge.max || value < b.to);
+  const inBand = (color: GaugeBand['color']) =>
+    gauge.bands.some((b) => b.color === color && inside(b));
+  if (inBand('red') || value > gauge.max) return 'red';
+  if (inBand('yellow')) return 'yellow';
+  return null;
+}
