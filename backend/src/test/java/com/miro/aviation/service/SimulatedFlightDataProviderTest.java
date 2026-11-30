@@ -72,6 +72,21 @@ class SimulatedFlightDataProviderTest {
     }
 
     @Test
+    void shouldReportTheEngineAndFollowTheThrottle() {
+        FlightSnapshot start = provider.getCurrentSnapshot();
+        assertTrue(start.engine().running());
+        double cruiseThrottle = start.engine().throttle();
+        assertTrue(cruiseThrottle > 0.3 && cruiseThrottle < 0.9, "Trimmed for 110 KIAS, was " + cruiseThrottle);
+
+        provider.setThrottle(1);
+        for (int i = 0; i < 20 * 30; i++) provider.tick();
+        FlightSnapshot later = provider.getCurrentSnapshot();
+        assertEquals(1.0, later.engine().throttle());
+        assertTrue(later.engine().rpm() > start.engine().rpm());
+        assertTrue(later.airSpeed().indicated() > start.airSpeed().indicated());
+    }
+
+    @Test
     void shouldBeDeterministic() {
         SimulatedFlightDataProvider other = new SimulatedFlightDataProvider(Clock.fixed(START, ZoneOffset.UTC));
         AutopilotTargets targets = new AutopilotTargets(200, 2500, 95);

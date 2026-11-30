@@ -15,8 +15,10 @@
 /* One compact row: play/pause, timeline, speed. Full width only when there is a timeline to show. */
 .playback-bar {
   display: flex;
+  flex-wrap: wrap; /* On narrow screens the throttle (or timeline) moves to a second row */
+  justify-content: center;
   align-items: center;
-  gap: 16px;
+  gap: 8px 16px;
   max-width: 1100px;
   box-sizing: border-box;
   padding: 8px 16px;
@@ -218,4 +220,67 @@
   color: var(--text-dim);
   font-size: 0.75rem;
   font-weight: 600;
+}
+
+/* Throttle (simulator only): label, lever, percentage */
+.throttle-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+}
+
+.throttle-slider {
+  width: 140px;
+  appearance: none;
+  height: 8px;
+  border-radius: 2px;
+  cursor: pointer;
+  outline: none;
+  border: 1px solid var(--border-color);
+}
+
+.throttle-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  background: transparent;
+}
+
+.throttle-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 24px;
+  background: var(--primary-color);
+  border: 1px solid #fff;
+  border-radius: 2px;
+  cursor: grab;
+  margin-top: -8px;
+  box-shadow: 0 0 10px rgba(74, 144, 226, 0.4);
+}
+
+.throttle-slider::-moz-range-thumb {
+  width: 12px;
+  height: 24px;
+  background: var(--primary-color);
+  border: 1px solid #fff;
+  border-radius: 2px;
+}
+
+.throttle-readout {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+/* Narrow screens: the bar wraps, so the dividers between groups only get in the way. */
+@media (max-width: 900px) {
+  .playback-bar .divider {
+    display: none;
+  }
 }

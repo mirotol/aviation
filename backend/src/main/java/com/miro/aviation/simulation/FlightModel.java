@@ -3,50 +3,62 @@ package com.miro.aviation.simulation;
 import com.miro.aviation.model.*;
 
 /**
- * A simple, deterministic point-mass model of a Cessna 172S under autopilot control.
+ * A simple, deterministic point-mass model of a Cessna 172S, flown by the autopilot's targets
+ * and the pilot's throttle.
  *
- * <p>It is not an aerodynamic simulation. It turns, climbs and accelerates toward the
- * autopilot targets at rates and limits typical of a 172, which is enough to drive the
- * cockpit instruments realistically. Laterally it holds a bank or turns to a heading; vertically
- * it holds an altitude, a vertical speed, a pitch attitude, or an airspeed while climbing or
- * descending to an altitude (flight level change). Power is implicit: the airspeed always settles
- * on the target airspeed, and in flight level change the climb rate is what full power gives at
- * that airspeed. There is no wind, so track equals heading and ground
- * speed equals true airspeed.</p>
+ * <p>Laterally it holds a bank or turns to a heading. Vertically the autopilot chooses the flight
+ * path: it holds an altitude, a vertical speed or a pitch attitude, or (flight level change) it
+ * pitches to hold an airspeed while climbing or descending toward an altitude. The airspeed then
+ * follows from the energy balance along that path: engine thrust (see {@link Engine}) against
+ * drag and the climb. So with the throttle fixed, a climb bleeds speed and a descent builds it,
+ * and in FLC the climb rate is whatever the power gives at the reference airspeed.</p>
+ *
+ * <p>There is no stall: near the minimum airspeed the aircraft gives up height instead of speed.
+ * There is no wind, so track equals heading and ground speed equals true airspeed. Air density
+ * follows the standard atmosphere.</p>
  */
 public class FlightModel {
 
-    // Cessna 172S figures (POH-ish) and autopilot limits
+    // Speeds and autopilot limits
     static final double MIN_IAS_KT = 50;           // a little above the clean stall speed (48 KIAS)
     static final double MAX_IAS_KT = 163;          // Vne
     static final double MAX_ALTITUDE_FT = 14_000;  // service ceiling
     static final double MAX_BANK_DEG = 20;         // autopilot bank limit, close to standard rate
     static final double ROLL_RATE_DEG_S = 5;
     static final double BANK_PER_DEG_ERROR = 1.5;  // bank commanded per degree of heading error
-    static final double MAX_CLIMB_FPM = 700;
-    static final double MAX_DESCENT_FPM = -800;
+    static final double MAX_CAPTURE_CLIMB_FPM = 700;   // altitude hold's authority toward its altitude
+    static final double MAX_CAPTURE_DESCENT_FPM = -800;
     static final double VS_PER_FT_ERROR = 3;       // fpm commanded per foot of altitude error
     static final double VS_CHANGE_FPM_S = 200;
-    static final double SPEED_CHANGE_KT_S = 1.5;
-    static final double CRUISE_ANGLE_OF_ATTACK_DEG = 2;
+    /** FLC and the minimum-speed protection: extra climb per knot above the speed they hold. */
+    static final double FPM_PER_KT_SPEED_ERROR = 60;
     // Autopilot command limits (GFC 700: 22 deg roll, pitch -15/+20 deg, VS -2000/+1500 fpm)
     static final double MAX_ROLL_HOLD_DEG = 22;
     static final double MIN_PITCH_DEG = -15;
     static final double MAX_PITCH_DEG = 20;
     static final double MIN_COMMANDED_VS_FPM = -2000;
     static final double MAX_COMMANDED_VS_FPM = 1500;
-    // Flight level change: climb performance peaks at Vy; descents use reduced power
-    static final double VY_KT = 74;
-    static final double CLIMB_LOSS_PER_KT = 1.0 / 70;     // fraction of the best climb lost per kt off Vy
-    static final double MIN_CLIMB_FRACTION = 0.15;
-    static final double FLC_DESCENT_FPM_AT_80_KT = 400;
-    static final double FLC_DESCENT_FPM_PER_KT = 10;
-    static final double MAX_FLC_DESCENT_FPM = 1500;
+
+    // Airframe (Cessna 172S). Drag is tuned with the engine to the POH's climb and top speed.
+    static final double GROSS_WEIGHT_LB = 2550;    // maximum, with full fuel
+    private static final double WING_AREA_M2 = 16.2;
+    private static final double ASPECT_RATIO = 7.32;
+    private static final double OSWALD_EFFICIENCY = 0.75;
+    private static final double ZERO_LIFT_DRAG = 0.036;
+    private static final double LIFT_AT_ZERO_AOA = 0.2;
+    private static final double LIFT_PER_DEG_AOA = 0.1;
+    private static final double MAX_AOA_DEG = 18;
 
     private static final double G = 9.80665;
     private static final double KT_TO_MS = 0.514444;
-    private static final double FPM_PER_KT = 101.2686;   // 1 kt expressed in feet per minute
+    private static final double FPM_PER_MS = 196.850;
+    private static final double LB_TO_KG = 0.453592;
+    private static final double SEA_LEVEL_DENSITY = 1.225;
     private static final double NM_PER_DEG_LAT = 60;
+    /** Longest step integrated in one go; faster playback is split into steps this long. */
+    private static final double MAX_STEP_S = 0.05;
+
+    private final Engine engine = new Engine();
 
     private double latitude;
     private double longitude;
@@ -58,7 +70,9 @@ public class FlightModel {
 
     // Written by the STOMP inbound thread, read by the scheduler thread.
     private volatile AutopilotTargets targets;
+    private volatile double throttle;
 
+    /** Starts in level flight, with the throttle set to hold {@code indicatedKt} there. */
     public FlightModel(Position start, double altitudeFt, double indicatedKt, double headingDeg) {
         this.latitude = start.latitude();
         this.longitude = start.longitude();
@@ -66,6 +80,8 @@ public class FlightModel {
         this.indicatedKt = indicatedKt;
         this.headingDeg = normalize360(headingDeg);
         this.targets = new AutopilotTargets(this.headingDeg, altitudeFt, indicatedKt);
+        this.throttle = levelFlightThrottle();
+        engine.settle(throttle, trueAirspeed(), densityRatio(altitudeFt));
     }
 
     public void setTargets(AutopilotTargets targets) {
@@ -84,86 +100,166 @@ public class FlightModel {
         return targets;
     }
 
+    /** The power lever, 0 (idle) to 1 (full throttle). */
+    public void setThrottle(double throttle) {
+        this.throttle = clamp(throttle, 0, 1);
+    }
+
     /** Advances the model by {@code dtSeconds} of simulated time. */
     public void step(double dtSeconds) {
-        if (dtSeconds <= 0) return;
+        double remaining = dtSeconds;
+        while (remaining > 1e-9) {
+            double dt = Math.min(remaining, MAX_STEP_S);
+            integrate(dt);
+            remaining -= dt;
+        }
+    }
 
+    private void integrate(double dt) {
         AutopilotTargets targets = this.targets;
+        double sigma = densityRatio(altitudeFt);
+        double tasMs = trueAirspeed() * KT_TO_MS;
+
+        engine.setThrottle(throttle);
+        engine.step(dt, trueAirspeed(), sigma);
 
         // Lateral: hold the commanded bank, or bank toward the target heading; turn at the rate
         // that bank produces
         double desiredBank = targets.bank() != null
                 ? targets.bank()
                 : clamp(normalize180(targets.heading() - headingDeg) * BANK_PER_DEG_ERROR, -MAX_BANK_DEG, MAX_BANK_DEG);
-        bankDeg = approach(bankDeg, desiredBank, ROLL_RATE_DEG_S * dtSeconds);
-        double turnRateDegS = Math.toDegrees(G * Math.tan(Math.toRadians(bankDeg)) / (trueAirspeed() * KT_TO_MS));
-        headingDeg = normalize360(headingDeg + turnRateDegS * dtSeconds);
+        bankDeg = approach(bankDeg, desiredBank, ROLL_RATE_DEG_S * dt);
+        double turnRateDegS = Math.toDegrees(G * Math.tan(Math.toRadians(bankDeg)) / Math.max(tasMs, 1));
+        headingDeg = normalize360(headingDeg + turnRateDegS * dt);
 
-        // Vertical
-        double desiredVs = desiredVerticalSpeed(targets);
-        verticalSpeedFpm = approach(verticalSpeedFpm, desiredVs, VS_CHANGE_FPM_S * dtSeconds);
-        altitudeFt = Math.max(0, altitudeFt + verticalSpeedFpm / 60 * dtSeconds);
+        // Vertical: the autopilot picks the flight path, within what the speed allows
+        double excessThrustN = engine.thrustNewtons(tasMs) - dragNewtons();
+        double desiredVs = Math.min(desiredVerticalSpeed(targets, excessThrustN), minimumSpeedClimbLimit(excessThrustN));
+        verticalSpeedFpm = approach(verticalSpeedFpm, desiredVs, VS_CHANGE_FPM_S * dt);
 
-        // Speed
-        indicatedKt = approach(indicatedKt, targets.airspeed(), SPEED_CHANGE_KT_S * dtSeconds);
+        // Speed: thrust against drag and the climb
+        double accelerationMs2 = excessThrustN / massKg() - G * (verticalSpeedFpm / FPM_PER_MS) / Math.max(tasMs, 1);
+        indicatedKt = Math.max(indicatedKt + accelerationMs2 * dt * Math.sqrt(sigma) / KT_TO_MS, MIN_IAS_KT - 15);
+
+        altitudeFt = Math.max(0, altitudeFt + verticalSpeedFpm / 60 * dt);
 
         // Position: no wind, so the aircraft moves along its heading at true airspeed
-        double distanceNm = groundSpeed() * dtSeconds / 3600;
+        double distanceNm = groundSpeed() * dt / 3600;
         double trackRad = Math.toRadians(headingDeg);
         latitude += distanceNm * Math.cos(trackRad) / NM_PER_DEG_LAT;
         longitude += distanceNm * Math.sin(trackRad) / (NM_PER_DEG_LAT * Math.cos(Math.toRadians(latitude)));
     }
 
-    /** The vertical speed the vertical mode asks for, within what the aircraft can climb. */
-    private double desiredVerticalSpeed(AutopilotTargets targets) {
+    /** The vertical speed the vertical mode asks for. */
+    private double desiredVerticalSpeed(AutopilotTargets targets, double excessThrustN) {
         double altitudeError = targets.altitude() - altitudeFt;
         double towardAltitude = altitudeError * VS_PER_FT_ERROR;
         return switch (targets.vertical()) {
-            case ALTITUDE -> clamp(towardAltitude, MAX_DESCENT_FPM, MAX_CLIMB_FPM);
-            case VERTICAL_SPEED -> clamp(valueOr(targets.verticalSpeed(), 0), MIN_COMMANDED_VS_FPM, MAX_CLIMB_FPM);
-            case PITCH -> clamp(verticalSpeedForPitch(valueOr(targets.pitch(), CRUISE_ANGLE_OF_ATTACK_DEG)),
-                    MIN_COMMANDED_VS_FPM, MAX_CLIMB_FPM);
-            // Never climbs or descends away from the target altitude; levels off approaching it
-            case FLIGHT_LEVEL_CHANGE -> altitudeError >= 0
-                    ? Math.min(towardAltitude, flcClimbFpm(indicatedKt))
-                    : Math.max(towardAltitude, -flcDescentFpm(indicatedKt));
+            case ALTITUDE -> clamp(towardAltitude, MAX_CAPTURE_DESCENT_FPM, MAX_CAPTURE_CLIMB_FPM);
+            case VERTICAL_SPEED -> valueOr(targets.verticalSpeed(), 0);
+            case PITCH -> verticalSpeedForPitch(valueOr(targets.pitch(), 0));
+            case FLIGHT_LEVEL_CHANGE -> {
+                // Pitch for the reference airspeed: the climb the power allows, plus a correction
+                // for the speed error. Never climbs or descends away from the target altitude.
+                double forSpeed = speedHoldingVerticalSpeed(excessThrustN, targets.airspeed());
+                yield altitudeError >= 0
+                        ? clamp(forSpeed, 0, Math.max(towardAltitude, 0))
+                        : clamp(forSpeed, Math.min(towardAltitude, 0), 0);
+            }
         };
     }
 
-    /** The steady vertical speed at a pitch attitude: flight path angle plus angle of attack. */
+    /**
+     * Below the minimum airspeed the aircraft can't keep its flight path: it climbs no faster
+     * than holding the minimum airspeed allows, and with too little power it sinks.
+     */
+    private double minimumSpeedClimbLimit(double excessThrustN) {
+        return speedHoldingVerticalSpeed(excessThrustN, MIN_IAS_KT);
+    }
+
+    /** The vertical speed that settles the airspeed on {@code airspeedKt} with the current thrust. */
+    private double speedHoldingVerticalSpeed(double excessThrustN, double airspeedKt) {
+        double steadyClimbFpm = excessThrustN * trueAirspeed() * KT_TO_MS / weightNewtons() * FPM_PER_MS;
+        return steadyClimbFpm + (indicatedKt - airspeedKt) * FPM_PER_KT_SPEED_ERROR;
+    }
+
+    /** The vertical speed at a pitch attitude: flight path angle plus angle of attack. */
     double verticalSpeedForPitch(double pitchDeg) {
-        return Math.sin(Math.toRadians(pitchDeg - CRUISE_ANGLE_OF_ATTACK_DEG)) * trueAirspeed() * FPM_PER_KT;
+        return Math.sin(Math.toRadians(pitchDeg - angleOfAttack())) * trueAirspeed() * KT_TO_MS * FPM_PER_MS;
     }
 
-    /** Climb rate at full power: best at Vy, less the further the airspeed is from it. */
-    static double flcClimbFpm(double indicatedKt) {
-        double fraction = clamp(1 - Math.abs(indicatedKt - VY_KT) * CLIMB_LOSS_PER_KT, MIN_CLIMB_FRACTION, 1);
-        return MAX_CLIMB_FPM * fraction;
+    /** The throttle that holds the current airspeed in level flight (full throttle if none does). */
+    private double levelFlightThrottle() {
+        double sigma = densityRatio(altitudeFt);
+        double tasMs = trueAirspeed() * KT_TO_MS;
+        double low = 0;
+        double high = 1;
+        for (int i = 0; i < 50; i++) {
+            double mid = (low + high) / 2;
+            Engine trial = new Engine();
+            trial.settle(mid, trueAirspeed(), sigma);
+            if (trial.thrustNewtons(tasMs) < dragNewtons()) low = mid;
+            else high = mid;
+        }
+        return high;
     }
 
-    /** Descent rate with reduced power: faster descents at higher airspeeds. */
-    static double flcDescentFpm(double indicatedKt) {
-        return clamp(FLC_DESCENT_FPM_AT_80_KT + (indicatedKt - 80) * FLC_DESCENT_FPM_PER_KT,
-                FLC_DESCENT_FPM_AT_80_KT * 0.75, MAX_FLC_DESCENT_FPM);
+    // --- aerodynamics --------------------------------------------------------------------------
+
+    private double massKg() {
+        double fuelBurnedLb = (2 * Engine.USABLE_FUEL_PER_TANK_GAL - engine.fuelGal()) * Engine.FUEL_LB_PER_GAL;
+        return (GROSS_WEIGHT_LB - fuelBurnedLb) * LB_TO_KG;
+    }
+
+    private double weightNewtons() {
+        return massKg() * G;
+    }
+
+    private double dynamicPressurePa() {
+        double iasMs = indicatedKt * KT_TO_MS;
+        return 0.5 * SEA_LEVEL_DENSITY * iasMs * iasMs;
+    }
+
+    /** The lift coefficient needed to hold the aircraft up, including the extra load in a bank. */
+    private double liftCoefficient() {
+        double loadFactor = 1 / Math.cos(Math.toRadians(bankDeg));
+        return weightNewtons() * loadFactor / Math.max(dynamicPressurePa() * WING_AREA_M2, 1);
+    }
+
+    private double dragNewtons() {
+        double cl = liftCoefficient();
+        double induced = cl * cl / (Math.PI * OSWALD_EFFICIENCY * ASPECT_RATIO);
+        return dynamicPressurePa() * WING_AREA_M2 * (ZERO_LIFT_DRAG + induced);
+    }
+
+    /** Angle of attack in degrees: higher at lower airspeeds and in turns. */
+    double angleOfAttack() {
+        return Math.min((liftCoefficient() - LIFT_AT_ZERO_AOA) / LIFT_PER_DEG_AOA, MAX_AOA_DEG);
+    }
+
+    /** Standard-atmosphere air density as a fraction of sea level. */
+    static double densityRatio(double altitudeFt) {
+        return Math.pow(1 - 6.8756e-6 * Math.max(altitudeFt, 0), 4.2559);
     }
 
     private static double valueOr(Double value, double fallback) {
         return value == null ? fallback : value;
     }
 
-    /** True airspeed from indicated, using the 2% per 1,000 ft rule of thumb. */
+    // --- outputs -------------------------------------------------------------------------------
+
     public double trueAirspeed() {
-        return indicatedKt * (1 + 0.02 * altitudeFt / 1000);
+        return indicatedKt / Math.sqrt(densityRatio(altitudeFt));
     }
 
     public double groundSpeed() {
         return trueAirspeed();
     }
 
-    /** Pitch: the flight path angle plus a constant cruise angle of attack. */
+    /** Pitch: the flight path angle plus the angle of attack. */
     public double pitch() {
-        double flightPathRatio = clamp(verticalSpeedFpm / (trueAirspeed() * FPM_PER_KT), -1, 1);
-        return Math.toDegrees(Math.asin(flightPathRatio)) + CRUISE_ANGLE_OF_ATTACK_DEG;
+        double flightPathRatio = clamp(verticalSpeedFpm / FPM_PER_MS / Math.max(trueAirspeed() * KT_TO_MS, 1), -1, 1);
+        return Math.toDegrees(Math.asin(flightPathRatio)) + angleOfAttack();
     }
 
     public Attitude attitude() {
@@ -184,6 +280,15 @@ public class FlightModel {
 
     public Position position() {
         return new Position(latitude, longitude);
+    }
+
+    public EngineData engine() {
+        return engine.data();
+    }
+
+    /** For tests. */
+    Engine engineModel() {
+        return engine;
     }
 
     // --- helpers -----------------------------------------------------------------------------

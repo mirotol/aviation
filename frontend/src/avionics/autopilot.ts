@@ -36,8 +36,6 @@ export interface AutopilotState {
   selectedHeading: number;
   /** The ALT bug, as the altimeter reads (indicated altitude). */
   selectedAltitude: number;
-  /** The airspeed the simulated pilot holds with power; FLC's airspeed reference sets it. */
-  selectedAirspeed: number;
 
   apEngaged: boolean;
   fdActive: boolean;
@@ -110,7 +108,6 @@ const ALTS_CAPTURE_FT_PER_FPM = 1 / 6;
 export const INITIAL_AUTOPILOT: AutopilotState = {
   selectedHeading: 40,
   selectedAltitude: 3000,
-  selectedAirspeed: 110,
   apEngaged: false,
   fdActive: false,
   lateralMode: 'ROL',
@@ -267,8 +264,8 @@ export function createAutopilot(deps: AutopilotDeps) {
         verticalSpeedReference: verticalSpeedReference(a?.verticalSpeed ?? 0),
       });
     } else {
-      const reference = airspeedReference(a?.airspeed ?? s.selectedAirspeed);
-      store.set({ verticalMode: 'FLC', airspeedReference: reference, selectedAirspeed: reference });
+      const reference = airspeedReference(a?.airspeed ?? s.airspeedReference);
+      store.set({ verticalMode: 'FLC', airspeedReference: reference });
     }
     store.set({ verticalFlashUntil: 0 });
   };
@@ -303,7 +300,7 @@ export function createAutopilot(deps: AutopilotDeps) {
           FLC_LIMITS.min,
           FLC_LIMITS.max
         );
-        store.set({ airspeedReference: reference, selectedAirspeed: reference });
+        store.set({ airspeedReference: reference });
         break;
       }
       // Table 7-2 lists NOSE UP/DN for PIT, VS and FLC only, and Working Title's ALT mode takes
@@ -432,6 +429,7 @@ export interface AutopilotTargets {
   heading: number;
   /** Indicated altitude here; the cockpit converts it to pressure altitude before sending. */
   altitude: number;
+  /** Indicated knots; only FLC flies it. The throttle sets the speed in every other mode. */
   airspeed: number;
   bank: number | null;
   vertical: VerticalCommand;
@@ -453,7 +451,7 @@ export function commandedTargets(
   const base: AutopilotTargets = {
     heading: state.selectedHeading,
     altitude: state.selectedAltitude,
-    airspeed: state.selectedAirspeed,
+    airspeed: state.airspeedReference,
     bank: null,
     vertical: 'ALTITUDE',
     verticalSpeed: null,
