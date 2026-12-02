@@ -26,6 +26,11 @@ export const WIND_PRESETS: readonly { preset: WindPreset; label: string; descrip
     label: 'Strong',
     description: '250° at 15 kt at the surface, veering to 280° at 40 kt by 6,000 ft',
   },
+  {
+    preset: 'SHEAR',
+    label: 'Shear',
+    description: '270° at 5 kt up to 2,700 ft, shearing to 270° at 25 kt by 3,200 ft',
+  },
   { preset: 'CUSTOM', label: 'Custom', description: 'One direction and speed at all altitudes' },
 ];
 

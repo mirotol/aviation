@@ -39,7 +39,45 @@ const setup = (wind: WindSetting | null = LIGHT, connected = true) => {
 
 describe('wind control', () => {
   it('lists the presets in the selector order', () => {
-    expect(WIND_PRESETS.map((p) => p.preset)).toEqual(['CALM', 'LIGHT', 'STRONG', 'CUSTOM']);
+    expect(WIND_PRESETS.map((p) => p.preset)).toEqual([
+      'CALM',
+      'LIGHT',
+      'STRONG',
+      'SHEAR',
+      'CUSTOM',
+    ]);
+  });
+
+  it('describes the shear layer the backend flies (WindProfile.SHEAR)', () => {
+    const shear = WIND_PRESETS.find((p) => p.preset === 'SHEAR');
+    expect(shear?.label).toBe('Shear');
+    expect(shear?.description).toBe(
+      '270° at 5 kt up to 2,700 ft, shearing to 270° at 25 kt by 3,200 ft'
+    );
+  });
+
+  it('sends the shear preset without a direction or speed', () => {
+    const { telemetry, sent, control } = setup();
+    expect(control.selectPreset('SHEAR')).toBe(true);
+    const shear: WindSetting = { preset: 'SHEAR', direction: null, speed: null };
+    expect(sent).toEqual([{ destination: '/app/wind', body: shear }]);
+    expect(control.active()).toEqual(shear);
+
+    telemetry.set({ snapshot: snapshot(shear) });
+    expect(control.store.get().pending).toBeNull();
+    expect(control.active()).toEqual(shear);
+    expect(sameWind(shear, { preset: 'SHEAR', direction: null, speed: null })).toBe(true);
+    expect(sameWind(shear, LIGHT)).toBe(false);
+  });
+
+  it('leaves the shear preset for Custom with the default wind', () => {
+    const { sent, control } = setup({ preset: 'SHEAR', direction: null, speed: null });
+    expect(control.customFields()).toEqual({
+      direction: String(DEFAULT_CUSTOM_WIND.direction),
+      speed: String(DEFAULT_CUSTOM_WIND.speed),
+    });
+    control.selectPreset('CUSTOM');
+    expect(sent.at(-1)?.body).toEqual({ preset: 'CUSTOM', ...DEFAULT_CUSTOM_WIND });
   });
 
   it('sends a preset and shows it until the aircraft reports it', () => {
