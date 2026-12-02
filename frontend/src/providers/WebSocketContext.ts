@@ -31,6 +31,23 @@ export interface EngineData {
   standbyBatteryAmps: number;
 }
 
+/** The simulator's wind as chosen in the control bar (see WindSetting.java). */
+export interface WindSetting {
+  preset: 'CALM' | 'LIGHT' | 'STRONG' | 'CUSTOM';
+  /** For CUSTOM, the direction it blows from, 0–360 degrees; null for the presets. */
+  direction: number | null;
+  /** For CUSTOM, knots; null for the presets. */
+  speed: number | null;
+}
+
+/**
+ * How the simulator is set up (see SimulatorSettings.java). These are settings for the control
+ * bar, not sensor data: the avionics must not read the wind from here.
+ */
+export interface SimulatorSettings {
+  wind: WindSetting;
+}
+
 /** One sample of aircraft state from the backend (see FlightSnapshot.java). */
 export interface FlightSnapshot {
   /** Epoch milliseconds (simulation or recording time). */
@@ -47,6 +64,8 @@ export interface FlightSnapshot {
   progress: PlaybackProgress | null;
   /** Null for recorded flights, which carry no engine data. */
   engine: EngineData | null;
+  /** The simulator's settings; null or absent for recorded flights. */
+  simulator?: SimulatorSettings | null;
 }
 
 export interface NavPoint {

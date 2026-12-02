@@ -3,6 +3,7 @@ package com.miro.aviation.controller;
 import com.miro.aviation.model.AutopilotTargets;
 import com.miro.aviation.model.ControlInputs;
 import com.miro.aviation.model.FlightSnapshot;
+import com.miro.aviation.model.WindSetting;
 import com.miro.aviation.service.RecordedFlightDataProvider;
 import com.miro.aviation.service.SimulatedFlightDataProvider;
 import org.junit.jupiter.api.BeforeEach;
@@ -223,6 +224,23 @@ class FlightDataWebSocketControllerTest {
         controller.switchProvider(Map.of("type", "recorded"), viewer);
         controller.setControls(new ControlInputs(0.2), viewer);
         verify(mockSimulatedProvider, never()).setThrottle(0.2);
+    }
+
+    @Test
+    void shouldSendValidWindsToTheSimulatorOnly() {
+        SimpMessageHeaderAccessor pilot = SimpMessageHeaderAccessor.create();
+        pilot.setSessionId("pilot");
+        controller.switchProvider(Map.of("type", "simulated"), pilot);
+        controller.setWind(WindSetting.custom(270, 20), pilot);
+        controller.setWind(WindSetting.custom(270, 500), pilot);
+        verify(mockSimulatedProvider, times(1)).setWind(WindSetting.custom(270, 20));
+        verify(mockSimulatedProvider, never()).setWind(WindSetting.custom(270, 500));
+
+        SimpMessageHeaderAccessor viewer = SimpMessageHeaderAccessor.create();
+        viewer.setSessionId("viewer");
+        controller.switchProvider(Map.of("type", "recorded"), viewer);
+        controller.setWind(WindSetting.of(WindSetting.Preset.STRONG), viewer);
+        verify(mockSimulatedProvider, never()).setWind(WindSetting.of(WindSetting.Preset.STRONG));
     }
 
     @Test

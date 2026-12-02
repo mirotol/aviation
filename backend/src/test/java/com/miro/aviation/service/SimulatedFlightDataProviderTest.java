@@ -2,6 +2,8 @@ package com.miro.aviation.service;
 
 import com.miro.aviation.model.AutopilotTargets;
 import com.miro.aviation.model.FlightSnapshot;
+import com.miro.aviation.model.WindSetting;
+import com.miro.aviation.model.WindSetting.Preset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -97,5 +99,34 @@ class SimulatedFlightDataProviderTest {
             other.tick();
         }
         assertEquals(provider.getCurrentSnapshot(), other.getCurrentSnapshot());
+    }
+
+    @Test
+    void shouldStartInALightWindAndReportIt() {
+        FlightSnapshot snapshot = provider.getCurrentSnapshot();
+        assertEquals(WindSetting.of(Preset.LIGHT), snapshot.simulator().wind());
+        assertNotEquals(snapshot.attitude().heading(), snapshot.groundTrack().track(), 0.5, "The wind drifts it");
+    }
+
+    @Test
+    void shouldChangeTheWindOnCommand() {
+        provider.setWind(WindSetting.of(Preset.CALM));
+        FlightSnapshot calm = provider.getCurrentSnapshot();
+        assertEquals(Preset.CALM, calm.simulator().wind().preset());
+        assertEquals(calm.attitude().heading(), calm.groundTrack().track(), 1e-9);
+        assertEquals(calm.airSpeed().trueAirspeed(), calm.groundTrack().groundSpeed(), 1e-9);
+
+        // 30 kt straight down the heading (040)
+        provider.setWind(WindSetting.custom(40, 30));
+        FlightSnapshot headwind = provider.getCurrentSnapshot();
+        assertEquals(WindSetting.custom(40, 30), headwind.simulator().wind());
+        assertEquals(headwind.airSpeed().trueAirspeed() - 30, headwind.groundTrack().groundSpeed(), 1e-6);
+    }
+
+    @Test
+    void shouldIgnoreAnInvalidWind() {
+        provider.setWind(WindSetting.custom(400, 30));
+        provider.setWind(null);
+        assertEquals(WindSetting.of(Preset.LIGHT), provider.getCurrentSnapshot().simulator().wind());
     }
 }
