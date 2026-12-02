@@ -18,6 +18,7 @@ import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData
 import { courseGuidance, createCdi, interceptHeading } from './cdi';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
+import { createFlightControls } from './flightControls';
 import { onChannelReset, sendCommand } from './link';
 
 /**
@@ -51,6 +52,7 @@ export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
   gpsCrossTrack: () => gpsGuidance()?.crossTrack ?? null,
 });
+export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
 
 // HDG/ALT/CRS/BARO knobs and AFCS keys work from either bezel. The CDI sits above air data so
 // that pushing CRS/BARO syncs the course (STD baro is on PFD Opt).
@@ -144,6 +146,7 @@ function onTelemetry() {
   if (!snapshot) return;
   airData.update(snapshot);
   eis.update(snapshot);
+  flightControls.update(Date.now()); // hand-flying inputs move the held attitude
 
   const plan = flightPlanStore.get();
   // OBS mode suspends automatic waypoint sequencing.

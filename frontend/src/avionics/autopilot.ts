@@ -55,8 +55,13 @@ export interface AutopilotState {
   /** FLC: indicated knots. */
   airspeedReference: number;
 
-  /** With the autopilot off, the pitch the hands-off aircraft keeps (null until known). */
+  /**
+   * With the autopilot off, the attitude the pilot holds: the pitch (null until known; it starts
+   * at the aircraft's pitch) and the bank (wings level when the autopilot comes off). The flight
+   * controls (arrow keys, gamepad) move them.
+   */
   manualPitch: number | null;
+  manualBank: number;
   /** Times (ms) until which the AP disconnect and automatic mode transitions flash; 0 = no. */
   apDisconnectUntil: number;
   lateralFlashUntil: number;
@@ -119,6 +124,7 @@ export const INITIAL_AUTOPILOT: AutopilotState = {
   verticalSpeedReference: 0,
   airspeedReference: 110,
   manualPitch: null,
+  manualBank: 0,
   apDisconnectUntil: 0,
   lateralFlashUntil: 0,
   verticalFlashUntil: 0,
@@ -197,6 +203,7 @@ export function createAutopilot(deps: AutopilotDeps) {
         apEngaged: false,
         apDisconnectUntil: now() + AP_DISCONNECT_FLASH_MS,
         manualPitch: deps.aircraft()?.pitch ?? null,
+        manualBank: 0,
       });
       return;
     }
@@ -401,8 +408,27 @@ export function createAutopilot(deps: AutopilotDeps) {
     if (Object.keys(patch).length) store.set(patch);
   };
 
-  return { store, handle, update };
+  /**
+   * Hand-flying: moves the attitude the pilot holds by the given degrees. Ignored while the
+   * autopilot is engaged (its servos hold the aircraft; CWS isn't modelled). Returns whether it
+   * applied.
+   */
+  const nudgeManualAttitude = (pitchDeg: number, bankDeg: number): boolean => {
+    const s = store.get();
+    if (s.apEngaged) return false;
+    const pitch = s.manualPitch ?? deps.aircraft()?.pitch ?? 0;
+    store.set({
+      manualPitch: clamp(pitch + pitchDeg, MANUAL_LIMITS.minPitch, MANUAL_LIMITS.maxPitch),
+      manualBank: clamp(s.manualBank + bankDeg, -MANUAL_LIMITS.maxBank, MANUAL_LIMITS.maxBank),
+    });
+    return true;
+  };
+
+  return { store, handle, update, nudgeManualAttitude };
 }
+
+/** How far the pilot can pitch and bank the hand-flown aircraft, degrees. */
+export const MANUAL_LIMITS = { minPitch: -15, maxPitch: 20, maxBank: 60 } as const;
 
 export type Autopilot = ReturnType<typeof createAutopilot>;
 
@@ -441,7 +467,8 @@ export interface AutopilotTargets {
  * The commands for the aircraft. With the autopilot engaged, they come from the flight
  * director's active modes; in GPS mode the heading comes from the navigation source (the bearing
  * to the active waypoint, or a heading that tracks the OBS course). With the autopilot off, the
- * hands-off aircraft keeps its wings level and the pitch it had when the autopilot came off.
+ * aircraft holds the pilot's attitude: wings level and the pitch it had when the autopilot came
+ * off, until the flight controls move them.
  */
 export function commandedTargets(
   state: AutopilotState,
@@ -462,7 +489,7 @@ export function commandedTargets(
     return {
       ...base,
       heading: aircraft?.heading ?? state.selectedHeading,
-      bank: 0,
+      bank: state.manualBank,
       vertical: 'PITCH',
       pitch: state.manualPitch ?? aircraft?.pitch ?? 0,
     };

@@ -30,7 +30,7 @@ export const ThrottleControl: React.FC = () => {
       <div className="divider" />
       <label
         className="throttle-control"
-        title="Throttle: F1 idle, F2 / F3 (or - / =) less / more, F4 full"
+        title="Throttle: F1 idle, F2 / F3 (or - / =) less / more, F4 full. With the autopilot off, the arrow keys or a gamepad stick fly the aircraft."
       >
         <span className="speed-label">Throttle</span>
         <input
