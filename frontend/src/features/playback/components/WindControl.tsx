@@ -5,8 +5,8 @@ import { useFlightData } from '../../../avionics/telemetry';
 import { CustomWindFields, WIND_PRESETS } from '../../../avionics/windControl';
 
 /**
- * The simulator's wind, in the docked control bar: Calm, Light, Strong or a Custom direction and
- * speed. Only the simulated aircraft has one; a recorded flight shows nothing here. The logic is
+ * The simulator's wind, in the docked control bar: Calm, Light, Strong, Shear or a Custom
+ * direction and speed. Only the simulated aircraft has one; a recorded flight shows nothing here. The logic is
  * in `avionics/windControl.ts`.
  */
 export const WindControl: React.FC = () => {
