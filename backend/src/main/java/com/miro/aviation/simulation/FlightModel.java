@@ -16,7 +16,18 @@ import com.miro.aviation.model.*;
  * <p>The aircraft moves through the air along its heading at true airspeed, and the air moves
  * over the ground with the wind (see {@link WindField}; calm unless one is set). So the ground
  * track and ground speed are the sum of the two, and in a crosswind the aircraft drifts off its
- * heading. A steady wind doesn't change the airspeed; wind shear isn't modelled.</p>
+ * heading. A steady wind doesn't change the airspeed, not even in a turn.</p>
+ *
+ * <p>Wind shear does. The aircraft's momentum belongs to the ground frame, so when the wind
+ * around it changes (it climbs into a different layer, or the wind itself changes) its velocity
+ * through the air changes by the opposite of the wind's change. The part along the heading goes
+ * into the true airspeed: a stronger headwind or a weaker tailwind gives speed, a weaker headwind
+ * or a stronger tailwind takes it away, and the energy balance and the autopilot then win it back
+ * over time. Each step takes the difference of the wind vector between where the aircraft was and
+ * where it is, not a derivative, so crossing a layer changes the airspeed by the whole change in
+ * headwind whatever the step size. The sideways part only changes the drift; there is no
+ * sideslip. Changing the wind with {@link #setWind} is a new simulator setting rather than shear,
+ * so it keeps the airspeed.</p>
  *
  * <p>There is no stall: near the minimum airspeed the aircraft gives up height instead of speed.
  * Air density follows the standard atmosphere.</p>
@@ -134,6 +145,8 @@ public class FlightModel {
 
     private void integrate(double dt) {
         AutopilotTargets targets = this.targets;
+        WindField wind = this.wind;
+        WindVector windBefore = windAt(wind);
         double sigma = densityRatio(altitudeFt);
         double tasMs = trueAirspeed() * KT_TO_MS;
 
@@ -163,22 +176,44 @@ public class FlightModel {
         altitudeFt = Math.max(0, altitudeFt + verticalSpeedFpm / 60 * dt);
 
         // Position: along the heading at true airspeed, plus the wind
-        WindVector ground = groundVelocity();
+        WindVector ground = groundVelocity(windAt(wind));
         latitude += ground.northKt() * dt / 3600 / NM_PER_DEG_LAT;
         longitude += ground.eastKt() * dt / 3600 / (NM_PER_DEG_LAT * Math.cos(Math.toRadians(latitude)));
         elapsedSeconds += dt;
+
+        // Shear: the ground velocity carries over, so the airspeed takes the change in headwind
+        double gainKt = headwindGain(windBefore, windAt(wind), headingDeg);
+        indicatedKt = Math.max(indicatedKt + gainKt * Math.sqrt(densityRatio(altitudeFt)), MIN_IAS_KT - 15);
+    }
+
+    /**
+     * The true airspeed gained when the wind changes from {@code before} to {@code after}: minus
+     * the wind's change along the heading. Only the change in the wind vector counts, so turning
+     * in a steady wind gains nothing.
+     */
+    static double headwindGain(WindVector before, WindVector after, double headingDeg) {
+        double headingRad = Math.toRadians(headingDeg);
+        return -((after.northKt() - before.northKt()) * Math.cos(headingRad)
+                + (after.eastKt() - before.eastKt()) * Math.sin(headingRad));
     }
 
     /** The wind where the aircraft is now. */
     WindVector currentWind() {
-        return wind.windAt(new Position(latitude, longitude), altitudeFt, elapsedSeconds);
+        return windAt(wind);
+    }
+
+    private WindVector windAt(WindField field) {
+        return field.windAt(new Position(latitude, longitude), altitudeFt, elapsedSeconds);
     }
 
     /** Velocity over the ground, knots north and east: the air velocity plus the wind. */
     private WindVector groundVelocity() {
+        return groundVelocity(currentWind());
+    }
+
+    private WindVector groundVelocity(WindVector w) {
         double tas = trueAirspeed();
         double headingRad = Math.toRadians(headingDeg);
-        WindVector w = currentWind();
         return new WindVector(tas * Math.cos(headingRad) + w.northKt(), tas * Math.sin(headingRad) + w.eastKt());
     }
 

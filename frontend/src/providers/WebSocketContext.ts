@@ -33,7 +33,7 @@ export interface EngineData {
 
 /** The simulator's wind as chosen in the control bar (see WindSetting.java). */
 export interface WindSetting {
-  preset: 'CALM' | 'LIGHT' | 'STRONG' | 'CUSTOM';
+  preset: 'CALM' | 'LIGHT' | 'STRONG' | 'SHEAR' | 'CUSTOM';
   /** For CUSTOM, the direction it blows from, 0–360 degrees; null for the presets. */
   direction: number | null;
   /** For CUSTOM, knots; null for the presets. */

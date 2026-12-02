@@ -16,6 +16,10 @@ export interface PfdMenuActions {
   toggleObs?: () => void;
   /** Whether OBS mode is on, for the OBS softkey's annunciator. */
   obsActive?: () => boolean;
+  /** PFD Opt > SVT > Terrain: toggle synthetic terrain. */
+  toggleSvtTerrain?: () => void;
+  /** Whether synthetic terrain is selected, for the Terrain softkey's annunciator. */
+  svtTerrainOn?: () => boolean;
   /** PFD Opt > Wind > Off / Option 1–3: select how the wind window is drawn. */
   setWindOption?: (option: WindOption) => void;
   /** The selected wind option, for the annunciators of the Wind softkeys. */
@@ -24,7 +28,8 @@ export interface PfdMenuActions {
 
 /**
  * Returns the root menu builder. The root is rebuilt on every call so softkeys that show a
- * mode (OBS) reflect the current state; sub-menus are built once.
+ * mode (OBS) reflect the current state. Sub-menus are built once, except those with a mode
+ * (SVT), which are pushed as builders.
  */
 export function createPfdMenus(
   nav: MenuNavigation,
@@ -61,14 +66,20 @@ export function createPfdMenus(
     11: alerts,
   });
 
-  const svtMenu = menu({
-    0: { label: 'Pathways' },
-    1: { label: 'Terrain' },
-    2: { label: 'HDG LBL' },
-    3: { label: 'APT Sign' },
-    10: back,
-    11: alerts,
-  });
+  // Pathways, HDG LBL and APT Sign need Terrain on (Pilot's Guide 8.1); none is modelled yet.
+  const svtMenu = () =>
+    menu({
+      0: { label: 'Pathways' },
+      1: {
+        label: 'Terrain',
+        action: actions.toggleSvtTerrain,
+        on: actions.svtTerrainOn?.() ?? false,
+      },
+      2: { label: 'HDG LBL' },
+      3: { label: 'APT Sign' },
+      10: back,
+      11: alerts,
+    });
 
   // PFD Opt > Wind (Table 1-3; section 2.2 "Wind Data", Figure 2-29 shows the selected option's
   // annunciator lit). Rebuilt on refresh so the annunciator follows the selection.
