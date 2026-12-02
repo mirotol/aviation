@@ -12,7 +12,16 @@ import {
   flightDirectorCommand,
   targetsDiffer,
 } from './autopilot';
-import { activeLegInfo, flightPlanStore, sequenceActiveWaypoint } from './fms/flightPlan';
+import {
+  activateDirectTo,
+  activeLegInfo,
+  cancelDirectTo,
+  flightPlanStore,
+  sequenceActiveWaypoint,
+} from './fms/flightPlan';
+import { NavPoint } from '../providers/WebSocketContext';
+import { DirectToWindowDeps } from './fms/directToWindow';
+import { searchWaypoints } from './fms/waypointSearch';
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
 import { courseGuidance, createCdi, createDriftFilter, gpsSteeringHeading } from './cdi';
@@ -74,6 +83,38 @@ export const softkeySystems = { PFD: pfd.softkeys, MFD: mfd.softkeys } as const;
 /** Entry point for every bezel knob, key and softkey. */
 export function dispatchBezelEvent(event: BezelEvent) {
   routers[event.display].dispatch(event);
+}
+
+/** Direct-to from the Direct-to Window of either display (Pilot's Guide 5.5). */
+export const directTo = {
+  /** Activates a direct-to from the present position; false without a GPS position. */
+  activate(target: NavPoint): boolean {
+    const snapshot = telemetryStore.get().snapshot;
+    if (!snapshot) return false;
+    // A new direct-to course replaces the OBS course (inferred: the guide doesn't say).
+    cdi.cancelObs();
+    flightPlanStore.set((s) => activateDirectTo(s, target, snapshot.position));
+    return true;
+  },
+  cancel: cancelDirectTo,
+};
+
+/** What a Direct-to Window needs from the FMS; `close` closes it on its own display. */
+export function directToWindowDeps(close: () => void): DirectToWindowDeps {
+  return {
+    plan: () => flightPlanStore.get().waypoints,
+    defaultWaypoint: () => {
+      const { waypoints, activeIndex, directTo: active } = flightPlanStore.get();
+      return active?.target ?? waypoints?.[activeIndex] ?? null;
+    },
+    activePlanIndex: () =>
+      flightPlanStore.get().waypoints ? flightPlanStore.get().activeIndex : -1,
+    directToActive: () => flightPlanStore.get().directTo !== null,
+    activate: directTo.activate,
+    cancel: directTo.cancel,
+    search: searchWaypoints,
+    close,
+  };
 }
 
 // --- Flight plan sequencing and autopilot commands, driven by telemetry --------------------
@@ -167,7 +208,8 @@ function onTelemetry() {
   const next = cdi.store.get().obsActive
     ? plan.activeIndex
     : sequenceActiveWaypoint(plan, snapshot.position);
-  if (next !== plan.activeIndex) flightPlanStore.set({ activeIndex: next });
+  // Moving on from an on-route direct-to's waypoint ends the direct-to; the plan continues.
+  if (next !== plan.activeIndex) flightPlanStore.set({ activeIndex: next, directTo: null });
 
   // Past the final waypoint GPS keeps tracking the last leg's course: sequencing simply stops,
   // as in the Working Title NXi (LNavComputer suspends on the last leg).
@@ -190,8 +232,10 @@ cdi.store.subscribe(() => {
   syncAutopilot();
 });
 flightPlanStore.subscribe(() => {
-  // Without a plan OBS mode has no waypoint, and GPS mode reverts to ROL (autopilot.update).
-  if (!flightPlanStore.get().waypoints?.length) cdi.cancelObs();
+  // Without a waypoint OBS mode has nothing to fly to, and GPS mode reverts to ROL
+  // (autopilot.update).
+  const { waypoints, directTo } = flightPlanStore.get();
+  if (!waypoints?.length && !directTo) cdi.cancelObs();
   autopilot.update();
   syncAutopilot();
 });

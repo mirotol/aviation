@@ -15,7 +15,7 @@ const wp = (ident: string, latitude: number, longitude: number): NavPoint => ({
 
 const ORIGIN = wp('ORIG', 60, 25);
 const NORTH = wp('NORTH', 61, 25); // 60 NM due north
-const plan: FlightPlanState = { waypoints: [ORIGIN, NORTH], activeIndex: 1 };
+const plan: FlightPlanState = { waypoints: [ORIGIN, NORTH], activeIndex: 1, directTo: null };
 
 const crs = (dir: Direction): BezelEvent => ({
   type: 'knobTurn',

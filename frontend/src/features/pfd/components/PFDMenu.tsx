@@ -3,6 +3,7 @@ import { pfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { PFDSetupMenu } from '../pages/menus/PFDSetupMenu';
 import { PlaceholderMenu } from '../pages/menus/PlaceholderMenu';
+import { DirectToWindow } from '../../navigation/components/DirectToWindow';
 import './PFDMenu.css';
 
 export const PFDMenu: React.FC = () => {
@@ -10,11 +11,18 @@ export const PFDMenu: React.FC = () => {
 
   if (!pfdMenuMode) return null;
 
+  if (pfdMenuMode === 'DIRECT_TO') {
+    return (
+      <div className="dto-anchor-pfd">
+        <DirectToWindow display="PFD" close={pfd.closeMenu} />
+      </div>
+    );
+  }
+
   return (
     <div className="pfd-menu-overlay">
       <div className="pfd-menu-window">
         {pfdMenuMode === 'SETUP' && <PFDSetupMenu />}
-        {pfdMenuMode === 'DIRECT_TO' && <PlaceholderMenu title="Direct To" />}
         {pfdMenuMode === 'FPL' && <PlaceholderMenu title="Flight Plan" />}
         {pfdMenuMode === 'PROC' && <PlaceholderMenu title="Procedures" />}
       </div>

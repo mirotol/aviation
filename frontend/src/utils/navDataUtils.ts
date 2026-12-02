@@ -1,4 +1,5 @@
 import { NavPoint } from '../providers/WebSocketContext';
+import type { DirectTo } from '../avionics/fms/flightPlan';
 
 /**
  * Converts NavPoints to a GeoJSON FeatureCollection for MapLibre.
@@ -23,6 +24,8 @@ export function pointsToGeoJSON(points: NavPoint[]): GeoJSON.FeatureCollection {
 export interface FlightPlan {
   activeLegIndex: number;
   waypoints: NavPoint[];
+  /** An active direct-to: its course line replaces the active leg. */
+  directTo?: DirectTo | null;
 }
 
 export type FlightPlanSegmentRole =
@@ -42,13 +45,31 @@ export function flightPlanToGeoJSON(
   fpl: FlightPlan,
   aircraftPos: { latitude: number; longitude: number } | null
 ): GeoJSON.FeatureCollection {
-  const { waypoints, activeLegIndex } = fpl;
+  const { waypoints, directTo } = fpl;
+  const features: GeoJSON.Feature[] = [];
 
-  if (!waypoints || waypoints.length < 2) {
-    return { type: 'FeatureCollection', features: [] };
+  // The direct-to course line, magenta like an active leg (Pilot's Guide Fig. 5-44).
+  if (directTo) {
+    features.push({
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [directTo.origin.longitude, directTo.origin.latitude],
+          [directTo.target.longitude, directTo.target.latitude],
+        ],
+      },
+      properties: { role: 'activeLeg' satisfies FlightPlanSegmentRole },
+    });
   }
 
-  const features: GeoJSON.Feature[] = [];
+  if (!waypoints || waypoints.length < 2) {
+    return { type: 'FeatureCollection', features };
+  }
+
+  // Off route, no plan leg is active: the whole plan is drawn as future legs.
+  const offRoute = directTo != null && !directTo.onRoute;
+  const activeLegIndex = offRoute ? 0 : fpl.activeLegIndex;
 
   // Past Legs: WP0 → WP(active-1)
   if (activeLegIndex > 1) {
@@ -64,8 +85,8 @@ export function flightPlanToGeoJSON(
     });
   }
 
-  // Active Leg: Aircraft position → WP(active)
-  if (aircraftPos && activeLegIndex > 0 && activeLegIndex < waypoints.length) {
+  // Active Leg: Aircraft position → WP(active), unless a direct-to line replaces it
+  if (!directTo && aircraftPos && activeLegIndex > 0 && activeLegIndex < waypoints.length) {
     const nextWP = waypoints[activeLegIndex];
     features.push({
       type: 'Feature',
