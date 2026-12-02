@@ -465,8 +465,9 @@ export interface AutopilotTargets {
 
 /**
  * The commands for the aircraft. With the autopilot engaged, they come from the flight
- * director's active modes; in GPS mode the heading comes from the navigation source (the bearing
- * to the active waypoint, or a heading that tracks the OBS course). With the autopilot off, the
+ * director's active modes; in GPS mode the heading comes from the navigation source: a heading
+ * that makes good the ground track to the active waypoint, or along the OBS course, corrected for
+ * wind drift (`gpsSteeringHeading` in cdi.ts). With the autopilot off, the
  * aircraft holds the pilot's attitude: wings level and the pitch it had when the autopilot came
  * off, until the flight controls move them.
  */

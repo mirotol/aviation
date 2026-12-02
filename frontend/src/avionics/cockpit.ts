@@ -15,7 +15,7 @@ import {
 import { activeLegInfo, flightPlanStore, sequenceActiveWaypoint } from './fms/flightPlan';
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
-import { courseGuidance, createCdi, interceptHeading } from './cdi';
+import { courseGuidance, createCdi, createDriftFilter, gpsSteeringHeading } from './cdi';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
 import { createFlightControls } from './flightControls';
@@ -34,6 +34,8 @@ export const routers: Record<DisplayId, InputRouter> = {
 export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
 export const cdi = createCdi({ activeLeg: () => currentActiveLeg() });
+/** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
+const drift = createDriftFilter();
 export const pfd = createPfd(routers.PFD, {
   standardBaro: airData.setStandardBaro,
   toggleObs: cdi.toggleObs,
@@ -109,15 +111,14 @@ function gpsGuidance() {
 }
 
 /**
- * The heading GPS mode flies: the bearing to the active waypoint, or in OBS mode a heading that
- * joins and tracks the selected course through it.
+ * The heading GPS mode flies: a track to the active waypoint, or in OBS mode one that joins and
+ * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`).
  */
 export function navHeading(): number | null {
   const leg = currentActiveLeg();
   const guidance = gpsGuidance();
   if (!leg || !guidance) return null;
-  if (!cdi.store.get().obsActive) return leg.bearing;
-  return interceptHeading(guidance.course, guidance.crossTrack);
+  return gpsSteeringHeading(leg, guidance, cdi.store.get().obsActive, drift.get());
 }
 
 /** The Command Bars' attitude, or null with the flight director off or no telemetry. */
@@ -149,6 +150,13 @@ function onTelemetry() {
   airData.update(snapshot);
   eis.update(snapshot);
   windData.update(snapshot);
+  drift.update({
+    heading: snapshot.attitude.heading,
+    track: snapshot.groundTrack.track,
+    groundSpeed: snapshot.groundTrack.groundSpeed,
+    roll: snapshot.attitude.roll,
+    timestamp: snapshot.timestamp,
+  });
   flightControls.update(Date.now()); // hand-flying inputs move the held attitude
 
   const plan = flightPlanStore.get();
@@ -186,6 +194,7 @@ flightPlanStore.subscribe(() => {
 });
 onChannelReset(() => {
   windData.reset(); // a new provider or recording: recompute from scratch
+  drift.reset();
   throttle.store.set({ pending: null });
   lastSent = null;
   syncAutopilot();
