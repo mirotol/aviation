@@ -1,5 +1,6 @@
 package com.miro.aviation.model;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 /**
@@ -14,7 +15,11 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  * @param speed     for {@link Preset#CUSTOM}, knots, 0-{@value #MAX_SPEED_KT}; {@code null} for the
  *                  presets
  */
-public record WindSetting(Preset preset, Double direction, Double speed) {
+public record WindSetting(
+        // A preset this backend doesn't know reads as null, so the setting is invalid and ignored
+        @JsonFormat(with = JsonFormat.Feature.READ_UNKNOWN_ENUM_VALUES_AS_NULL) Preset preset,
+        Double direction,
+        Double speed) {
 
     public static final double MAX_SPEED_KT = 99;
 
@@ -25,6 +30,8 @@ public record WindSetting(Preset preset, Double direction, Double speed) {
         LIGHT,
         /** A strong westerly that veers and strengthens with height. */
         STRONG,
+        /** A light westerly under a strong one, with a sharp shear between them near 3,000 ft. */
+        SHEAR,
         /** One direction and speed at all altitudes. */
         CUSTOM
     }

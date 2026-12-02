@@ -31,6 +31,16 @@ public final class WindProfile implements WindField {
             new Layer(3000, 265, 28),
             new Layer(6000, 280, 40)));
 
+    /**
+     * A light westerly under a strong one, to fly through wind shear: 270/5 up to 2,700 ft, then
+     * strengthening to 270/25 by 3,200 ft, about 4 kt per 100 ft. Such a layer sits on top of a
+     * low-level inversion. Climbing through it heading west gains about 20 KTAS, and descending
+     * through it loses as much; the simulator starts in the middle of it, at 3,000 ft.
+     */
+    public static final WindProfile SHEAR = new WindProfile(List.of(
+            new Layer(2700, 270, 5),
+            new Layer(3200, 270, 25)));
+
     private final List<Layer> layers;
 
     public WindProfile(List<Layer> layers) {
@@ -50,6 +60,7 @@ public final class WindProfile implements WindField {
             case CALM -> uniform(0, 0);
             case LIGHT -> LIGHT;
             case STRONG -> STRONG;
+            case SHEAR -> SHEAR;
             case CUSTOM -> uniform(setting.direction(), setting.speed());
         };
     }
