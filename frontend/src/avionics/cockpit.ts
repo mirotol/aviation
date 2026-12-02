@@ -18,6 +18,7 @@ import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData
 import { courseGuidance, createCdi, createDriftFilter, gpsSteeringHeading } from './cdi';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
+import { createWindControl } from './windControl';
 import { createFlightControls } from './flightControls';
 import { onChannelReset, sendCommand } from './link';
 import { createWindData } from './windData';
@@ -51,6 +52,8 @@ export const mfd = createMfd(routers.MFD, {
   setFuelRemaining: eis.setFuelRemaining,
 });
 export const throttle = createThrottle({ telemetry: telemetryStore, send: sendCommand });
+/** The simulator's wind setting, for the control bar. The avionics never read it. */
+export const windControl = createWindControl({ telemetry: telemetryStore, send: sendCommand });
 
 export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
@@ -196,6 +199,7 @@ onChannelReset(() => {
   windData.reset(); // a new provider or recording: recompute from scratch
   drift.reset();
   throttle.store.set({ pending: null });
+  windControl.store.set({ pending: null });
   lastSent = null;
   syncAutopilot();
 });
