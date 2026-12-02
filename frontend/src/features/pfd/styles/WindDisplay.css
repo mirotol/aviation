@@ -1,0 +1,74 @@
+/* PFD wind window, upper left of the HSI (Pilot's Guide Figure 2-29) */
+.pfd-wind {
+  position: absolute;
+  /* The HSI is 300 px wide, centred, with its bottom 8 px below this box */
+  left: calc(50% - 150px - 82px);
+  bottom: 205px;
+  width: 78px;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 5px;
+  color: var(--text-bright);
+  font-weight: bold;
+  font-size: 20px;
+  line-height: 1;
+  z-index: 41;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pfd-wind-arrow {
+  fill: var(--text-bright);
+  stroke: #000;
+  stroke-width: 0.6;
+}
+
+.pfd-wind.no-data {
+  justify-content: center;
+  text-align: center;
+  font-size: 15px;
+}
+
+/* Option 1: the component arrows top left, crosswind to their right, headwind below */
+.pfd-wind.option-1 {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0 4px;
+  align-items: center;
+}
+
+.pfd-wind-components {
+  width: 26px;
+  height: 26px;
+}
+
+.pfd-wind-headwind {
+  grid-column: 1 / span 2;
+}
+
+/* Options 2 and 3: an arrow that turns with the wind relative to the nose */
+.pfd-wind-direction-arrow {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.pfd-wind.option-2 .pfd-wind-speed {
+  font-size: 24px;
+}
+
+.pfd-wind-values {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 17px;
+}
+
+.pfd-wind-unit {
+  font-size: 11px;
+}

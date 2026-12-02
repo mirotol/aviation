@@ -141,6 +141,52 @@ describe('PFD', () => {
     pfd.softkeys.refresh();
     expect(obsKey()).toMatchObject({ label: 'OBS', on: true });
   });
+
+  it('PFD Opt > Wind selects each option and Off, lighting only the selected softkey', () => {
+    const router = new InputRouter();
+    const pfd = createPfd(router);
+    const press = (index: number) => router.dispatch({ type: 'softkey', display: 'PFD', index });
+    const visible = () => pfd.softkeys.store.get().visible;
+    const lit = () => visible().flatMap((k) => (k?.on ? [k.label] : []));
+
+    expect(pfd.store.get().windOption).toBe('OFF');
+    press(3); // PFD Opt
+    press(2); // Wind
+    expect(labels(visible())).toEqual([
+      '',
+      'Off',
+      'Option 1',
+      'Option 2',
+      'Option 3',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'Back',
+      'Alerts',
+    ]);
+    expect(lit()).toEqual(['Off']);
+
+    const cases = [
+      [2, 'OPTION_1', 'Option 1'],
+      [3, 'OPTION_2', 'Option 2'],
+      [4, 'OPTION_3', 'Option 3'],
+      [1, 'OFF', 'Off'],
+    ] as const;
+    for (const [slot, option, label] of cases) {
+      press(slot);
+      expect(pfd.store.get().windOption).toBe(option);
+      expect(lit()).toEqual([label]);
+      expect(pfd.softkeys.store.get().stack).toHaveLength(2); // stays in the Wind menu
+    }
+
+    press(4); // Option 3, then back out and in again: the selection is kept
+    press(10);
+    expect(labels(visible())[2]).toBe('Wind');
+    press(2);
+    expect(lit()).toEqual(['Option 3']);
+  });
 });
 
 describe('MFD', () => {

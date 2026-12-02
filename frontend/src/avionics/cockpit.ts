@@ -21,6 +21,7 @@ import { createThrottle } from './throttle';
 import { createWindControl } from './windControl';
 import { createFlightControls } from './flightControls';
 import { onChannelReset, sendCommand } from './link';
+import { createWindData } from './windData';
 
 /**
  * The cockpit's avionics instances. Logic modules expose factories so tests can build fresh
@@ -42,6 +43,7 @@ export const pfd = createPfd(routers.PFD, {
   obsActive: () => cdi.store.get().obsActive,
 });
 export const eis = createEis();
+export const windData = createWindData();
 export const mfd = createMfd(routers.MFD, {
   eisDisplay: () => eis.store.get().display,
   showEisDisplay: eis.showDisplay,
@@ -150,6 +152,7 @@ function onTelemetry() {
   if (!snapshot) return;
   airData.update(snapshot);
   eis.update(snapshot);
+  windData.update(snapshot);
   drift.update({
     heading: snapshot.attitude.heading,
     track: snapshot.groundTrack.track,
@@ -193,6 +196,7 @@ flightPlanStore.subscribe(() => {
   syncAutopilot();
 });
 onChannelReset(() => {
+  windData.reset(); // a new provider or recording: recompute from scratch
   drift.reset();
   throttle.store.set({ pending: null });
   windControl.store.set({ pending: null });
