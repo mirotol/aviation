@@ -4,6 +4,7 @@ import { useWebSocket } from '../../../hooks/useWebSocket';
 import { useFlightData } from '../../../avionics/telemetry';
 import { formatZuluTime } from '../../../utils/timeUtils';
 import { ThrottleControl } from './ThrottleControl';
+import { WindControl } from './WindControl';
 
 const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4, 8, 16];
 
@@ -116,6 +117,7 @@ export const PlaybackControls: React.FC = () => {
         </div>
 
         <ThrottleControl />
+        <WindControl />
       </div>
     </div>
   );

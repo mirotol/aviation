@@ -18,6 +18,7 @@ import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData
 import { courseGuidance, createCdi, interceptHeading } from './cdi';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
+import { createWindControl } from './windControl';
 import { createFlightControls } from './flightControls';
 import { onChannelReset, sendCommand } from './link';
 
@@ -47,6 +48,8 @@ export const mfd = createMfd(routers.MFD, {
   setFuelRemaining: eis.setFuelRemaining,
 });
 export const throttle = createThrottle({ telemetry: telemetryStore, send: sendCommand });
+/** The simulator's wind setting, for the control bar. The avionics never read it. */
+export const windControl = createWindControl({ telemetry: telemetryStore, send: sendCommand });
 
 export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
@@ -183,6 +186,7 @@ flightPlanStore.subscribe(() => {
 });
 onChannelReset(() => {
   throttle.store.set({ pending: null });
+  windControl.store.set({ pending: null });
   lastSent = null;
   syncAutopilot();
 });

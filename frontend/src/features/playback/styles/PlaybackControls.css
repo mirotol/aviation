@@ -278,6 +278,66 @@
   font-weight: 700;
 }
 
+/* Wind (simulator only): presets, plus direction / speed for Custom */
+.wind-control {
+  flex: 0 1 auto;
+  max-width: 100%; /* On narrow screens the custom fields wrap below the presets */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+  color: #fff;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+.wind-btn {
+  padding: 6px 10px;
+}
+
+.wind-custom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wind-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wind-input {
+  width: 3.2em;
+  padding: 5px 6px;
+  background: var(--bg-black);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--primary-color);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+.wind-input:focus {
+  border-color: var(--primary-color);
+}
+
+.wind-input.is-invalid {
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+}
+
+.wind-unit,
+.wind-separator {
+  color: var(--text-dim);
+}
+
 /* Narrow screens: the bar wraps, so the dividers between groups only get in the way. */
 @media (max-width: 900px) {
   .playback-bar .divider {
