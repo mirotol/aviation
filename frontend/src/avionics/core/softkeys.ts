@@ -20,9 +20,17 @@ export function menu(slots: Record<number, Softkey>): SoftkeyMenu {
 
 export const EMPTY_MENU: SoftkeyMenu = menu({});
 
+/**
+ * A sub-menu to push: a fixed menu, or a builder for one whose softkeys show a mode (their
+ * annunciators), rebuilt on `refresh()` like the root menu.
+ */
+export type MenuSource = SoftkeyMenu | (() => SoftkeyMenu);
+
+const build = (m: MenuSource): SoftkeyMenu => (typeof m === 'function' ? m() : m);
+
 /** What softkey actions can do to the menu system they belong to. */
 export interface MenuNavigation {
-  push(m: SoftkeyMenu): void;
+  push(m: MenuSource): void;
   pop(): void;
   reset(): void;
 }
@@ -41,7 +49,7 @@ export function deferredNavigation(system: () => SoftkeyMenuSystem): MenuNavigat
 
 interface SoftkeyState {
   /** Sub-menus pushed on top of the root menu; the last one is shown. */
-  stack: readonly SoftkeyMenu[];
+  stack: readonly MenuSource[];
   /** The menu currently shown on the display. */
   visible: SoftkeyMenu;
 }
@@ -50,7 +58,8 @@ interface SoftkeyState {
  * The softkey menus of one display.
  *
  * The root menu comes from a function (on the MFD it depends on the current page), and sub-menus
- * are pushed on top of it. Call `refresh()` whenever the root menu's inputs change.
+ * are pushed on top of it. Call `refresh()` whenever the inputs of the root menu, or of a sub-menu
+ * pushed as a builder, change.
  */
 export class SoftkeyMenuSystem {
   readonly store: Store<SoftkeyState>;
@@ -59,14 +68,14 @@ export class SoftkeyMenuSystem {
     this.store = createStore<SoftkeyState>({ stack: [], visible: getRoot() });
   }
 
-  push(m: SoftkeyMenu) {
+  push(m: MenuSource) {
     const stack = [...this.store.get().stack, m];
-    this.store.set({ stack, visible: m });
+    this.store.set({ stack, visible: build(m) });
   }
 
   pop() {
     const stack = this.store.get().stack.slice(0, -1);
-    this.store.set({ stack, visible: stack[stack.length - 1] ?? this.getRoot() });
+    this.store.set({ stack, visible: this.top(stack) });
   }
 
   reset() {
@@ -74,8 +83,12 @@ export class SoftkeyMenuSystem {
   }
 
   refresh() {
-    const { stack } = this.store.get();
-    if (stack.length === 0) this.store.set({ visible: this.getRoot() });
+    this.store.set({ visible: this.top(this.store.get().stack) });
+  }
+
+  private top(stack: readonly MenuSource[]): SoftkeyMenu {
+    const last = stack[stack.length - 1];
+    return last ? build(last) : this.getRoot();
   }
 
   press(index: number) {

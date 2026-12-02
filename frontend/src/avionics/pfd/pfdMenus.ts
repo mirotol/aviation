@@ -1,4 +1,4 @@
-import { menu, MenuNavigation, Softkey, SoftkeyMenu } from '../core/softkeys';
+import { menu, MenuNavigation, MenuSource, Softkey, SoftkeyMenu } from '../core/softkeys';
 
 /**
  * PFD softkey menus of the G1000 NXi (Cessna NAV III).
@@ -15,11 +15,16 @@ export interface PfdMenuActions {
   toggleObs?: () => void;
   /** Whether OBS mode is on, for the OBS softkey's annunciator. */
   obsActive?: () => boolean;
+  /** PFD Opt > SVT > Terrain: toggle synthetic terrain. */
+  toggleSvtTerrain?: () => void;
+  /** Whether synthetic terrain is selected, for the Terrain softkey's annunciator. */
+  svtTerrainOn?: () => boolean;
 }
 
 /**
  * Returns the root menu builder. The root is rebuilt on every call so softkeys that show a
- * mode (OBS) reflect the current state; sub-menus are built once.
+ * mode (OBS) reflect the current state. Sub-menus are built once, except those with a mode
+ * (SVT), which are pushed as builders.
  */
 export function createPfdMenus(
   nav: MenuNavigation,
@@ -28,7 +33,7 @@ export function createPfdMenus(
   const back: Softkey = { label: 'Back', action: () => nav.pop() };
   const alerts: Softkey = { label: 'Alerts' };
   const ident: Softkey = { label: 'Ident' };
-  const sub = (label: string, target: SoftkeyMenu): Softkey => ({
+  const sub = (label: string, target: MenuSource): Softkey => ({
     label,
     action: () => nav.push(target),
   });
@@ -56,14 +61,20 @@ export function createPfdMenus(
     11: alerts,
   });
 
-  const svtMenu = menu({
-    0: { label: 'Pathways' },
-    1: { label: 'Terrain' },
-    2: { label: 'HDG LBL' },
-    3: { label: 'APT Sign' },
-    10: back,
-    11: alerts,
-  });
+  // Pathways, HDG LBL and APT Sign need Terrain on (Pilot's Guide 8.1); none is modelled yet.
+  const svtMenu = () =>
+    menu({
+      0: { label: 'Pathways' },
+      1: {
+        label: 'Terrain',
+        action: actions.toggleSvtTerrain,
+        on: actions.svtTerrainOn?.() ?? false,
+      },
+      2: { label: 'HDG LBL' },
+      3: { label: 'APT Sign' },
+      10: back,
+      11: alerts,
+    });
 
   const windMenu = menu({
     1: { label: 'Off' },
