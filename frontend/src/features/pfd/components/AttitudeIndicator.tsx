@@ -1,12 +1,15 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { autopilot, flightDirectorCue } from '../../../avionics/cockpit';
+import { autopilot, flightDirectorCue, svt } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
+import { pitchMarkVisible, svtActive } from '../../../avionics/pfd/svt';
+import SyntheticTerrain from './SyntheticTerrain';
 import '../styles/AttitudeIndicator.css';
 
 const RADIUS = 220;
 const TICK_MAX_ANGLE = 60;
 const ARC_EXTENSION = 0.27;
+const PITCH_PX_PER_DEG = 16;
 
 export default function AttitudeIndicator() {
   const snapshot = useFlightData();
@@ -15,6 +18,8 @@ export default function AttitudeIndicator() {
   // Re-render on mode changes as well as telemetry; the cue itself is computed by the avionics.
   useStore(autopilot.store, (s) => s);
   const cue = flightDirectorCue();
+  const terrainSelected = useStore(svt.store, (s) => s.terrain);
+  const synthetic = useStore(svt.store, svtActive);
 
   // Helper to convert polar angles to SVG coordinates
   const getCoords = (angleInDegrees: number) => {
@@ -30,22 +35,24 @@ export default function AttitudeIndicator() {
 
   const arcPath = `M ${startCoords.x} ${startCoords.y} A ${RADIUS} ${RADIUS} 0 0 1 ${endCoords.x} ${endCoords.y}`;
 
-  const pitchPixelsPerDegree = 16;
+  const pitchPixelsPerDegree = PITCH_PX_PER_DEG;
   const pitchOffset = pitch * pitchPixelsPerDegree;
 
   // Every 5 degrees from -30 to 30
   const pitchMarkers = [];
   for (let i = 45; i >= -45; i -= 5) {
-    if (i !== 0) pitchMarkers.push(i);
+    if (i !== 0 && pitchMarkVisible(i, pitch, synthetic)) pitchMarkers.push(i);
   }
 
   const rollTicks = [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60];
 
   return (
     <div className="attitude-container">
+      {terrainSelected && <SyntheticTerrain pxPerDeg={PITCH_PX_PER_DEG} />}
+
       {/* The Horizon and Pitch Ladder (Rotates and Slides) */}
       <div
-        className="horizon-layer"
+        className={`horizon-layer${synthetic ? ' synthetic' : ''}`}
         style={{
           transform: `rotate(${-roll}deg) translateY(${pitchOffset}px)`,
           transition: 'transform 0.1s linear',

@@ -238,3 +238,16 @@
 .line-bar {
   background: var(--text-bright) !important; /* Force the variable */
 }
+
+/* Synthetic vision: terrain under the horizon line and pitch ladder */
+.svt-terrain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.horizon-layer.synthetic .sky,
+.horizon-layer.synthetic .ground {
+  background: transparent;
+  border: none;
+}

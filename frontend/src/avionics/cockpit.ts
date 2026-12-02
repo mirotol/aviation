@@ -2,6 +2,7 @@ import { BezelEvent, DisplayId } from './core/bezel';
 import { InputRouter } from './core/inputRouter';
 import { createDisplaySettings } from './displaySettings';
 import { createPfd } from './pfd/pfd';
+import { createSvt } from './pfd/svt';
 import { createMfd } from './mfd/mfd';
 import {
   AircraftState,
@@ -35,12 +36,15 @@ export const routers: Record<DisplayId, InputRouter> = {
 export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
 export const cdi = createCdi({ activeLeg: () => currentActiveLeg() });
+export const svt = createSvt();
 /** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
 const drift = createDriftFilter();
 export const pfd = createPfd(routers.PFD, {
   standardBaro: airData.setStandardBaro,
   toggleObs: cdi.toggleObs,
   obsActive: () => cdi.store.get().obsActive,
+  toggleSvtTerrain: svt.toggleTerrain,
+  svtTerrainOn: () => svt.store.get().terrain,
 });
 export const eis = createEis();
 export const windData = createWindData();
@@ -185,6 +189,7 @@ airData.store.subscribe(() => {
     syncAutopilot();
   }
 });
+svt.store.subscribe(() => pfd.softkeys.refresh()); // Terrain softkey annunciator
 cdi.store.subscribe(() => {
   pfd.softkeys.refresh(); // OBS softkey annunciator
   syncAutopilot();
