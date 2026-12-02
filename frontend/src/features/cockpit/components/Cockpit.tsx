@@ -4,6 +4,7 @@ import MFD from '../../mfd/components/MFD';
 import { EFISUnit } from '../../../components/common/EFISUnit';
 import { useCockpitCamera } from '../hooks/useCockpitCamera';
 import { useCockpitViewPreference } from '../hooks/useCockpitViewPreference';
+import { useFlightControlInput } from '../hooks/useFlightControlInput';
 import { ViewSwitcher } from './ViewSwitcher';
 import '../styles/Cockpit.css';
 
@@ -16,6 +17,7 @@ export default function Cockpit() {
   const mfdRef = useRef<HTMLDivElement>(null);
 
   const [preference, setPreference] = useCockpitViewPreference();
+  useFlightControlInput(); // arrow keys and gamepad fly the aircraft with the autopilot off
   // The instruments use fixed pixel geometry, so the panel is scaled and moved as one unit to show
   // either both displays or just one of them.
   const view = useCockpitCamera(mainRef, panelRef, { pfd: pfdRef, mfd: mfdRef }, preference);

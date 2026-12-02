@@ -24,16 +24,20 @@ public class FlightModel {
     static final double MAX_IAS_KT = 163;          // Vne
     static final double MAX_ALTITUDE_FT = 14_000;  // service ceiling
     static final double MAX_BANK_DEG = 20;         // autopilot bank limit, close to standard rate
-    static final double ROLL_RATE_DEG_S = 5;
+    static final double ROLL_RATE_DEG_S = 5;       // rolling into a turn toward a heading
+    static final double BANK_HOLD_ROLL_RATE_DEG_S = 10;  // rolling to a commanded bank (hand-flown, ROL)
     static final double BANK_PER_DEG_ERROR = 1.5;  // bank commanded per degree of heading error
     static final double MAX_CAPTURE_CLIMB_FPM = 700;   // altitude hold's authority toward its altitude
     static final double MAX_CAPTURE_DESCENT_FPM = -800;
     static final double VS_PER_FT_ERROR = 3;       // fpm commanded per foot of altitude error
     static final double VS_CHANGE_FPM_S = 200;
+    /** A commanded pitch (hand-flown, PIT) is reached faster than a commanded vertical speed. */
+    static final double PITCH_VS_CHANGE_FPM_S = 600;
     /** FLC and the minimum-speed protection: extra climb per knot above the speed they hold. */
     static final double FPM_PER_KT_SPEED_ERROR = 60;
-    // Autopilot command limits (GFC 700: 22 deg roll, pitch -15/+20 deg, VS -2000/+1500 fpm)
-    static final double MAX_ROLL_HOLD_DEG = 22;
+    // Command limits. The hand-flown aircraft may bank up to 60 deg; the GFC 700's own limits
+    // (22 deg roll, pitch -15/+20 deg, VS -2000/+1500 fpm) are applied by the avionics.
+    static final double MAX_BANK_COMMAND_DEG = 60;
     static final double MIN_PITCH_DEG = -15;
     static final double MAX_PITCH_DEG = 20;
     static final double MIN_COMMANDED_VS_FPM = -2000;
@@ -89,7 +93,7 @@ public class FlightModel {
                 normalize360(targets.heading()),
                 clamp(targets.altitude(), 0, MAX_ALTITUDE_FT),
                 clamp(targets.airspeed(), MIN_IAS_KT, MAX_IAS_KT),
-                targets.bank() == null ? null : clamp(targets.bank(), -MAX_ROLL_HOLD_DEG, MAX_ROLL_HOLD_DEG),
+                targets.bank() == null ? null : clamp(targets.bank(), -MAX_BANK_COMMAND_DEG, MAX_BANK_COMMAND_DEG),
                 targets.vertical(),
                 targets.verticalSpeed() == null ? null
                         : clamp(targets.verticalSpeed(), MIN_COMMANDED_VS_FPM, MAX_COMMANDED_VS_FPM),
@@ -128,14 +132,16 @@ public class FlightModel {
         double desiredBank = targets.bank() != null
                 ? targets.bank()
                 : clamp(normalize180(targets.heading() - headingDeg) * BANK_PER_DEG_ERROR, -MAX_BANK_DEG, MAX_BANK_DEG);
-        bankDeg = approach(bankDeg, desiredBank, ROLL_RATE_DEG_S * dt);
+        double rollRate = targets.bank() != null ? BANK_HOLD_ROLL_RATE_DEG_S : ROLL_RATE_DEG_S;
+        bankDeg = approach(bankDeg, desiredBank, rollRate * dt);
         double turnRateDegS = Math.toDegrees(G * Math.tan(Math.toRadians(bankDeg)) / Math.max(tasMs, 1));
         headingDeg = normalize360(headingDeg + turnRateDegS * dt);
 
         // Vertical: the autopilot picks the flight path, within what the speed allows
         double excessThrustN = engine.thrustNewtons(tasMs) - dragNewtons();
         double desiredVs = Math.min(desiredVerticalSpeed(targets, excessThrustN), minimumSpeedClimbLimit(excessThrustN));
-        verticalSpeedFpm = approach(verticalSpeedFpm, desiredVs, VS_CHANGE_FPM_S * dt);
+        double vsRate = targets.vertical() == AutopilotTargets.VerticalMode.PITCH ? PITCH_VS_CHANGE_FPM_S : VS_CHANGE_FPM_S;
+        verticalSpeedFpm = approach(verticalSpeedFpm, desiredVs, vsRate * dt);
 
         // Speed: thrust against drag and the climb
         double accelerationMs2 = excessThrustN / massKg() - G * (verticalSpeedFpm / FPM_PER_MS) / Math.max(tasMs, 1);

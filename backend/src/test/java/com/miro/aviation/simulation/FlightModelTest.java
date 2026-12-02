@@ -112,8 +112,30 @@ class FlightModelTest {
         assertEquals(15.0, model.attitude().roll(), 1e-9);
         assertTrue(model.attitude().heading() > 10, "Keeps turning right");
 
-        model.setTargets(new AutopilotTargets(0, 3000, 110, 40.0, null, null, null));
-        assertEquals(FlightModel.MAX_ROLL_HOLD_DEG, model.getTargets().bank());
+        model.setTargets(new AutopilotTargets(0, 3000, 110, 80.0, null, null, null));
+        assertEquals(FlightModel.MAX_BANK_COMMAND_DEG, model.getTargets().bank());
+    }
+
+    @Test
+    void rollsToACommandedBankFasterThanIntoAHeadingTurn() {
+        FlightModel held = model(0);
+        held.setTargets(new AutopilotTargets(0, 3000, 110, 30.0, null, null, null));
+        fly(held, 1);
+        assertEquals(FlightModel.BANK_HOLD_ROLL_RATE_DEG_S, held.attitude().roll(), 1e-9);
+
+        FlightModel turning = model(0);
+        turning.setTargets(new AutopilotTargets(90, 3000, 110));
+        fly(turning, 1);
+        assertEquals(FlightModel.ROLL_RATE_DEG_S, turning.attitude().roll(), 1e-9);
+    }
+
+    @Test
+    void reachesACommandedPitchWithinAFewSeconds() {
+        FlightModel model = model(0);
+        double start = model.pitch();
+        model.setTargets(vertical(VerticalMode.PITCH, 3000, 110, null, start + 5));
+        fly(model, 2);
+        assertEquals(start + 5, model.pitch(), 0.5);
     }
 
     @Test
