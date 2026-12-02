@@ -114,13 +114,98 @@ const INTERCEPT_DEG_PER_NM = 60;
 const MAX_INTERCEPT_DEG = 45;
 
 /**
- * Heading to fly to join and track a course: the course itself when on it, turning up to 45°
- * towards the line when off it.
+ * Ground track to fly to join and track a course: the course itself when on it, turning up to
+ * 45° towards the line when off it. In still air it is also the heading to fly; with wind,
+ * `headingForTrack` adds the drift.
  */
-export function interceptHeading(courseDeg: number, crossTrackNm: number): number {
+export function interceptTrack(courseDeg: number, crossTrackNm: number): number {
   const intercept = Math.max(
     -MAX_INTERCEPT_DEG,
     Math.min(MAX_INTERCEPT_DEG, crossTrackNm * INTERCEPT_DEG_PER_NM)
   );
   return normalize360(courseDeg - intercept);
+}
+
+// --- Wind drift ------------------------------------------------------------------------------
+//
+// GPS Navigation Mode "acquires and tracks" the course (Pilot's Guide 190-02177-00, Section 7,
+// Navigation Modes): it captures the leg at about 45° and then holds the line over the ground,
+// so in a crosswind it must fly a heading into the wind. The Working Title NXi does the same:
+// LNavComputer turns the cross-track error into a course to steer that is a ground track, and
+// APGpsSteerDirector flies it against `ground_track_true`. Here the GPS steering produces a
+// desired track, and the measured drift (heading minus track, as the GPS sees it) turns that
+// into the heading the aircraft is told to fly. The true wind is never read.
+
+/** Largest drift correction, degrees: more than any wind a 172 can fly in. */
+export const MAX_DRIFT_DEG = 30;
+/** Below this ground speed (taxiing, or a stall in a gale) the track says nothing about drift. */
+export const MIN_DRIFT_GROUND_SPEED_KT = 30;
+/** The drift estimate only learns with the wings within this bank of level. */
+export const DRIFT_WINGS_LEVEL_DEG = 5;
+/** Time constant of the drift low-pass filter, seconds. */
+export const DRIFT_TIME_CONSTANT_S = 3;
+
+/** Drift angle, degrees: heading minus ground track, right drift negative. 0 when too slow. */
+export function measuredDrift(headingDeg: number, trackDeg: number, groundSpeedKt: number) {
+  if (!(groundSpeedKt >= MIN_DRIFT_GROUND_SPEED_KT)) return 0;
+  const drift = normalize180(headingDeg - trackDeg);
+  return Math.max(-MAX_DRIFT_DEG, Math.min(MAX_DRIFT_DEG, drift));
+}
+
+/** Heading that makes good a ground track, given the drift angle. */
+export const headingForTrack = (trackDeg: number, driftDeg: number) =>
+  normalize360(trackDeg + driftDeg);
+
+/** What the drift filter needs from one telemetry sample. */
+export interface DriftSample {
+  heading: number;
+  track: number;
+  groundSpeed: number;
+  roll: number;
+  /** Epoch milliseconds. */
+  timestamp: number;
+}
+
+/**
+ * A low-passed drift angle. It learns only while the wings are roughly level, so the lag of the
+ * track behind the heading in a turn doesn't swing the correction about; through a turn it holds
+ * the last estimate. Starts (and resets) at no drift, which is exactly today's still-air steering.
+ */
+export function createDriftFilter() {
+  let drift = 0;
+  let lastTimestamp: number | null = null;
+
+  const update = (s: DriftSample) => {
+    // Clamped so a pause, a seek in a recording or a reconnect can't make it jump.
+    const dtS =
+      lastTimestamp === null ? 0 : Math.max(0, Math.min(1, (s.timestamp - lastTimestamp) / 1000));
+    lastTimestamp = s.timestamp;
+    if (Math.abs(s.roll) > DRIFT_WINGS_LEVEL_DEG) return drift;
+    const alpha = 1 - Math.exp(-dtS / DRIFT_TIME_CONSTANT_S);
+    drift += (measuredDrift(s.heading, s.track, s.groundSpeed) - drift) * alpha;
+    return drift;
+  };
+
+  const reset = () => {
+    drift = 0;
+    lastTimestamp = null;
+  };
+
+  return { update, reset, get: () => drift };
+}
+
+export type DriftFilter = ReturnType<typeof createDriftFilter>;
+
+/**
+ * The heading GPS mode flies: a track straight to the active waypoint, or in OBS mode a track
+ * that joins and holds the selected course through it, corrected for the drift.
+ */
+export function gpsSteeringHeading(
+  leg: ActiveLegInfo,
+  guidance: CourseGuidance,
+  obsActive: boolean,
+  driftDeg: number
+): number {
+  const track = obsActive ? interceptTrack(guidance.course, guidance.crossTrack) : leg.bearing;
+  return headingForTrack(track, driftDeg);
 }
