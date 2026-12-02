@@ -20,6 +20,7 @@ import { createEis } from './eis';
 import { createThrottle } from './throttle';
 import { createFlightControls } from './flightControls';
 import { onChannelReset, sendCommand } from './link';
+import { createWindData } from './windData';
 
 /**
  * The cockpit's avionics instances. Logic modules expose factories so tests can build fresh
@@ -39,6 +40,7 @@ export const pfd = createPfd(routers.PFD, {
   obsActive: () => cdi.store.get().obsActive,
 });
 export const eis = createEis();
+export const windData = createWindData();
 export const mfd = createMfd(routers.MFD, {
   eisDisplay: () => eis.store.get().display,
   showEisDisplay: eis.showDisplay,
@@ -146,6 +148,7 @@ function onTelemetry() {
   if (!snapshot) return;
   airData.update(snapshot);
   eis.update(snapshot);
+  windData.update(snapshot);
   flightControls.update(Date.now()); // hand-flying inputs move the held attitude
 
   const plan = flightPlanStore.get();
@@ -182,6 +185,7 @@ flightPlanStore.subscribe(() => {
   syncAutopilot();
 });
 onChannelReset(() => {
+  windData.reset(); // a new provider or recording: recompute from scratch
   throttle.store.set({ pending: null });
   lastSent = null;
   syncAutopilot();

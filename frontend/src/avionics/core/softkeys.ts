@@ -20,9 +20,18 @@ export function menu(slots: Record<number, Softkey>): SoftkeyMenu {
 
 export const EMPTY_MENU: SoftkeyMenu = menu({});
 
+/**
+ * A sub-menu, or a function that builds it. A builder is called again on `refresh()`, so a
+ * sub-menu can show state (e.g. which wind option is selected) in its annunciators.
+ */
+export type MenuSource = SoftkeyMenu | (() => SoftkeyMenu);
+
+const build = (source: MenuSource): SoftkeyMenu =>
+  typeof source === 'function' ? source() : source;
+
 /** What softkey actions can do to the menu system they belong to. */
 export interface MenuNavigation {
-  push(m: SoftkeyMenu): void;
+  push(m: MenuSource): void;
   pop(): void;
   reset(): void;
 }
@@ -50,32 +59,47 @@ interface SoftkeyState {
  * The softkey menus of one display.
  *
  * The root menu comes from a function (on the MFD it depends on the current page), and sub-menus
- * are pushed on top of it. Call `refresh()` whenever the root menu's inputs change.
+ * are pushed on top of it. Call `refresh()` whenever the inputs of the root menu, or of a sub-menu
+ * pushed as a builder, change.
  */
 export class SoftkeyMenuSystem {
   readonly store: Store<SoftkeyState>;
+  /** What was pushed, parallel to `stack`, so builders can be rebuilt. */
+  private sources: MenuSource[] = [];
 
   constructor(private readonly getRoot: () => SoftkeyMenu) {
     this.store = createStore<SoftkeyState>({ stack: [], visible: getRoot() });
   }
 
-  push(m: SoftkeyMenu) {
-    const stack = [...this.store.get().stack, m];
-    this.store.set({ stack, visible: m });
+  push(source: MenuSource) {
+    const m = build(source);
+    this.sources = [...this.sources, source];
+    this.store.set({ stack: [...this.store.get().stack, m], visible: m });
   }
 
   pop() {
-    const stack = this.store.get().stack.slice(0, -1);
-    this.store.set({ stack, visible: stack[stack.length - 1] ?? this.getRoot() });
+    this.sources = this.sources.slice(0, -1);
+    this.store.set({ stack: this.store.get().stack.slice(0, -1) });
+    this.refresh(); // what's under it may have changed while it was covered
   }
 
   reset() {
+    this.sources = [];
     this.store.set({ stack: [], visible: this.getRoot() });
   }
 
+  /** Rebuilds the visible menu: the root, or the top sub-menu if it was pushed as a builder. */
   refresh() {
-    const { stack } = this.store.get();
-    if (stack.length === 0) this.store.set({ visible: this.getRoot() });
+    const top = this.sources[this.sources.length - 1];
+    const stack = this.store.get().stack;
+    if (top === undefined) {
+      this.store.set({ visible: this.getRoot() });
+    } else if (typeof top === 'function') {
+      const m = top();
+      this.store.set({ stack: [...stack.slice(0, -1), m], visible: m });
+    } else {
+      this.store.set({ visible: stack[stack.length - 1] });
+    }
   }
 
   press(index: number) {

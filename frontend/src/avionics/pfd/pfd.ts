@@ -3,6 +3,7 @@ import { KeyId } from '../core/bezel';
 import { InputRouter } from '../core/inputRouter';
 import { deferredNavigation, SoftkeyMenuSystem } from '../core/softkeys';
 import { createPfdMenus, PfdMenuActions } from './pfdMenus';
+import { WindOption } from '../windData';
 
 /** Windows that open over the PFD from the bezel keys. */
 export type PFDMenuMode = 'SETUP' | 'DIRECT_TO' | 'FPL' | 'PROC';
@@ -15,15 +16,28 @@ const MENU_KEYS: Partial<Record<KeyId, PFDMenuMode>> = {
 };
 
 export function createPfd(router: InputRouter, actions: PfdMenuActions = {}) {
-  const store = createStore<{ menu: PFDMenuMode | null }>({ menu: null });
+  const store = createStore<{ menu: PFDMenuMode | null; windOption: WindOption }>({
+    menu: null,
+    // Off by default, as in the Working Title NXi; the guide doesn't say.
+    windOption: 'OFF',
+  });
 
   const toggleMenu = (mode: PFDMenuMode) =>
     store.set((s) => ({ menu: s.menu === mode ? null : mode }));
   const closeMenu = () => store.set({ menu: null });
 
+  const setWindOption = (windOption: WindOption) => {
+    store.set({ windOption });
+    softkeys.refresh(); // the Wind softkey annunciators
+  };
+
   const rootMenu = createPfdMenus(
     deferredNavigation(() => softkeys),
-    actions
+    {
+      ...actions,
+      setWindOption,
+      windOption: () => store.get().windOption,
+    }
   );
   const softkeys = new SoftkeyMenuSystem(rootMenu);
 
@@ -46,7 +60,7 @@ export function createPfd(router: InputRouter, actions: PfdMenuActions = {}) {
     return entry ? (entry[0] as KeyId) : null;
   };
 
-  return { store, softkeys, toggleMenu, closeMenu, activeKey };
+  return { store, softkeys, toggleMenu, closeMenu, activeKey, setWindOption };
 }
 
 export type Pfd = ReturnType<typeof createPfd>;
