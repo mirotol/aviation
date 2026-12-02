@@ -3,16 +3,37 @@ import { NavPoint } from '../../providers/WebSocketContext';
 import { bearingDeg, crossTrackNm, distanceNm, LatLon } from './geo';
 
 /**
+ * A direct-to (Pilot's Guide 190-02177-00, 5.5 "Direct-to Navigation"): a course line from the
+ * present position at activation to the destination.
+ *
+ * - On route: the destination is a waypoint of the active flight plan (`activeIndex` points at
+ *   it). After it is reached, sequencing continues with the rest of the plan.
+ * - Off route: any other waypoint. The plan is kept but not navigated or sequenced, and the
+ *   direct-to stays active at the destination until it is cancelled or replaced.
+ */
+export interface DirectTo {
+  target: NavPoint;
+  /** Present position when the direct-to was activated: the start of its course line. */
+  origin: LatLon;
+  onRoute: boolean;
+}
+
+/**
  * The active flight plan: waypoints in order (origin first, destination last) and the index of
- * the waypoint currently being flown to (the "active waypoint"). The plan lives only in the
- * cockpit; the aircraft follows it through the autopilot.
+ * the waypoint currently being flown to (the "active waypoint"), plus an active direct-to. The
+ * plan lives only in the cockpit; the aircraft follows it through the autopilot.
  */
 export interface FlightPlanState {
   waypoints: NavPoint[] | null;
   activeIndex: number;
+  directTo: DirectTo | null;
 }
 
-export const flightPlanStore = createStore<FlightPlanState>({ waypoints: null, activeIndex: 0 });
+export const flightPlanStore = createStore<FlightPlanState>({
+  waypoints: null,
+  activeIndex: 0,
+  directTo: null,
+});
 
 /** Distance at which the active waypoint counts as reached and the next one becomes active. */
 export const WAYPOINT_ARRIVAL_NM = 0.5;
@@ -27,14 +48,62 @@ export function normalizeActiveIndex(previous: number, count: number): number {
 }
 
 export function editFlightPlan(waypoints: NavPoint[]) {
-  flightPlanStore.set((s) => ({
-    waypoints,
-    activeIndex: normalizeActiveIndex(s.activeIndex, waypoints.length),
-  }));
+  flightPlanStore.set((s) => {
+    const activeIndex = normalizeActiveIndex(s.activeIndex, waypoints.length);
+    // An on-route direct-to ends if the edit removed or replaced its waypoint.
+    const directTo =
+      s.directTo?.onRoute && waypoints[activeIndex] !== s.directTo.target ? null : s.directTo;
+    return { waypoints, activeIndex, directTo };
+  });
 }
 
 export function clearFlightPlan() {
-  flightPlanStore.set({ waypoints: null, activeIndex: 0 });
+  flightPlanStore.set((s) => ({
+    waypoints: null,
+    activeIndex: 0,
+    directTo: s.directTo?.onRoute ? null : s.directTo,
+  }));
+}
+
+const sameWaypoint = (a: NavPoint, b: NavPoint) =>
+  a.ident === b.ident && a.latitude === b.latitude && a.longitude === b.longitude;
+
+/**
+ * Where `target` is in the plan, or -1: the first match from the active waypoint on, else any
+ * earlier one, so a plan that visits a waypoint twice goes to the next visit.
+ */
+export function planIndexOf(state: FlightPlanState, target: NavPoint): number {
+  const waypoints = state.waypoints ?? [];
+  const ahead = waypoints.findIndex((wp, i) => i >= state.activeIndex && sameWaypoint(wp, target));
+  return ahead >= 0 ? ahead : waypoints.findIndex((wp) => sameWaypoint(wp, target));
+}
+
+/**
+ * The store update that activates a direct-to `target` from `position`. A waypoint of the plan
+ * gives an on-route direct-to that makes it the active waypoint.
+ */
+export function activateDirectTo(
+  state: FlightPlanState,
+  target: NavPoint,
+  position: LatLon
+): Partial<FlightPlanState> {
+  const planIndex = planIndexOf(state, target);
+  const origin = { latitude: position.latitude, longitude: position.longitude };
+  return planIndex >= 0
+    ? {
+        activeIndex: planIndex,
+        directTo: { target: state.waypoints![planIndex], origin, onRoute: true },
+      }
+    : { directTo: { target, origin, onRoute: false } };
+}
+
+/**
+ * Cancels the direct-to. With a flight plan the FMS resumes it: on route at the same active
+ * waypoint, now along its leg; off route at the waypoint it was flying to before. (The real unit
+ * resumes "along the closest leg"; the active waypoint is kept here.)
+ */
+export function cancelDirectTo() {
+  flightPlanStore.set({ directTo: null });
 }
 
 /**
@@ -42,8 +111,9 @@ export function clearFlightPlan() {
  * one. Returns the (possibly unchanged) active index.
  */
 export function sequenceActiveWaypoint(state: FlightPlanState, position: LatLon): number {
-  const { waypoints, activeIndex } = state;
-  if (!waypoints || waypoints.length === 0) return activeIndex;
+  const { waypoints, activeIndex, directTo } = state;
+  // An off-route direct-to holds the plan where it was.
+  if (!waypoints || waypoints.length === 0 || (directTo && !directTo.onRoute)) return activeIndex;
   const active = waypoints[activeIndex];
   const isLast = activeIndex >= waypoints.length - 1;
   if (active && !isLast && distanceNm(position, active) < WAYPOINT_ARRIVAL_NM) {
@@ -54,7 +124,10 @@ export function sequenceActiveWaypoint(state: FlightPlanState, position: LatLon)
 
 /** Navigation data for the leg to the active waypoint. */
 export interface ActiveLegInfo {
+  /** The leg's start waypoint; null when flying direct (a direct-to, or the plan's origin). */
   from: NavPoint | null;
+  /** True for a direct-to, which annunciates with the direct-to symbol. */
+  direct: boolean;
   to: NavPoint;
   /** Desired track of the leg, degrees true. Direct from present position without a "from". */
   dtk: number;
@@ -73,20 +146,23 @@ export function activeLegInfo(
   position: LatLon,
   groundSpeedKt: number
 ): ActiveLegInfo | null {
-  const { waypoints, activeIndex } = state;
-  const to = waypoints?.[activeIndex];
+  const { waypoints, activeIndex, directTo } = state;
+  const to = directTo?.target ?? waypoints?.[activeIndex];
   if (!to) return null;
-  const from = activeIndex > 0 ? waypoints![activeIndex - 1] : null;
+  const from = !directTo && activeIndex > 0 ? waypoints![activeIndex - 1] : null;
+  // The course line starts at the previous waypoint, or where the direct-to was activated.
+  const lineStart: LatLon | null = directTo?.origin ?? from;
   const distance = distanceNm(position, to);
   const bearing = bearingDeg(position, to);
   return {
     from,
+    direct: directTo !== null,
     to,
-    dtk: from ? bearingDeg(from, to) : bearing,
+    dtk: lineStart ? bearingDeg(lineStart, to) : bearing,
     bearing,
     distance,
     ete: groundSpeedKt > 30 ? (distance / groundSpeedKt) * 3600 : null,
-    crossTrack: from ? crossTrackNm(from, to, position) : 0,
+    crossTrack: lineStart ? crossTrackNm(lineStart, to, position) : 0,
   };
 }
 
@@ -99,3 +175,4 @@ export function legData(waypoints: readonly NavPoint[] | null) {
 
 export const useFlightPlan = () => useStore(flightPlanStore, (s) => s.waypoints);
 export const useActiveWaypointIndex = () => useStore(flightPlanStore, (s) => s.activeIndex);
+export const useDirectTo = () => useStore(flightPlanStore, (s) => s.directTo);

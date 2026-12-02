@@ -2,7 +2,11 @@ import React, { useMemo, useRef, useState, useLayoutEffect } from 'react';
 import Map, { Source, Layer } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useFlightData } from '../../../avionics/telemetry';
-import { useActiveWaypointIndex, useFlightPlan } from '../../../avionics/fms/flightPlan';
+import {
+  useActiveWaypointIndex,
+  useDirectTo,
+  useFlightPlan,
+} from '../../../avionics/fms/flightPlan';
 import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { mapRangeNM } from '../../../avionics/mfd/mfd';
@@ -46,6 +50,7 @@ const NavigationDisplay: React.FC = () => {
   const snapshot = useFlightData();
   const flightPlan = useFlightPlan();
   const activeIndex = useActiveWaypointIndex();
+  const directTo = useDirectTo();
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -108,15 +113,12 @@ const NavigationDisplay: React.FC = () => {
 
   // Compute flight plan GeoJSON
   const flightPlanGeoJSON = useMemo(() => {
-    if (!flightPlan || flightPlan.length < 2 || !snapshot) return null;
+    if (!snapshot || (!directTo && (!flightPlan || flightPlan.length < 2))) return null;
     return flightPlanToGeoJSON(
-      {
-        activeLegIndex: activeIndex,
-        waypoints: flightPlan,
-      },
+      { activeLegIndex: activeIndex, waypoints: flightPlan ?? [], directTo },
       snapshot.position
     );
-  }, [flightPlan, activeIndex, snapshot]);
+  }, [flightPlan, activeIndex, directTo, snapshot]);
 
   const latitude = snapshot?.position?.latitude ?? 0;
   const longitude = snapshot?.position?.longitude ?? 0;

@@ -19,6 +19,7 @@ function northLeg(crossTrack: number, bearing = 0): [ActiveLegInfo, CourseGuidan
   const to = { ident: 'NORTH', type: 'small_airport', latitude: 61, longitude: 25 };
   const leg: ActiveLegInfo = {
     from: null,
+    direct: false,
     to,
     dtk: 360,
     bearing,

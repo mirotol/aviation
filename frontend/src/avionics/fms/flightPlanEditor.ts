@@ -61,7 +61,19 @@ export interface FlightPlanEditorDeps {
   closePage(): void;
 }
 
-const pad = (ident: string) => ident.padEnd(IDENT_LENGTH, ' ');
+export const pad = (ident: string) => ident.padEnd(IDENT_LENGTH, ' ');
+
+/**
+ * One click of the small FMS knob on character `charIndex` of an identifier being entered.
+ * Changing a character clears everything after it.
+ */
+export function stepIdentChar(query: string, charIndex: number, step: number): string {
+  const chars = query.split('');
+  const current = IDENT_CHARS.indexOf(chars[charIndex]);
+  chars[charIndex] = IDENT_CHARS[(current + step + IDENT_CHARS.length) % IDENT_CHARS.length];
+  for (let i = charIndex + 1; i < chars.length; i++) chars[i] = ' ';
+  return chars.join('');
+}
 
 const CLOSED_POPUP: Partial<FlightPlanEditorState> = {
   popup: 'none',
@@ -218,13 +230,7 @@ export function createFlightPlanEditor(deps: FlightPlanEditorDeps) {
         if (e.ring === 'outer') {
           store.set({ charIndex: Math.max(0, Math.min(IDENT_LENGTH - 1, s.charIndex + step)) });
         } else {
-          const chars = s.query.split('');
-          const current = IDENT_CHARS.indexOf(chars[s.charIndex]);
-          chars[s.charIndex] =
-            IDENT_CHARS[(current + step + IDENT_CHARS.length) % IDENT_CHARS.length];
-          // Editing a character clears everything after it.
-          for (let i = s.charIndex + 1; i < chars.length; i++) chars[i] = ' ';
-          const query = chars.join('');
+          const query = stepIdentChar(s.query, s.charIndex, step);
           store.set({ query, explicit: false });
           runSearch(query);
         }

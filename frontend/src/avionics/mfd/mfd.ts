@@ -16,6 +16,8 @@ export interface MfdState {
   selections: Record<MFDPageGroup, number>;
   /** PROC while opened from its bezel key; shown instead of `group`. */
   modal: 'PROC' | null;
+  /** A window open over the page: the Direct-to Window, from its bezel key. */
+  window: 'DIRECT_TO' | null;
   /** Group shown before the FPL key opened the flight plan; pressing FPL again returns to it. */
   fplReturnGroup: MFDPageGroup | null;
   mapRangeIndex: number;
@@ -33,6 +35,7 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
     group: 'MAP',
     selections: { MAP: 0, WPT: 0, AUX: 0, FPL: 0, NRST: 0, PROC: 0 },
     modal: null,
+    window: null,
     fplReturnGroup: null,
     mapRangeIndex: DEFAULT_RANGE_INDEX,
   });
@@ -71,6 +74,10 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
       };
     });
 
+  const toggleDirectTo = () =>
+    store.set((s) => ({ window: s.window === 'DIRECT_TO' ? null : 'DIRECT_TO' }));
+  const closeWindow = () => store.set({ window: null });
+
   const toggleProc = () => store.set((s) => ({ modal: s.modal === 'PROC' ? null : 'PROC' }));
   const closeProc = () => store.set({ modal: null });
 
@@ -98,7 +105,7 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
     softkeys.reset();
   });
 
-  // Base input layer: page selection, map range, softkeys, FPL/PROC keys.
+  // Base input layer: page selection, map range, softkeys, FPL/PROC/Direct-to keys.
   router.push((e) => {
     const step = e.type === 'knobTurn' ? (e.dir === 'inc' ? 1 : -1) : 0;
     if (e.type === 'softkey') {
@@ -125,16 +132,32 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
       toggleProc();
       return true;
     }
+    if (isKey(e, 'DIRECT')) {
+      toggleDirectTo();
+      return true;
+    }
     return false;
   });
 
   /** The bezel key whose page is shown, for its annunciator. */
   const activeKey = (s = store.get()): KeyId | null => {
+    if (s.window === 'DIRECT_TO') return 'DIRECT';
     if (s.modal === 'PROC') return 'PROC';
     return s.group === 'FPL' ? 'FPL' : null;
   };
 
-  return { store, softkeys, stepGroup, stepPage, toggleFpl, toggleProc, stepRange, activeKey };
+  return {
+    store,
+    softkeys,
+    stepGroup,
+    stepPage,
+    toggleFpl,
+    toggleProc,
+    toggleDirectTo,
+    closeWindow,
+    stepRange,
+    activeKey,
+  };
 }
 
 export type Mfd = ReturnType<typeof createMfd>;

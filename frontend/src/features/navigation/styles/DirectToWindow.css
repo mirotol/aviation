@@ -1,0 +1,121 @@
+/* Direct-to Window (Pilot's Guide Fig. 5-44): grey framed groups, cyan selectable fields. */
+.dto-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 260px;
+  padding: 6px 8px 8px;
+  background: #1b1d20;
+  border: 2px solid #8a8f96;
+  border-radius: 3px;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.9);
+  color: var(--text-bright);
+  font-size: 14px;
+  pointer-events: auto;
+}
+
+.dto-title {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-bright);
+}
+
+.dto-group {
+  margin: 0;
+  padding: 4px 8px 6px;
+  border: 1px solid #8a8f96;
+  border-radius: 3px;
+}
+
+.dto-group legend {
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--text-bright);
+}
+
+.dto-ident,
+.dto-line,
+.dto-course {
+  color: var(--universal-cyan);
+}
+
+.dto-ident {
+  display: inline-block;
+  min-width: 70px;
+  padding: 0 3px;
+  letter-spacing: 1px;
+}
+
+.dto-line {
+  min-height: 17px;
+}
+
+.dim {
+  color: var(--text-dim);
+}
+
+.dto-location {
+  display: flex;
+  justify-content: space-between;
+}
+
+.dto-actions {
+  display: flex;
+  justify-content: flex-start;
+  padding: 2px 4px;
+}
+
+.dto-activate {
+  padding: 1px 4px;
+}
+
+/* The highlighted field (cursor): cyan background, black text. */
+.dto-window .focused,
+.dto-char-cursor {
+  background: var(--universal-cyan);
+  color: #000;
+}
+
+.dto-list {
+  position: absolute;
+  top: 30px;
+  left: 10px;
+  right: 10px;
+  max-height: 70%;
+  overflow: hidden;
+  background: #1b1d20;
+  border: 2px solid #8a8f96;
+  border-radius: 3px;
+  padding: 4px 6px;
+  z-index: 2;
+}
+
+.dto-list-title {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+
+.dto-list-item {
+  padding: 1px 4px;
+  color: var(--universal-cyan);
+}
+
+/* Where the window sits: lower right on the PFD, upper right over the MFD page. */
+.dto-anchor-pfd,
+.dto-anchor-mfd {
+  position: absolute;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.dto-anchor-pfd {
+  right: 10px;
+  bottom: 10px;
+}
+
+.dto-anchor-mfd {
+  right: 6px;
+  top: 6px;
+}

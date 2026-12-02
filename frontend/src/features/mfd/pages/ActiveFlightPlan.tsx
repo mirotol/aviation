@@ -15,18 +15,12 @@ import {
   FplColumn,
   FplRow,
 } from '../../../avionics/fms/flightPlanEditor';
-import { NavPoint } from '../../../providers/WebSocketContext';
 import { WaypointInfoPopup } from '../components/WaypointInfoPopup';
 import { DuplicateSelectionPopup } from '../components/DuplicateSelectionPopup';
+import { searchWaypoints } from '../../../avionics/fms/waypointSearch';
 import '../styles/ActiveFlightPlan.css';
 
 const EMPTY_IDENT = '_ _ _ _ _';
-
-async function searchWaypoints(ident: string): Promise<NavPoint[]> {
-  const response = await fetch(`/api/nav/search?q=${encodeURIComponent(ident)}`);
-  if (!response.ok) throw new Error(`Search failed: ${response.status}`);
-  return response.json();
-}
 
 /** The Active Flight Plan (MFD FPL page group, or the FPL key). Editing logic is in avionics/fms/flightPlanEditor. */
 export const ActiveFlightPlan: React.FC = () => {
