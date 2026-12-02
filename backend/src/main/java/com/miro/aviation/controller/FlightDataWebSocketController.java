@@ -3,6 +3,7 @@ package com.miro.aviation.controller;
 import com.miro.aviation.model.AutopilotTargets;
 import com.miro.aviation.model.ControlInputs;
 import com.miro.aviation.model.FlightSnapshot;
+import com.miro.aviation.model.WindSetting;
 import com.miro.aviation.service.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,6 +105,18 @@ public class FlightDataWebSocketController {
         if (controls.throttle() != null
                 && userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
             steerable.setThrottle(controls.throttle());
+        }
+    }
+
+    /**
+     * The simulator's wind, chosen in the control bar. Only the simulator has one: a recorded
+     * flight already flew in its own. An invalid setting is ignored.
+     */
+    @MessageMapping("/wind")
+    public void setWind(WindSetting wind, SimpMessageHeaderAccessor headerAccessor) {
+        if (wind.isValid()
+                && userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
+            steerable.setWind(wind);
         }
     }
 

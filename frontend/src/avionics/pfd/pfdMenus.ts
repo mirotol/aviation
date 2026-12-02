@@ -1,4 +1,5 @@
 import { menu, MenuNavigation, MenuSource, Softkey, SoftkeyMenu } from '../core/softkeys';
+import { WindOption } from '../windData';
 
 /**
  * PFD softkey menus of the G1000 NXi (Cessna NAV III).
@@ -19,6 +20,10 @@ export interface PfdMenuActions {
   toggleSvtTerrain?: () => void;
   /** Whether synthetic terrain is selected, for the Terrain softkey's annunciator. */
   svtTerrainOn?: () => boolean;
+  /** PFD Opt > Wind > Off / Option 1–3: select how the wind window is drawn. */
+  setWindOption?: (option: WindOption) => void;
+  /** The selected wind option, for the annunciators of the Wind softkeys. */
+  windOption?: () => WindOption;
 }
 
 /**
@@ -76,14 +81,22 @@ export function createPfdMenus(
       11: alerts,
     });
 
-  const windMenu = menu({
-    1: { label: 'Off' },
-    2: { label: 'Option 1' },
-    3: { label: 'Option 2' },
-    4: { label: 'Option 3' },
-    10: back,
-    11: alerts,
+  // PFD Opt > Wind (Table 1-3; section 2.2 "Wind Data", Figure 2-29 shows the selected option's
+  // annunciator lit). Rebuilt on refresh so the annunciator follows the selection.
+  const windKey = (label: string, option: WindOption): Softkey => ({
+    label,
+    action: actions.setWindOption && (() => actions.setWindOption?.(option)),
+    on: actions.windOption?.() === option,
   });
+  const windMenu = () =>
+    menu({
+      1: windKey('Off', 'OFF'),
+      2: windKey('Option 1', 'OPTION_1'),
+      3: windKey('Option 2', 'OPTION_2'),
+      4: windKey('Option 3', 'OPTION_3'),
+      10: back,
+      11: alerts,
+    });
 
   const altUnitsMenu = menu({
     5: { label: 'Meters' },

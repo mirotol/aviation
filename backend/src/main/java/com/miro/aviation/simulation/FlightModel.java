@@ -13,9 +13,13 @@ import com.miro.aviation.model.*;
  * drag and the climb. So with the throttle fixed, a climb bleeds speed and a descent builds it,
  * and in FLC the climb rate is whatever the power gives at the reference airspeed.</p>
  *
+ * <p>The aircraft moves through the air along its heading at true airspeed, and the air moves
+ * over the ground with the wind (see {@link WindField}; calm unless one is set). So the ground
+ * track and ground speed are the sum of the two, and in a crosswind the aircraft drifts off its
+ * heading. A steady wind doesn't change the airspeed; wind shear isn't modelled.</p>
+ *
  * <p>There is no stall: near the minimum airspeed the aircraft gives up height instead of speed.
- * There is no wind, so track equals heading and ground speed equals true airspeed. Air density
- * follows the standard atmosphere.</p>
+ * Air density follows the standard atmosphere.</p>
  */
 public class FlightModel {
 
@@ -75,6 +79,10 @@ public class FlightModel {
     // Written by the STOMP inbound thread, read by the scheduler thread.
     private volatile AutopilotTargets targets;
     private volatile double throttle;
+    private volatile WindField wind = WindField.CALM;
+
+    /** Simulated seconds since the start, for winds that change with time. */
+    private double elapsedSeconds;
 
     /** Starts in level flight, with the throttle set to hold {@code indicatedKt} there. */
     public FlightModel(Position start, double altitudeFt, double indicatedKt, double headingDeg) {
@@ -107,6 +115,11 @@ public class FlightModel {
     /** The power lever, 0 (idle) to 1 (full throttle). */
     public void setThrottle(double throttle) {
         this.throttle = clamp(throttle, 0, 1);
+    }
+
+    /** The wind to fly in; {@link WindField#CALM} for none. */
+    public void setWind(WindField wind) {
+        this.wind = wind;
     }
 
     /** Advances the model by {@code dtSeconds} of simulated time. */
@@ -149,11 +162,24 @@ public class FlightModel {
 
         altitudeFt = Math.max(0, altitudeFt + verticalSpeedFpm / 60 * dt);
 
-        // Position: no wind, so the aircraft moves along its heading at true airspeed
-        double distanceNm = groundSpeed() * dt / 3600;
-        double trackRad = Math.toRadians(headingDeg);
-        latitude += distanceNm * Math.cos(trackRad) / NM_PER_DEG_LAT;
-        longitude += distanceNm * Math.sin(trackRad) / (NM_PER_DEG_LAT * Math.cos(Math.toRadians(latitude)));
+        // Position: along the heading at true airspeed, plus the wind
+        WindVector ground = groundVelocity();
+        latitude += ground.northKt() * dt / 3600 / NM_PER_DEG_LAT;
+        longitude += ground.eastKt() * dt / 3600 / (NM_PER_DEG_LAT * Math.cos(Math.toRadians(latitude)));
+        elapsedSeconds += dt;
+    }
+
+    /** The wind where the aircraft is now. */
+    WindVector currentWind() {
+        return wind.windAt(new Position(latitude, longitude), altitudeFt, elapsedSeconds);
+    }
+
+    /** Velocity over the ground, knots north and east: the air velocity plus the wind. */
+    private WindVector groundVelocity() {
+        double tas = trueAirspeed();
+        double headingRad = Math.toRadians(headingDeg);
+        WindVector w = currentWind();
+        return new WindVector(tas * Math.cos(headingRad) + w.northKt(), tas * Math.sin(headingRad) + w.eastKt());
     }
 
     /** The vertical speed the vertical mode asks for. */
@@ -259,7 +285,14 @@ public class FlightModel {
     }
 
     public double groundSpeed() {
-        return trueAirspeed();
+        return currentWind().isCalm() ? trueAirspeed() : groundVelocity().speedKt();
+    }
+
+    /** The direction of movement over the ground, 0-360; the heading when calm or not moving. */
+    public double track() {
+        WindVector ground = groundVelocity();
+        if (currentWind().isCalm() || ground.speedKt() < 1e-6) return headingDeg;
+        return normalize360(Math.toDegrees(Math.atan2(ground.eastKt(), ground.northKt())));
     }
 
     /** Pitch: the flight path angle plus the angle of attack. */
@@ -281,7 +314,7 @@ public class FlightModel {
     }
 
     public GroundTrack groundTrack() {
-        return new GroundTrack(groundSpeed(), headingDeg);
+        return new GroundTrack(groundSpeed(), track());
     }
 
     public Position position() {

@@ -16,11 +16,13 @@ import {
 import { activeLegInfo, flightPlanStore, sequenceActiveWaypoint } from './fms/flightPlan';
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
-import { courseGuidance, createCdi, interceptHeading } from './cdi';
+import { courseGuidance, createCdi, createDriftFilter, gpsSteeringHeading } from './cdi';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
+import { createWindControl } from './windControl';
 import { createFlightControls } from './flightControls';
 import { onChannelReset, sendCommand } from './link';
+import { createWindData } from './windData';
 
 /**
  * The cockpit's avionics instances. Logic modules expose factories so tests can build fresh
@@ -35,6 +37,8 @@ export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
 export const cdi = createCdi({ activeLeg: () => currentActiveLeg() });
 export const svt = createSvt();
+/** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
+const drift = createDriftFilter();
 export const pfd = createPfd(routers.PFD, {
   standardBaro: airData.setStandardBaro,
   toggleObs: cdi.toggleObs,
@@ -43,6 +47,7 @@ export const pfd = createPfd(routers.PFD, {
   svtTerrainOn: () => svt.store.get().terrain,
 });
 export const eis = createEis();
+export const windData = createWindData();
 export const mfd = createMfd(routers.MFD, {
   eisDisplay: () => eis.store.get().display,
   showEisDisplay: eis.showDisplay,
@@ -51,6 +56,8 @@ export const mfd = createMfd(routers.MFD, {
   setFuelRemaining: eis.setFuelRemaining,
 });
 export const throttle = createThrottle({ telemetry: telemetryStore, send: sendCommand });
+/** The simulator's wind setting, for the control bar. The avionics never read it. */
+export const windControl = createWindControl({ telemetry: telemetryStore, send: sendCommand });
 
 export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
@@ -111,15 +118,14 @@ function gpsGuidance() {
 }
 
 /**
- * The heading GPS mode flies: the bearing to the active waypoint, or in OBS mode a heading that
- * joins and tracks the selected course through it.
+ * The heading GPS mode flies: a track to the active waypoint, or in OBS mode one that joins and
+ * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`).
  */
 export function navHeading(): number | null {
   const leg = currentActiveLeg();
   const guidance = gpsGuidance();
   if (!leg || !guidance) return null;
-  if (!cdi.store.get().obsActive) return leg.bearing;
-  return interceptHeading(guidance.course, guidance.crossTrack);
+  return gpsSteeringHeading(leg, guidance, cdi.store.get().obsActive, drift.get());
 }
 
 /** The Command Bars' attitude, or null with the flight director off or no telemetry. */
@@ -150,6 +156,14 @@ function onTelemetry() {
   if (!snapshot) return;
   airData.update(snapshot);
   eis.update(snapshot);
+  windData.update(snapshot);
+  drift.update({
+    heading: snapshot.attitude.heading,
+    track: snapshot.groundTrack.track,
+    groundSpeed: snapshot.groundTrack.groundSpeed,
+    roll: snapshot.attitude.roll,
+    timestamp: snapshot.timestamp,
+  });
   flightControls.update(Date.now()); // hand-flying inputs move the held attitude
 
   const plan = flightPlanStore.get();
@@ -187,7 +201,10 @@ flightPlanStore.subscribe(() => {
   syncAutopilot();
 });
 onChannelReset(() => {
+  windData.reset(); // a new provider or recording: recompute from scratch
+  drift.reset();
   throttle.store.set({ pending: null });
+  windControl.store.set({ pending: null });
   lastSent = null;
   syncAutopilot();
 });

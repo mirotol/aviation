@@ -21,12 +21,13 @@ export function menu(slots: Record<number, Softkey>): SoftkeyMenu {
 export const EMPTY_MENU: SoftkeyMenu = menu({});
 
 /**
- * A sub-menu to push: a fixed menu, or a builder for one whose softkeys show a mode (their
- * annunciators), rebuilt on `refresh()` like the root menu.
+ * A sub-menu, or a function that builds it. A builder is called again on `refresh()`, so a
+ * sub-menu can show state (e.g. which wind option is selected) in its annunciators.
  */
 export type MenuSource = SoftkeyMenu | (() => SoftkeyMenu);
 
-const build = (m: MenuSource): SoftkeyMenu => (typeof m === 'function' ? m() : m);
+const build = (source: MenuSource): SoftkeyMenu =>
+  typeof source === 'function' ? source() : source;
 
 /** What softkey actions can do to the menu system they belong to. */
 export interface MenuNavigation {
@@ -49,7 +50,7 @@ export function deferredNavigation(system: () => SoftkeyMenuSystem): MenuNavigat
 
 interface SoftkeyState {
   /** Sub-menus pushed on top of the root menu; the last one is shown. */
-  stack: readonly MenuSource[];
+  stack: readonly SoftkeyMenu[];
   /** The menu currently shown on the display. */
   visible: SoftkeyMenu;
 }
@@ -63,32 +64,42 @@ interface SoftkeyState {
  */
 export class SoftkeyMenuSystem {
   readonly store: Store<SoftkeyState>;
+  /** What was pushed, parallel to `stack`, so builders can be rebuilt. */
+  private sources: MenuSource[] = [];
 
   constructor(private readonly getRoot: () => SoftkeyMenu) {
     this.store = createStore<SoftkeyState>({ stack: [], visible: getRoot() });
   }
 
-  push(m: MenuSource) {
-    const stack = [...this.store.get().stack, m];
-    this.store.set({ stack, visible: build(m) });
+  push(source: MenuSource) {
+    const m = build(source);
+    this.sources = [...this.sources, source];
+    this.store.set({ stack: [...this.store.get().stack, m], visible: m });
   }
 
   pop() {
-    const stack = this.store.get().stack.slice(0, -1);
-    this.store.set({ stack, visible: this.top(stack) });
+    this.sources = this.sources.slice(0, -1);
+    this.store.set({ stack: this.store.get().stack.slice(0, -1) });
+    this.refresh(); // what's under it may have changed while it was covered
   }
 
   reset() {
+    this.sources = [];
     this.store.set({ stack: [], visible: this.getRoot() });
   }
 
+  /** Rebuilds the visible menu: the root, or the top sub-menu if it was pushed as a builder. */
   refresh() {
-    this.store.set({ visible: this.top(this.store.get().stack) });
-  }
-
-  private top(stack: readonly MenuSource[]): SoftkeyMenu {
-    const last = stack[stack.length - 1];
-    return last ? build(last) : this.getRoot();
+    const top = this.sources[this.sources.length - 1];
+    const stack = this.store.get().stack;
+    if (top === undefined) {
+      this.store.set({ visible: this.getRoot() });
+    } else if (typeof top === 'function') {
+      const m = top();
+      this.store.set({ stack: [...stack.slice(0, -1), m], visible: m });
+    } else {
+      this.store.set({ visible: stack[stack.length - 1] });
+    }
   }
 
   press(index: number) {

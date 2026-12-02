@@ -201,4 +201,15 @@ class ModelTests {
         assertEquals("15", details.runways().get(0).getLeIdent());
         assertEquals("VOR", details.associatedNavaids().get(0).getType());
     }
+
+    @Test
+    void windSettingsTravelAsJson() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        WindSetting custom = mapper.readValue("{\"preset\":\"CUSTOM\",\"direction\":270,\"speed\":20}", WindSetting.class);
+        assertEquals(WindSetting.custom(270, 20), custom);
+        assertEquals(WindSetting.of(WindSetting.Preset.LIGHT), mapper.readValue("{\"preset\":\"LIGHT\"}", WindSetting.class));
+
+        String json = mapper.writeValueAsString(new SimulatorSettings(WindSetting.of(WindSetting.Preset.STRONG)));
+        assertEquals("{\"wind\":{\"preset\":\"STRONG\",\"direction\":null,\"speed\":null}}", json);
+    }
 }
