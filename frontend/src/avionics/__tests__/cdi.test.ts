@@ -1,4 +1,4 @@
-import { courseGuidance, createCdi, interceptHeading, stepCourse, toCourse } from '../cdi';
+import { courseGuidance, createCdi, interceptTrack, stepCourse, toCourse } from '../cdi';
 import { createAirData } from '../airData';
 import { activeLegInfo, FlightPlanState } from '../fms/flightPlan';
 import { courseCrossTrackNm, LatLon } from '../fms/geo';
@@ -156,9 +156,9 @@ describe('course guidance', () => {
 
 describe('OBS intercept heading', () => {
   it('flies the course when on it and turns up to 45° towards the line when off it', () => {
-    expect(interceptHeading(90, 0)).toBe(90);
-    expect(interceptHeading(90, 0.25)).toBe(75); // right of course: steer left
-    expect(interceptHeading(10, 5)).toBe(325);
-    expect(interceptHeading(350, -5)).toBe(35);
+    expect(interceptTrack(90, 0)).toBe(90);
+    expect(interceptTrack(90, 0.25)).toBe(75); // right of course: steer left
+    expect(interceptTrack(10, 5)).toBe(325);
+    expect(interceptTrack(350, -5)).toBe(35);
   });
 });
