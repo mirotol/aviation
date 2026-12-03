@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DisplayId, KeyId } from './core/bezel';
 import { InputHandler } from './core/inputRouter';
 import { SoftkeyMenu } from './core/softkeys';
@@ -13,6 +13,7 @@ import {
   navReceiver,
   navSignals,
   pfd,
+  references,
   routers,
   softkeySystems,
 } from './cockpit';
@@ -20,6 +21,7 @@ import { CdiIndication, cdiIndication } from './cdi';
 import { BearingIndication, bearingIndication, BearingNavSignal } from './bearingPointers';
 import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
 import { useFlightData } from './telemetry';
+import { TimerDirection, timerReading } from './pfd/references';
 
 /**
  * Puts `handler` on top of the display's input stack while the component is mounted. The latest
@@ -95,4 +97,17 @@ export function useBearingIndications(): readonly [
       bearingIndication(sources[1], position, leg, nav),
     ] as const;
   }, [sources, snapshot, leg, radios, received]);
+}
+
+/** The generic timer's reading, re-read a few times a second while it runs. */
+export function useTimerReading(): { seconds: number; direction: TimerDirection } {
+  const timer = useStore(references.store, (s) => s.timer);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (timer.startedAt === null) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [timer.startedAt]);
+  // Just started: no tick yet, so nothing has elapsed.
+  return timerReading(timer, Math.max(now, timer.startedAt ?? 0));
 }

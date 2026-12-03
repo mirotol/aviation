@@ -107,6 +107,24 @@ export function nearestList<T>(
     .slice(0, count);
 }
 
+/**
+ * A nearest list that keeps `selected` at its end after it drops out of the nearest 25, so a
+ * cursor on it doesn't jump (Pilot's Guide 5.3: the selected airport stays until unselected).
+ */
+export function nearestKeeping<T>(
+  items: readonly T[],
+  locate: (item: T) => LatLon,
+  position: LatLon,
+  key: (item: T) => string,
+  selected: T | null
+): Ranged<T>[] {
+  const shown = nearestList(items, locate, position);
+  if (selected && !shown.some((r) => key(r.item) === key(selected))) {
+    shown.push(...nearestList([selected], locate, position, 1, Infinity));
+  }
+  return shown;
+}
+
 /** A navaid or airport's key in a list: its database id, else its identifier. */
 export const pointKey = (p: NavPoint) => (p.id !== undefined ? String(p.id) : p.ident);
 
@@ -253,6 +271,14 @@ export function runwaySize(r: Runway): string {
 /** Open runways, as the Runways box lists them. */
 export const openRunways = (details: AirportDetails | null) =>
   details?.runways.filter((r) => !r.closed) ?? [];
+
+/** The length of an airport's longest open runway in feet, or null if none has a length. */
+export function longestRunwayFt(details: AirportDetails | null): number | null {
+  const lengths = openRunways(details)
+    .map((r) => r.lengthFt ?? 0)
+    .filter((ft) => ft > 0);
+  return lengths.length ? Math.max(...lengths) : null;
+}
 
 /**
  * VOR class in the Information box: High Altitude, Low Altitude or Terminal (5.3, "VORs").

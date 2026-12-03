@@ -4,6 +4,8 @@ import { useStore } from '../../../avionics/core/store';
 import { PFDSetupMenu } from '../pages/menus/PFDSetupMenu';
 import { PlaceholderMenu } from '../pages/menus/PlaceholderMenu';
 import { DirectToWindow } from '../../navigation/components/DirectToWindow';
+import { ReferencesWindow } from './ReferencesWindow';
+import { NearestAirportsWindow } from './NearestAirportsWindow';
 import './PFDMenu.css';
 
 export const PFDMenu: React.FC = () => {
@@ -18,6 +20,9 @@ export const PFDMenu: React.FC = () => {
       </div>
     );
   }
+
+  if (pfdMenuMode === 'TMR_REF') return <ReferencesWindow />;
+  if (pfdMenuMode === 'NEAREST') return <NearestAirportsWindow />;
 
   return (
     <div className="pfd-menu-overlay">

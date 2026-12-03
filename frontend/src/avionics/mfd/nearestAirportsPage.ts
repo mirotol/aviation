@@ -4,7 +4,7 @@ import { LatLon } from '../fms/geo';
 import {
   AirportDetails,
   indexOfKey,
-  nearestList,
+  nearestKeeping,
   openRunways,
   pointKey,
   Ranged,
@@ -57,12 +57,14 @@ export function createNearestAirportsPage(deps: NearestAirportsDeps) {
   const list = (): Ranged<AirportDetails>[] => {
     const position = deps.position();
     if (!position) return [];
-    const shown = nearestList(deps.airports(), (d) => d.airport, position);
     const { cursor, selected } = store.get();
-    if (cursor !== 'off' && selected && !shown.some((r) => keyOf(r.item) === keyOf(selected))) {
-      shown.push(...nearestList([selected], (d) => d.airport, position, 1, Infinity));
-    }
-    return shown;
+    return nearestKeeping(
+      deps.airports(),
+      (d) => d.airport,
+      position,
+      keyOf,
+      cursor === 'off' ? null : selected
+    );
   };
 
   const selectedIndex = (shown = list()) => {

@@ -20,12 +20,23 @@ export const AIRSPEED_BANDS: readonly { kind: SpeedBandKind; from: number; to: n
   { kind: 'overspeed', from: VNE_KT, to: 400 },
 ];
 
-/** Reference speed bugs shown on the tape (cyan letters): glide, rotation, best angle, best rate. */
-export const VSPEED_BUGS: readonly { label: string; speed: number }[] = [
-  { label: 'G', speed: 68 },
-  { label: 'R', speed: 55 },
-  { label: 'X', speed: 62 },
-  { label: 'Y', speed: 74 },
+export type VSpeedId = 'GLIDE' | 'VR' | 'VX' | 'VY';
+
+/**
+ * The Vspeed references and their 172S POH defaults: best glide 68, rotation 55, best angle 62
+ * and best rate 74 KIAS. The order and names are the Pilot's Guide's (190-02177-00, Table 2-1):
+ * `label` is the References Window's row, `bug` the cyan letter on the airspeed tape.
+ */
+export const VSPEED_DEFAULTS: readonly {
+  id: VSpeedId;
+  label: string;
+  bug: string;
+  speed: number;
+}[] = [
+  { id: 'GLIDE', label: 'GLIDE', bug: 'G', speed: 68 },
+  { id: 'VR', label: 'Vr', bug: 'R', speed: 55 },
+  { id: 'VX', label: 'Vx', bug: 'X', speed: 62 },
+  { id: 'VY', label: 'Vy', bug: 'Y', speed: 74 },
 ];
 
 // --- Engine Indication System gauges ---------------------------------------------------------

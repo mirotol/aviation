@@ -3,6 +3,7 @@ import { InputRouter } from './core/inputRouter';
 import { createDisplaySettings } from './displaySettings';
 import { createPfd } from './pfd/pfd';
 import { createSvt } from './pfd/svt';
+import { createReferences } from './pfd/references';
 import { createPfdMap } from './pfd/pfdMap';
 import { createMfd, currentPage } from './mfd/mfd';
 import { createNearestVorPage } from './mfd/nearestVorPage';
@@ -75,6 +76,8 @@ export const cdi = createCdi({
 });
 export const svt = createSvt();
 export const bearingPointers = createBearingPointers();
+/** The Timer/References Window's timer, Vspeed bugs and minimums. */
+export const references = createReferences();
 export const pfdMap = createPfdMap();
 /** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
 const drift = createDriftFilter();
@@ -337,6 +340,10 @@ function onTelemetry() {
   const snapshot = telemetryStore.get().snapshot;
   if (!snapshot) return;
   airData.update(snapshot);
+  references.update(
+    indicatedAltitude(snapshot.altitude.altitude, airData.store.get().baroInHg),
+    snapshot.airSpeed.indicated
+  );
   eis.update(snapshot);
   windData.update(snapshot);
   drift.update({
