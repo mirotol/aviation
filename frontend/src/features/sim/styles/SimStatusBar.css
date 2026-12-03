@@ -1,0 +1,118 @@
+/* Full-width strip over the cockpit's reserved top space (--cockpit-reserve-top in Cockpit.css).
+   The view switcher, drawn by the cockpit, sits in the middle of it. */
+.sim-status-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none; /* only its controls catch clicks; the switcher sits above it */
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.sim-status-left,
+.sim-status-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.sim-brand {
+  color: var(--text-main);
+}
+
+.sim-brand-aircraft {
+  color: var(--text-dark);
+  margin-left: 4px;
+}
+
+.sim-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-dim);
+}
+
+.sim-link-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success-color);
+  box-shadow: 0 0 8px var(--success-color);
+}
+
+.sim-link.offline {
+  color: var(--danger-color);
+}
+
+.sim-link.offline .sim-link-dot {
+  background: var(--danger-color);
+  box-shadow: 0 0 8px var(--danger-color);
+}
+
+.sim-badge {
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+
+.sim-badge.paused {
+  color: var(--accent-color);
+}
+
+.sim-badge.rate {
+  color: var(--primary-color);
+}
+
+.sim-badge.replay {
+  color: var(--universal-cyan);
+}
+
+.sim-panel-toggle {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 7px 14px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sim-panel-toggle:hover {
+  color: var(--text-bright);
+  border-color: var(--text-dim);
+}
+
+.sim-panel-toggle.engaged {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+  box-shadow: var(--glow-box);
+}
+
+/* The view switcher needs the middle; the brand goes first, then the link text. */
+@media (max-width: 1000px) {
+  .sim-brand {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .sim-link {
+    font-size: 0;
+    gap: 0;
+  }
+}

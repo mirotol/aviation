@@ -62,3 +62,22 @@
   border-color: var(--border-color);
   box-shadow: none;
 }
+
+.view-switcher-btn {
+  white-space: nowrap;
+}
+
+/* Too narrow to share the status strip with its connection status and sim badges (they need about
+   1040 px together), so the switcher gets a row of its own just below the strip. Cockpit.css and
+   SimPanel.css keep clear of it at the same width. */
+@media (max-width: 1040px) {
+  .view-switcher {
+    top: 52px;
+  }
+}
+
+@media (max-width: 400px) {
+  .view-switcher-btn {
+    padding: 6px 10px;
+  }
+}

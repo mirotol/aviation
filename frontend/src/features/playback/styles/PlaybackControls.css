@@ -4,12 +4,6 @@
   display: flex;
   justify-content: center;
   padding: 0 20px 14px;
-  transition: padding-right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Keep clear of the open telemetry side panel, like the cockpit does. */
-.main-flight-deck.info-open .playback-controls-container {
-  padding-right: calc(var(--side-panel-width, 400px) + 20px);
 }
 
 /* One compact row: play/pause, timeline, speed. Full width only when there is a timeline to show. */
@@ -278,7 +272,7 @@
   font-weight: 700;
 }
 
-/* Wind (simulator only): presets, plus direction / speed for Custom */
+/* Wind (simulator only, in the simulator panel): presets, plus direction / speed for Custom */
 .wind-control {
   flex: 0 1 auto;
   max-width: 100%; /* On narrow screens the custom fields wrap below the presets */

@@ -1,86 +1,14 @@
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
-}
-
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
-  }
-}
-
-.card {
-  padding: 2em;
-}
-
-.read-the-docs {
-  color: var(--text-muted);
-}
-
-.telemetry-toggle {
-  position: absolute;
-  top: 12px;
-  right: 20px;
-  z-index: 100;
-
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  padding: 7px 16px;
-  min-width: 160px;
-
-  font-size: 0.7rem;
-  letter-spacing: 1.5px;
-  font-weight: 700;
-  color: var(--text-dim);
-
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
-  transition: all 0.2s ease;
-}
-
-.telemetry-toggle:hover {
-  background: var(--bezel-gray);
-  border-color: var(--text-dim);
-}
-
-.telemetry-toggle.active {
-  color: var(--primary-color);
-  border-color: var(--primary-color);
-  background: rgba(74, 144, 226, 0.05);
-  box-shadow: var(--glow-box);
-  text-shadow: var(--glow-text);
-}
-
 .app-container {
   display: flex;
   flex-direction: column;
   height: 100vh;
   background-color: var(--bg-black);
   /* clip, not hidden: nothing may scroll this box, not even focus or scrollIntoView reaching for
-     the off-screen side panel or the display unit out of view. */
+     the display unit out of view. */
   overflow: clip;
 }
 
 .main-flight-deck {
-  /* Outer width of the telemetry side panel; the cockpit reserves this much when it is open. */
-  --side-panel-width: 400px;
-
   flex-grow: 1;
   min-height: 0;
   position: relative;
@@ -90,28 +18,4 @@
   /* The cockpit takes whatever height the playback bar below it leaves. */
   display: flex;
   flex-direction: column;
-}
-
-.side-data-panel {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  box-sizing: border-box;
-  width: var(--side-panel-width);
-  background-color: var(--bg-dark); /* Using dark background variable */
-  border-left: 1px solid var(--border-color);
-  padding: 64px 24px 24px;
-  overflow-y: auto;
-  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px); /* Hardware glass effect */
-  z-index: 50;
-
-  /* The Magic: Smooth Slide */
-  transform: translateX(100%);
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.side-data-panel.open {
-  transform: translateX(0);
 }
