@@ -151,6 +151,23 @@ describe('PFD', () => {
     expect(cycleCdi).toHaveBeenCalledTimes(1);
   });
 
+  it('PFD Opt > Bearing 1 (slot 4) and Bearing 2 (slot 6) cycle their pointer', () => {
+    const router = new InputRouter();
+    const cycleBearing = jest.fn();
+    const pfd = createPfd(router, { cycleBearing });
+    const press = (index: number) => router.dispatch({ type: 'softkey', display: 'PFD', index });
+    press(3); // PFD Opt
+    const visible = pfd.softkeys.store.get().visible;
+    expect(visible[4]).toMatchObject({ label: 'Bearing 1' });
+    expect(visible[6]).toMatchObject({ label: 'Bearing 2' });
+    press(4);
+    press(6);
+    press(6);
+    expect(cycleBearing.mock.calls).toEqual([[0], [1], [1]]);
+    // The menu stays open, so the key can be pressed again to step through the sources.
+    expect(labels(pfd.softkeys.store.get().visible)[4]).toBe('Bearing 1');
+  });
+
   it('PFD Opt > Wind selects each option and Off, lighting only the selected softkey', () => {
     const router = new InputRouter();
     const pfd = createPfd(router);

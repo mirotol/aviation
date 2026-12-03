@@ -1,5 +1,6 @@
 import { menu, MenuNavigation, MenuSource, Softkey, SoftkeyMenu } from '../core/softkeys';
 import { WindOption } from '../windData';
+import { BearingIndex } from '../bearingPointers';
 
 /**
  * PFD softkey menus of the G1000 NXi (Cessna NAV III).
@@ -16,6 +17,8 @@ export interface PfdMenuActions {
   toggleObs?: () => void;
   /** CDI: cycle the navigation source GPS → NAV1 → NAV2 (2.1, 4.3). */
   cycleCdi?: () => void;
+  /** PFD Opt > Bearing 1 / Bearing 2: cycle that pointer's source (2.1, "Bearing Pointers"). */
+  cycleBearing?: (index: BearingIndex) => void;
   /** Whether OBS mode is on, for the OBS softkey's annunciator. */
   obsActive?: () => boolean;
   /** PFD Opt > SVT > Terrain: toggle synthetic terrain. */
@@ -112,8 +115,8 @@ export function createPfdMenus(
     0: sub('SVT', svtMenu),
     2: sub('Wind', windMenu),
     3: { label: 'DME' },
-    4: { label: 'Bearing 1' },
-    6: { label: 'Bearing 2' },
+    4: { label: 'Bearing 1', action: actions.cycleBearing && (() => actions.cycleBearing?.(0)) },
+    6: { label: 'Bearing 2', action: actions.cycleBearing && (() => actions.cycleBearing?.(1)) },
     8: sub('ALT Units', altUnitsMenu),
     9: { label: 'STD Baro', action: actions.standardBaro },
     10: back,

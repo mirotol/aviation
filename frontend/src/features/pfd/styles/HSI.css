@@ -157,3 +157,60 @@
 .hsi-dtk.nav {
   color: var(--aviation-green);
 }
+
+/* Bearing pointers (Pilot's Guide 2.1, Figure 2-18): cyan lines outside a white ring */
+.hsi-brg-ring {
+  fill: none;
+  stroke: var(--text-bright);
+  stroke-width: 1;
+}
+
+.hsi-brg-pointer {
+  fill: none;
+  stroke: var(--universal-cyan);
+  stroke-width: 2;
+  stroke-linejoin: miter;
+}
+
+/* Bearing Information Windows, below the HSI: BRG1 lower left, BRG2 lower right */
+.hsi-brg-window {
+  position: absolute;
+  bottom: 2px;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--universal-magenta);
+  font-size: 0.95rem;
+  font-weight: bold;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hsi-brg-window.left {
+  right: calc(100% - 80px);
+  text-align: right;
+}
+
+.hsi-brg-window.right {
+  left: calc(100% - 80px);
+  text-align: left;
+}
+
+.hsi-brg-unit {
+  font-size: 0.7em;
+}
+
+.hsi-brg-ident {
+  color: var(--text-bright);
+}
+
+.hsi-brg-source {
+  color: var(--universal-cyan);
+  font-size: 0.8em;
+}
+
+.hsi-brg-icon {
+  fill: none;
+  stroke: var(--universal-cyan);
+  stroke-width: 1.2;
+  vertical-align: middle;
+}
