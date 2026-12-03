@@ -5,6 +5,7 @@ import AirSpeedTape from './AirSpeedTape';
 import VerticalSpeedIndicator from './VerticalSpeedIndicator';
 import HSI from './HSI';
 import WindDisplay from './WindDisplay';
+import InsetMap from './InsetMap';
 import '../../../components/common/styles/EFISUnit.css';
 import { useSoftkeyDepth } from '../../../avionics/hooks';
 import { SoftkeyBar } from '../../cockpit/components/SoftkeyBar';
@@ -34,6 +35,7 @@ const PFD: React.FC = () => {
           </div>
           <AltimeterTape />
           <VerticalSpeedIndicator />
+          <InsetMap />
 
           <PFDMenu />
 

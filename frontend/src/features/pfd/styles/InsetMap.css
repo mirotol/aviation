@@ -1,0 +1,85 @@
+/* PFD Inset Map, lower left corner (Pilot's Guide 5.1, Figure 2-2). The size follows the Working
+   Title NXi (242 x 230 on a 1024 x 768 PFD). */
+.pfd-inset-map {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 242px;
+  height: 230px;
+  box-sizing: border-box;
+  border: 1px solid rgb(100, 100, 100);
+  background: #000;
+  overflow: hidden;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.pfd-inset-map .ownship-symbol {
+  width: 30px;
+  height: 30px;
+}
+
+/* Orientation, then range, in the upper left */
+.pfd-inset-labels {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  z-index: 12;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.pfd-inset-orientation,
+.pfd-inset-range {
+  padding: 2px 4px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgb(100, 100, 100);
+  border-radius: 2px;
+}
+
+.pfd-inset-orientation {
+  color: var(--universal-cyan);
+  font-size: 12px;
+}
+
+.pfd-inset-range {
+  color: var(--text-bright);
+  font-size: 15px;
+}
+
+.pfd-inset-unit {
+  font-size: 10px;
+}
+
+/* Range compass arc */
+.pfd-inset-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.pfd-inset-arc path,
+.pfd-inset-arc line {
+  fill: none;
+  stroke: var(--text-bright);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 1));
+}
+
+.pfd-inset-arc text {
+  fill: var(--text-bright);
+  font-size: 11px;
+  font-weight: bold;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: #000;
+  stroke-width: 3px;
+}

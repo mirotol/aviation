@@ -3,6 +3,7 @@ import { InputRouter } from './core/inputRouter';
 import { createDisplaySettings } from './displaySettings';
 import { createPfd } from './pfd/pfd';
 import { createSvt } from './pfd/svt';
+import { createPfdMap } from './pfd/pfdMap';
 import { createMfd, currentPage } from './mfd/mfd';
 import { createNearestVorPage } from './mfd/nearestVorPage';
 import { createNearestAirportsPage } from './mfd/nearestAirportsPage';
@@ -74,6 +75,7 @@ export const cdi = createCdi({
 });
 export const svt = createSvt();
 export const bearingPointers = createBearingPointers();
+export const pfdMap = createPfdMap();
 /** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
 const drift = createDriftFilter();
 export const pfd = createPfd(routers.PFD, {
@@ -84,7 +86,15 @@ export const pfd = createPfd(routers.PFD, {
   obsActive: () => cdi.store.get().obsActive,
   toggleSvtTerrain: svt.toggleTerrain,
   svtTerrainOn: () => svt.store.get().terrain,
+  setMapLayout: pfdMap.setLayout,
+  mapLayout: () => pfdMap.store.get().layout,
+  cycleMapDetail: pfdMap.cycleDetail,
+  mapDetail: () => pfdMap.store.get().detail,
 });
+// The PFD map takes the PFD's RANGE knob while it is shown; its softkeys show its layout and
+// declutter level.
+routers.PFD.push(pfdMap.handle);
+pfdMap.store.subscribe(() => pfd.softkeys.refresh());
 export const eis = createEis();
 export const windData = createWindData();
 const livePosition = () => telemetryStore.get().snapshot?.position ?? null;
