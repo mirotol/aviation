@@ -8,6 +8,11 @@ export interface Softkey {
   action?: () => void;
   /** Lights the softkey's green annunciator (a mode that is on, e.g. OBS). */
   on?: boolean;
+  /**
+   * The chosen option of a softkey that steps through several (e.g. Detail: All, 3, 2, 1), shown
+   * under the label (Pilot's Guide 1.4, "Softkey Function").
+   */
+  value?: string;
 }
 
 /** Exactly 12 slots, left to right. `null` is an unlabelled, inactive key. */
