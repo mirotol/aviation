@@ -1,4 +1,5 @@
 import { RefObject, useLayoutEffect, useState } from 'react';
+import { setDisplayScale } from '../../../hooks/useDisplayScale';
 
 /** What the cockpit shows: one display unit filling the screen, or both side by side. */
 export type CockpitView = 'pfd' | 'mfd' | 'both';
@@ -112,6 +113,7 @@ export function useCockpitCamera(
       panel.style.setProperty('--camera-scale', String(camera.scale));
       panel.style.setProperty('--camera-x', `${camera.x}px`);
       panel.style.setProperty('--camera-y', `${camera.y}px`);
+      setDisplayScale(camera.scale);
       setView(resolved);
     };
 

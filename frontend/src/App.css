@@ -19,3 +19,95 @@
   display: flex;
   flex-direction: column;
 }
+
+/* Full screen, or controls hidden with H: the status strip, view switcher and playback bar float
+   over the cockpit instead of reserving space, so the displays get the room and showing or hiding
+   the controls never re-fits them. */
+.chrome-overlay .cockpit-main {
+  --cockpit-reserve-top: 8px;
+  --cockpit-reserve-bottom: 8px;
+  --cockpit-reserve-side: 8px;
+}
+
+.chrome-overlay .playback-controls-container {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  pointer-events: none; /* only the bar itself catches clicks */
+}
+
+.chrome-overlay .playback-bar {
+  pointer-events: auto;
+}
+
+/* The strip has no background of its own; over the instruments it needs one to stay readable. */
+.chrome-overlay .sim-status-bar {
+  background: linear-gradient(rgba(5, 5, 5, 0.85), rgba(5, 5, 5, 0));
+}
+
+.chrome-overlay .sim-status-bar,
+.chrome-overlay .view-switcher,
+.chrome-overlay .playback-controls-container {
+  transition: opacity 0.3s ease;
+}
+
+.chrome-hidden .sim-status-bar,
+.chrome-hidden .view-switcher,
+.chrome-hidden .playback-controls-container {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0.6s;
+}
+
+/* In full screen the cursor hides once it is still, and the next movement brings it back. */
+.pointer-idle .cockpit-main,
+.pointer-idle .cockpit-main * {
+  cursor: none !important; /* over the keys and knobs too */
+}
+
+/* Shown for a moment when the controls are hidden, then only while the pointer is over it. It sits
+   where the view switcher was, at the top centre, over no key or knob. */
+.controls-hidden-hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 8px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-black);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  animation: controls-hidden-hint 3s ease;
+  transition: opacity 0.3s ease;
+}
+
+.controls-hidden-hint:hover,
+.controls-hidden-hint:focus-visible {
+  opacity: 1;
+  color: var(--text-bright);
+}
+
+.controls-hidden-hint kbd {
+  font-family: inherit;
+  color: var(--primary-color);
+}
+
+@keyframes controls-hidden-hint {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}

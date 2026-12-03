@@ -16,7 +16,7 @@ export const SimStatusBar: React.FC<SimStatusBarProps> = ({ panelOpen, onToggleP
   const { isConnected, reconnectCountdown, isPaused, speed, activeProvider } = useWebSocket();
 
   return (
-    <header className="sim-status-bar">
+    <header className="sim-status-bar" data-sim-chrome>
       <div className="sim-status-left">
         <span className="sim-brand">
           G1000 NXi <span className="sim-brand-aircraft">C172S</span>

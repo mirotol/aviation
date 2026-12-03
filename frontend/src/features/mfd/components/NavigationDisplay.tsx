@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState, useLayoutEffect } from 'react';
-import Map, { Source, Layer } from 'react-map-gl/maplibre';
+import React, { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import Map, { Source, Layer, type MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useFlightData } from '../../../avionics/telemetry';
 import {
@@ -11,6 +11,7 @@ import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { mapRangeNM } from '../../../avionics/mfd/mfd';
 import { useNearbyNavData } from '../../../hooks/useNearbyNavData';
+import { useDisplayScale } from '../../../hooks/useDisplayScale';
 import { flightPlanToGeoJSON } from '../../../utils/navDataUtils';
 import { shouldShowNavPoint } from '../../../utils/navDisplayPolicy';
 import '../styles/NavigationDisplay.css';
@@ -53,6 +54,15 @@ const NavigationDisplay: React.FC = () => {
   const directTo = useDirectTo();
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapRef>(null);
+
+  // The map canvas is drawn at its layout size, then enlarged with the rest of the display by the
+  // cockpit camera's transform. Render it at the enlarged resolution so it stays sharp.
+  const displayScale = useDisplayScale();
+  const pixelRatio = window.devicePixelRatio * displayScale;
+  useEffect(() => {
+    mapRef.current?.getMap().setPixelRatio(pixelRatio);
+  }, [pixelRatio]);
 
   // Measure actual rendered map size (critical for correct scaling)
   // containerSize: the full pixel dimensions of the Map area.
@@ -196,6 +206,8 @@ const NavigationDisplay: React.FC = () => {
     <div className="navigation-display">
       <div className="map-container-wrapper" ref={containerRef}>
         <Map
+          ref={mapRef}
+          pixelRatio={pixelRatio}
           {...viewState}
           style={{ width: '100%', height: '100%' }}
           mapStyle={mapStyle}
