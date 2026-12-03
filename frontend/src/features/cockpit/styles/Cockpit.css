@@ -17,6 +17,13 @@
   padding: var(--cockpit-reserve-top) var(--cockpit-reserve-side) var(--cockpit-reserve-bottom);
 }
 
+/* The view switcher has its own row below the status strip here (see ViewSwitcher.css). */
+@media (max-width: 1040px) {
+  .cockpit-main {
+    --cockpit-reserve-top: 92px;
+  }
+}
+
 .instrument-panel {
   display: flex;
   gap: 20px;

@@ -25,6 +25,14 @@
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Below the view switcher, which has its own row here (see ViewSwitcher.css). */
+@media (max-width: 1040px) {
+  .sim-panel {
+    top: 92px;
+    max-height: calc(100% - 104px);
+  }
+}
+
 .sim-panel.open {
   opacity: 1;
   transform: none;

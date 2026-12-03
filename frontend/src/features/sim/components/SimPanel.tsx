@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useWebSocket } from '../../../hooks/useWebSocket';
 import { clearFlightPlan, editFlightPlan, useFlightPlan } from '../../../avionics/fms/flightPlan';
 import { useFlightData } from '../../../avionics/telemetry';
@@ -28,6 +28,17 @@ interface SimPanelProps {
 export const SimPanel: React.FC<SimPanelProps> = ({ open, onClose }) => {
   const [tab, setTab] = useState<TabId>('scenario');
 
+  // Escape closes the panel wherever focus is. Nothing else on the page uses Escape: the bezel has
+  // no such key.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   return (
     <aside
       id="sim-panel"
@@ -35,9 +46,6 @@ export const SimPanel: React.FC<SimPanelProps> = ({ open, onClose }) => {
       aria-label="Simulator"
       aria-hidden={!open}
       inert={!open}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
     >
       <header className="sim-panel-header">
         <div className="sim-tabs" role="tablist" aria-label="Simulator sections">
