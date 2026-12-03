@@ -5,6 +5,7 @@ import { SoftkeyMenu } from './core/softkeys';
 import { useStore } from './core/store';
 import { DisplayBrightness } from './displaySettings';
 import {
+  bearingPointers,
   cdi,
   displaySettings,
   mfd,
@@ -16,6 +17,7 @@ import {
   softkeySystems,
 } from './cockpit';
 import { CdiIndication, cdiIndication } from './cdi';
+import { BearingIndication, bearingIndication, BearingNavSignal } from './bearingPointers';
 import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
 import { useFlightData } from './telemetry';
 
@@ -70,4 +72,27 @@ export function useCdiIndication(): CdiIndication {
     () => cdiIndication(cdiState, leg, snapshot?.position ?? null, navSignals(radios, receiver)),
     [cdiState, leg, snapshot, radios, receiver]
   );
+}
+
+/** What the two bearing pointers (BRG1, BRG2) and their information windows show. */
+export function useBearingIndications(): readonly [
+  BearingIndication | null,
+  BearingIndication | null,
+] {
+  const snapshot = useFlightData();
+  const leg = useActiveLeg();
+  const sources = useStore(bearingPointers.store, (s) => s.sources);
+  const radios = useStore(navRadios.store, (s) => s.radios);
+  const received = useStore(navReceiver.store, (s) => s.received);
+  return useMemo(() => {
+    const nav = [0, 1].map((i) => ({ frequency: radios[i].active, station: received[i] })) as [
+      BearingNavSignal,
+      BearingNavSignal,
+    ];
+    const position = snapshot?.position ?? null;
+    return [
+      bearingIndication(sources[0], position, leg, nav),
+      bearingIndication(sources[1], position, leg, nav),
+    ] as const;
+  }, [sources, snapshot, leg, radios, received]);
 }

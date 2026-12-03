@@ -39,6 +39,7 @@ import {
 import { createNavRadios, NavRadiosState } from './navRadios';
 import { createNavReceiver, fetchNearbyNavaids, NavReceiverState } from './navReceiver';
 import { bearingDeg } from './fms/geo';
+import { createBearingPointers } from './bearingPointers';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
 import { createWindControl } from './windControl';
@@ -68,12 +69,14 @@ export const cdi = createCdi({
   },
 });
 export const svt = createSvt();
+export const bearingPointers = createBearingPointers();
 /** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
 const drift = createDriftFilter();
 export const pfd = createPfd(routers.PFD, {
   standardBaro: airData.setStandardBaro,
   toggleObs: cdi.toggleObs,
   cycleCdi: () => cycleCdiSource(),
+  cycleBearing: bearingPointers.cycle,
   obsActive: () => cdi.store.get().obsActive,
   toggleSvtTerrain: svt.toggleTerrain,
   svtTerrainOn: () => svt.store.get().terrain,
