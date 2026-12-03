@@ -107,9 +107,11 @@ export const PlaybackControls: React.FC = () => {
               <button
                 key={s}
                 className={`speed-btn ${currentActiveSpeed === s ? 'engaged' : ''}`}
+                aria-label={`${s}× speed`}
+                aria-pressed={currentActiveSpeed === s}
                 onClick={() => handleSpeedChange(s)}
               >
-                {s}X
+                {s}
               </button>
             ))}
           </div>
