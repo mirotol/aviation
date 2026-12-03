@@ -1,16 +1,13 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
 import { autopilot, cdi } from '../../../avionics/cockpit';
-import { courseGuidance } from '../../../avionics/cdi';
 import { useStore } from '../../../avionics/core/store';
-import { useActiveLeg } from '../../../avionics/hooks';
+import { useCdiIndication } from '../../../avionics/hooks';
 import { TREND_SECONDS, turnRateDegPerSec } from '../../../avionics/airData';
 import '../styles/HSI.css';
 
 /** Compass card radius in SVG units (the view box is 340 x 340, centred on 0,0). */
 const CARD_R = 140;
-/** GPS CDI full-scale deflection in en-route mode, nautical miles. */
-const ENROUTE_FULL_SCALE_NM = 2;
 /** Distance between CDI dots; full scale is two dots. */
 const DOT_SPACING = 28;
 /** Standard-rate turn: 3 degrees per second, 18 degrees of heading in six seconds. */
@@ -30,23 +27,23 @@ const polar = (deg: number, r: number) => {
 
 /**
  * Horizontal Situation Indicator: heading-up compass card with the heading bug, track diamond,
- * GPS course pointer, deviation bar and TO/FROM flag, turn rate indicator, and the selected
- * heading and desired track readouts. In GPS OBS mode the course pointer follows the selected
- * course (CRS knob), which replaces DTK in the readout.
+ * course pointer, deviation bar and TO/FROM flag, turn rate indicator, and the selected heading
+ * and course readouts (Pilot's Guide 190-02177-00, 2.1 "Horizontal Situation Indicator" and
+ * "Course Deviation Indicator").
+ *
+ * The CDI shows the source the CDI softkey selected: GPS in magenta (DTK, or CRS in OBS mode),
+ * VOR1/LOC1 and VOR2/LOC2 in green with the selected course (CRS). The course pointer is a single
+ * line arrow for GPS and NAV1 and a double line arrow for NAV2. Without valid deviation (no GPS
+ * leg, no station received) the deviation bar isn't drawn, and the TO/FROM arrow shows only with
+ * a NAVAID received.
  */
 export default function HSI() {
   const snapshot = useFlightData();
   const selectedHeading = useStore(autopilot.store, (s) => s.selectedHeading);
-  const leg = useActiveLeg();
   const obsActive = useStore(cdi.store, (s) => s.obsActive);
-  const selectedCourse = useStore(cdi.store, (s) => s.selectedCourse);
-  const guidance = useMemo(
-    () =>
-      leg && snapshot
-        ? courseGuidance(leg, { obsActive, selectedCourse }, snapshot.position)
-        : null,
-    [leg, snapshot, obsActive, selectedCourse]
-  );
+  const indication = useCdiIndication();
+  const gps = indication.source === 'GPS';
+  const sourceClass = gps ? 'gps' : 'nav';
 
   const heading = snapshot?.attitude.heading ?? 0;
   const track = snapshot?.groundTrack.track ?? heading;
@@ -58,10 +55,10 @@ export default function HSI() {
     Math.min(TURN_RATE_LIMIT_DEG, turnRate * TREND_SECONDS)
   );
 
-  // Aircraft right of course: the course line (deviation bar) appears to the left.
-  const deviation = guidance
-    ? Math.max(-1.2, Math.min(1.2, -guidance.crossTrack / ENROUTE_FULL_SCALE_NM)) * 2 * DOT_SPACING
-    : 0;
+  // Aircraft right of course: the course line (deviation bar) appears to the left. It stops a
+  // little past full scale (two dots).
+  const deviation =
+    indication.dots === null ? null : Math.max(-2.4, Math.min(2.4, -indication.dots)) * DOT_SPACING;
 
   const ticks = Array.from({ length: 72 }, (_, i) => i * 5);
   const arc = (from: number, to: number, r: number) => {
@@ -138,26 +135,43 @@ export default function HSI() {
             <path d={`M 0 ${-CARD_R + 2} l 5 7 l -5 7 l -5 -7 z`} className="hsi-track-diamond" />
           </g>
 
-          {/* GPS course pointer and course deviation indicator, when a leg is active */}
-          {guidance && (
-            <g transform={`rotate(${guidance.course})`}>
+          {/* Course pointer and course deviation indicator */}
+          {indication.course !== null && (
+            <g transform={`rotate(${indication.course})`} className={`hsi-cdi ${sourceClass}`}>
               {[-2, -1, 1, 2].map((dot) => (
                 <circle key={dot} cx={dot * DOT_SPACING} cy={0} r={4} className="hsi-cdi-dot" />
               ))}
-              <path
-                d={`M 0 ${-CARD_R + 18} l 8 14 h -5 v 30 h -6 v -30 h -5 z`}
-                className="hsi-course"
-              />
-              <rect x={-3} y={CARD_R - 62} width={6} height={44} className="hsi-course" />
-              <rect x={deviation - 3} y={-46} width={6} height={92} className="hsi-course" />
+              {indication.source === 'NAV2' ? (
+                <>
+                  {/* Double line arrow (VOR2/LOC2) */}
+                  <path
+                    d={`M 0 ${-CARD_R + 18} l 9 14 h -6 v 30 h -2 v -30 h -2 v 30 h -2 v -30 h -6 z`}
+                    className="hsi-course"
+                  />
+                  <rect x={-4} y={CARD_R - 62} width={2} height={44} className="hsi-course" />
+                  <rect x={2} y={CARD_R - 62} width={2} height={44} className="hsi-course" />
+                </>
+              ) : (
+                <>
+                  <path
+                    d={`M 0 ${-CARD_R + 18} l 8 14 h -5 v 30 h -6 v -30 h -5 z`}
+                    className="hsi-course"
+                  />
+                  <rect x={-3} y={CARD_R - 62} width={6} height={44} className="hsi-course" />
+                </>
+              )}
+              {deviation !== null && (
+                <rect x={deviation - 3} y={-46} width={6} height={92} className="hsi-course" />
+              )}
               {/* TO/FROM indicator: points along the course when TO, away from it when FROM */}
-              {guidance.toFrom === 'TO' ? (
+              {indication.toFrom === 'TO' && (
                 <path
                   d="M 0 -60 l 9 12 h -18 z"
                   transform="translate(32, 20)"
                   className="hsi-course"
                 />
-              ) : (
+              )}
+              {indication.toFrom === 'FROM' && (
                 <path
                   d="M 0 60 l 9 -12 h -18 z"
                   transform="translate(32, -20)"
@@ -179,12 +193,10 @@ export default function HSI() {
           {pad3(heading)}°
         </text>
 
-        {leg && (
-          <text x={-46} y={14} className="hsi-source">
-            GPS
-          </text>
-        )}
-        {leg && obsActive && (
+        <text x={-46} y={14} className={`hsi-source ${sourceClass}`}>
+          {indication.label}
+        </text>
+        {gps && indication.course !== null && obsActive && (
           <text x={46} y={14} className="hsi-source hsi-obs">
             OBS
           </text>
@@ -194,10 +206,10 @@ export default function HSI() {
       <div className="hsi-readout left">
         HDG <span className="hsi-selected-heading">{pad3(selectedHeading)}°</span>
       </div>
-      {guidance && (
+      {indication.course !== null && (
         <div className="hsi-readout right">
-          {obsActive ? 'CRS' : 'DTK'}{' '}
-          <span className="hsi-dtk">{courseText(guidance.course)}°</span>
+          {indication.courseLabel}{' '}
+          <span className={`hsi-dtk ${sourceClass}`}>{courseText(indication.course)}°</span>
         </div>
       )}
     </div>

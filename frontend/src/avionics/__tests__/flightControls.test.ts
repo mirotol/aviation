@@ -18,7 +18,7 @@ function setup() {
       roll: 0,
       heading: 40,
     }),
-    gpsCrossTrack: () => null,
+    navDeviation: () => null,
     now: () => 0,
   });
   const controls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });

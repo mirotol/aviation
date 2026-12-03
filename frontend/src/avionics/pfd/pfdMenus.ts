@@ -14,6 +14,8 @@ export interface PfdMenuActions {
   standardBaro?: () => void;
   /** OBS: toggle GPS OBS mode. */
   toggleObs?: () => void;
+  /** CDI: cycle the navigation source GPS → NAV1 → NAV2 (2.1, 4.3). */
+  cycleCdi?: () => void;
   /** Whether OBS mode is on, for the OBS softkey's annunciator. */
   obsActive?: () => boolean;
   /** PFD Opt > SVT > Terrain: toggle synthetic terrain. */
@@ -144,7 +146,7 @@ export function createPfdMenus(
       2: { label: 'TFC Map' },
       3: sub('PFD Opt', pfdOptMenu),
       4: { label: 'OBS', action: actions.toggleObs, on: actions.obsActive?.() ?? false },
-      5: { label: 'CDI' },
+      5: { label: 'CDI', action: actions.cycleCdi },
       6: { label: 'ADF/DME' },
       7: sub('XPDR', xpdrMenu),
       8: ident,

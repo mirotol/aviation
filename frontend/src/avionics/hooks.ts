@@ -4,7 +4,18 @@ import { InputHandler } from './core/inputRouter';
 import { SoftkeyMenu } from './core/softkeys';
 import { useStore } from './core/store';
 import { DisplayBrightness } from './displaySettings';
-import { displaySettings, mfd, pfd, routers, softkeySystems } from './cockpit';
+import {
+  cdi,
+  displaySettings,
+  mfd,
+  navRadios,
+  navReceiver,
+  navSignals,
+  pfd,
+  routers,
+  softkeySystems,
+} from './cockpit';
+import { CdiIndication, cdiIndication } from './cdi';
 import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
 import { useFlightData } from './telemetry';
 
@@ -45,5 +56,18 @@ export function useActiveLeg(): ActiveLegInfo | null {
     () =>
       snapshot ? activeLegInfo(plan, snapshot.position, snapshot.groundTrack.groundSpeed) : null,
     [snapshot, plan]
+  );
+}
+
+/** What the HSI's CDI shows, from the source the CDI softkey selected. */
+export function useCdiIndication(): CdiIndication {
+  const snapshot = useFlightData();
+  const leg = useActiveLeg();
+  const cdiState = useStore(cdi.store, (s) => s);
+  const radios = useStore(navRadios.store, (s) => s);
+  const receiver = useStore(navReceiver.store, (s) => s);
+  return useMemo(
+    () => cdiIndication(cdiState, leg, snapshot?.position ?? null, navSignals(radios, receiver)),
+    [cdiState, leg, snapshot, radios, receiver]
   );
 }

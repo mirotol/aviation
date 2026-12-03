@@ -223,3 +223,93 @@
 .afcs-box {
   flex: 1; /* equal top/bottom height */
 }
+
+/* ===============================
+   NAV FREQUENCY BOX (LEFT), Pilot's Guide Fig. 4-8
+   =============================== */
+
+.nav-freq-box {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 4px;
+  font-weight: bold;
+}
+
+.nav-freq-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1.05;
+  color: #fff;
+}
+
+.nav-freq-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  flex: 1;
+}
+
+.nav-freq-row {
+  display: grid;
+  grid-template-columns: 10px 64px 18px 58px auto;
+  align-items: center;
+  column-gap: 2px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.nav-freq-number {
+  font-size: 10px;
+  color: #fff;
+}
+
+.nav-freq-standby {
+  color: #8a8a8a;
+  padding: 0 2px;
+  border: 1px solid transparent;
+}
+
+.nav-freq-standby.tuning {
+  color: #fff;
+  border-color: var(--universal-cyan);
+}
+
+.nav-freq-volume {
+  color: #fff;
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+.nav-freq-volume-value {
+  color: var(--universal-cyan);
+  font-size: 16px;
+}
+
+.nav-freq-marker {
+  color: var(--universal-cyan);
+  font-size: 14px;
+  text-align: center;
+}
+
+.nav-freq-marker.id {
+  color: #fff;
+  font-size: 11px;
+}
+
+.nav-freq-active,
+.nav-freq-ident {
+  color: #fff;
+}
+
+.nav-freq-active.selected,
+.nav-freq-ident.selected {
+  color: var(--aviation-green);
+}
+
+.nav-freq-ident {
+  font-size: 15px;
+  padding-left: 6px;
+}

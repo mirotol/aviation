@@ -4,6 +4,7 @@ import { autopilot } from '../../../avionics/cockpit';
 import { afcsAnnunciation } from '../../../avionics/autopilot';
 import { useStore } from '../../../avionics/core/store';
 import { useActiveLeg } from '../../../avionics/hooks';
+import { NavFrequencyBox } from './NavFrequencyBox';
 
 const pad3 = (degrees: number) => String(Math.round(degrees) % 360).padStart(3, '0');
 
@@ -16,12 +17,7 @@ export const PFDAnnunciationBar: React.FC = () => {
     <div className="pfd-annunciation-bar">
       {/* LEFT: NAV */}
       <div className="annunciation-section left">
-        <div className="annunciation-row top">
-          <div className="nav-info">NAV1 110.50</div>
-        </div>
-        <div className="annunciation-row bottom">
-          <div className="nav-info">NAV2 113.70</div>
-        </div>
+        <NavFrequencyBox />
       </div>
 
       {/* CENTER: NAV STATUS + AFCS */}

@@ -147,3 +147,13 @@
 .hsi-dtk {
   color: var(--universal-magenta);
 }
+
+/* VOR and LOC sources are green; GPS stays magenta (Pilot's Guide 2.1, "Course Deviation Indicator") */
+.hsi-cdi.nav .hsi-course,
+.hsi-source.nav {
+  fill: var(--aviation-green);
+}
+
+.hsi-dtk.nav {
+  color: var(--aviation-green);
+}

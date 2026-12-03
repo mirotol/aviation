@@ -16,7 +16,9 @@ import { normalize180, normalize360 } from './fms/geo';
  * - Vertical modes and references, NOSE UP/DN increments: Table 7-2, which lists them for PIT,
  *   VS and FLC only, so they do nothing in ALT. ALTS arms with PIT, VS and FLC.
  * - Lateral modes: Table 7-3; ROL holds the bank per Table 7-4. NAV arms when the CDI is more
- *   than one dot off and captures within one dot ("Navigation Modes").
+ *   than one dot off and captures within one dot ("Navigation Modes"). It flies the CDI's
+ *   source and is annunciated GPS, VOR or LOC. Switching the source with the CDI softkey rolls
+ *   the wings level in ROL, and so does tuning a different VOR in VOR mode, which re-arms VOR.
  * - Automatic transitions flash the new mode for 10 seconds.
  *
  * Where the guide is silent, this follows the Working Title G1000 NXi (microsoft/
@@ -26,10 +28,19 @@ import { normalize180, normalize360 } from './fms/geo';
  * - APR arms approach modes only for a loaded approach (GarminAutopilot.activateApproachMode).
  *   The database has no approaches, so APR only turns the flight director on.
  *
- * GPS is the only navigation source. VNV, CWS, GA and the yaw damper are not modelled (no VNV
- * profiles; the 172S has no yaw damper).
+ * VNV, CWS, GA and the yaw damper are not modelled (no VNV profiles; the 172S has no yaw damper).
  */
-export type LateralMode = 'ROL' | 'HDG' | 'GPS';
+export type NavMode = 'GPS' | 'VOR' | 'LOC';
+export type LateralMode = 'ROL' | 'HDG' | NavMode;
+
+export const isNavMode = (mode: LateralMode | null): mode is NavMode =>
+  mode === 'GPS' || mode === 'VOR' || mode === 'LOC';
+
+/** The CDI as Navigation Mode sees it: its source and the deviation in dots, right +. */
+export interface NavDeviation {
+  mode: NavMode;
+  dots: number;
+}
 export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT';
 
 export interface AutopilotState {
@@ -40,8 +51,8 @@ export interface AutopilotState {
   apEngaged: boolean;
   fdActive: boolean;
   lateralMode: LateralMode;
-  /** GPS armed (white): NAV was pressed with the CDI more than a dot off course. */
-  lateralArmed: 'GPS' | null;
+  /** NAV armed (white): NAV was pressed with the CDI more than a dot off course. */
+  lateralArmed: NavMode | null;
   verticalMode: VerticalMode;
 
   /** ROL: bank held, degrees right positive. */
@@ -99,8 +110,8 @@ export const MAX_ROLL_DEG = 22;
 export const ROL_WINGS_LEVEL_BELOW_DEG = 6;
 /** ALTS hands over to ALT within this many feet of the selected altitude (Working Title). */
 export const ALT_CAPTURE_FT = 20;
-/** One CDI dot in en-route GPS scale (full scale is two dots, 2 NM). */
-export const CDI_ONE_DOT_NM = 1;
+/** NAV arms beyond, and captures within, one CDI dot ("Navigation Modes"). */
+export const NAV_CAPTURE_DOTS = 1;
 export const TRANSITION_FLASH_MS = 10_000;
 export const AP_DISCONNECT_FLASH_MS = 5_000;
 /**
@@ -133,8 +144,12 @@ export const INITIAL_AUTOPILOT: AutopilotState = {
 export interface AutopilotDeps {
   /** The aircraft's current state, or null without telemetry. */
   aircraft(): AircraftState | null;
-  /** Cross-track error of the active GPS course in NM (right +), or null with no GPS course. */
-  gpsCrossTrack(): number | null;
+  /**
+   * The selected navigation source's deviation, or null without a valid one (no GPS course, no
+   * VOR received): "The selected navigation receiver must have a valid VOR or LOC signal or
+   * active GPS course for the flight director to enter Navigation Mode."
+   */
+  navDeviation(): NavDeviation | null;
   /** Clock for the flashing annunciations; defaults to Date.now. */
   now?(): number;
 }
@@ -225,31 +240,56 @@ export function createAutopilot(deps: AutopilotDeps) {
       return;
     }
     ensureFlightDirector();
-    // An armed GPS mode stays armed: HDG is how the pilot sets up the intercept.
+    // An armed NAV mode stays armed: HDG is how the pilot sets up the intercept.
     store.set({ lateralMode: 'HDG' });
   };
 
   const pressNav = () => {
-    const crossTrack = deps.gpsCrossTrack();
-    // Needs an active GPS course; otherwise the key does nothing (Table 7-1, note **).
-    if (crossTrack === null) return;
     const s = store.get();
-    const selected = s.fdActive && (s.lateralMode === 'GPS' || s.lateralArmed === 'GPS');
+    const selected = s.fdActive && (isNavMode(s.lateralMode) || s.lateralArmed !== null);
     if (selected) {
-      // Deselect: an active GPS mode reverts to ROL; an armed one is cancelled.
+      // Deselect: an active NAV mode reverts to ROL; an armed one is cancelled.
       store.set(
-        s.lateralMode === 'GPS'
+        isNavMode(s.lateralMode)
           ? { ...defaultLateral(deps.aircraft()), lateralArmed: null }
           : { lateralArmed: null }
       );
       return;
     }
+    const deviation = deps.navDeviation();
+    // Needs a valid course from the selected source; otherwise the key does nothing (Table 7-1,
+    // note **, and the Navigation Modes note).
+    if (deviation === null) return;
     ensureFlightDirector();
-    if (store.get().lateralMode === 'GPS' || Math.abs(crossTrack) < CDI_ONE_DOT_NM) {
-      store.set({ lateralMode: 'GPS', lateralArmed: null });
+    if (Math.abs(deviation.dots) < NAV_CAPTURE_DOTS) {
+      store.set({ lateralMode: deviation.mode, lateralArmed: null });
     } else {
-      store.set({ lateralArmed: 'GPS' });
+      store.set({ lateralArmed: deviation.mode });
     }
+  };
+
+  /** Rolls the wings level in ROL, flashing, from an active NAV mode (7.3 "Navigation Modes"). */
+  const revertToRoll = (lateralArmed: NavMode | null) =>
+    store.set({
+      lateralMode: 'ROL',
+      rollReference: 0,
+      lateralArmed,
+      lateralFlashUntil: now() + TRANSITION_FLASH_MS,
+    });
+
+  /** The CDI softkey switched the navigation source. */
+  const navSourceChanged = () => {
+    const s = store.get();
+    if (!s.fdActive) return;
+    // An armed mode belonged to the old source (inferred: the guide lists only the active case).
+    if (isNavMode(s.lateralMode)) revertToRoll(null);
+    else if (s.lateralArmed) store.set({ lateralArmed: null });
+  };
+
+  /** A different VOR was tuned on the selected NAV radio: VOR mode reverts to armed. */
+  const navStationChanged = () => {
+    const s = store.get();
+    if (s.fdActive && s.lateralMode === 'VOR') revertToRoll('VOR');
   };
 
   const pressVerticalMode = (mode: 'ALT' | 'VS' | 'FLC') => {
@@ -380,16 +420,22 @@ export function createAutopilot(deps: AutopilotDeps) {
     if (!s.apEngaged && s.manualPitch === null && a) patch.manualPitch = a.pitch;
 
     if (s.fdActive) {
-      const crossTrack = deps.gpsCrossTrack();
-      if (crossTrack === null) {
-        // Loss of the GPS course: an active GPS mode reverts to ROL with the wings rolled level.
-        if (s.lateralMode === 'GPS') {
-          Object.assign(patch, { lateralMode: 'ROL', rollReference: 0 });
+      const deviation = deps.navDeviation();
+      if (deviation === null) {
+        // Loss of the course or signal: an active NAV mode reverts to ROL, wings rolled level.
+        // An armed VOR waits for the station, as after tuning a different VOR.
+        if (isNavMode(s.lateralMode)) {
+          Object.assign(patch, {
+            lateralMode: 'ROL',
+            rollReference: 0,
+            lateralArmed: s.lateralMode === 'VOR' ? 'VOR' : null,
+          });
           patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
+        } else if (s.lateralArmed && s.lateralArmed !== 'VOR') {
+          Object.assign(patch, { lateralArmed: null });
         }
-        if (s.lateralArmed) Object.assign(patch, { lateralArmed: null });
-      } else if (s.lateralArmed === 'GPS' && Math.abs(crossTrack) < CDI_ONE_DOT_NM) {
-        Object.assign(patch, { lateralMode: 'GPS', lateralArmed: null });
+      } else if (s.lateralArmed && Math.abs(deviation.dots) < NAV_CAPTURE_DOTS) {
+        Object.assign(patch, { lateralMode: deviation.mode, lateralArmed: null });
         patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
       }
 
@@ -424,7 +470,7 @@ export function createAutopilot(deps: AutopilotDeps) {
     return true;
   };
 
-  return { store, handle, update, nudgeManualAttitude };
+  return { store, handle, update, nudgeManualAttitude, navSourceChanged, navStationChanged };
 }
 
 /** How far the pilot can pitch and bank the hand-flown aircraft, degrees. */
@@ -465,9 +511,9 @@ export interface AutopilotTargets {
 
 /**
  * The commands for the aircraft. With the autopilot engaged, they come from the flight
- * director's active modes; in GPS mode the heading comes from the navigation source: a heading
- * that makes good the ground track to the active waypoint, or along the OBS course, corrected for
- * wind drift (`gpsSteeringHeading` in cdi.ts). With the autopilot off, the
+ * director's active modes; in a NAV mode the heading comes from the navigation source: a heading
+ * that makes good the ground track to the active waypoint, or along the OBS or VOR course,
+ * corrected for wind drift (`gpsSteeringHeading`, `radioSteeringHeading` in cdi.ts). With the autopilot off, the
  * aircraft holds the pilot's attitude: wings level and the pitch it had when the autopilot came
  * off, until the flight controls move them.
  */
@@ -499,7 +545,7 @@ export function commandedTargets(
   const lateral: Partial<AutopilotTargets> =
     state.lateralMode === 'ROL'
       ? { bank: state.rollReference }
-      : state.lateralMode === 'GPS' && navHeading !== null
+      : isNavMode(state.lateralMode) && navHeading !== null
         ? { heading: navHeading }
         : {};
 
@@ -626,7 +672,7 @@ export function flightDirectorCommand(
   if (!s.fdActive) return null;
 
   const headingTarget =
-    s.lateralMode === 'GPS' && navHeading !== null ? navHeading : s.selectedHeading;
+    isNavMode(s.lateralMode) && navHeading !== null ? navHeading : s.selectedHeading;
   const roll =
     s.lateralMode === 'ROL'
       ? s.rollReference
