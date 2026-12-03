@@ -2,6 +2,7 @@ package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.NavPoint;
+import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
 import com.miro.aviation.service.NavDataService;
 import org.springframework.http.ResponseEntity;
@@ -90,5 +91,30 @@ public class NavDataController {
             @RequestParam double lon,
             @RequestParam(defaultValue = "200") double radius) {
         return navDataService.findNearbyNavaids(lat, lon, radius);
+    }
+
+    /**
+     * The airports nearest a position, closest first, with their runways. Only airports with an
+     * open runway matching the surface and minimum length are listed (System Setup Page criteria;
+     * the defaults are the Pilot's Guide's Hard Only and 3000 ft).
+     *
+     * @param lat Search center latitude
+     * @param lon Search center longitude
+     * @param radius Search radius in Nautical Miles (default 200)
+     * @param limit Maximum number of airports (default 25)
+     * @param surface ANY, HARD_ONLY, HARD_SOFT or WATER (default HARD_ONLY)
+     * @param minRunwayFt Minimum runway length in feet (default 3000)
+     * @return Airport details, nearest first
+     */
+    @GetMapping("/airports/nearest")
+    public List<AirportDetails> getNearestAirports(
+            @RequestParam double lat,
+            @RequestParam double lon,
+            @RequestParam(defaultValue = "200") double radius,
+            @RequestParam(defaultValue = "25") int limit,
+            @RequestParam(defaultValue = "HARD_ONLY") NearestAirportCriteria.Surface surface,
+            @RequestParam(defaultValue = "3000") int minRunwayFt) {
+        return navDataService.findNearestAirports(
+            lat, lon, radius, limit, new NearestAirportCriteria(surface, minRunwayFt));
     }
 }

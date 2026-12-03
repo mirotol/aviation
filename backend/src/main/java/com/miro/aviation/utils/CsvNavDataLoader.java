@@ -62,6 +62,9 @@ public class CsvNavDataLoader {
                     airport.setIataCode(row.get("iata_code"));
                     airport.setGpsCode(row.get("gps_code"));
                     airport.setLocalCode(row.get("local_code"));
+                    airport.setMunicipality(row.get("municipality"));
+                    airport.setRegion(row.get("iso_region"));
+                    airport.setCountry(row.get("iso_country"));
 
                     airports.add(airport);
 
@@ -171,6 +174,9 @@ public class CsvNavDataLoader {
                     navaid.setElevation(parseInteger(row.get("elevation_ft")));
                     navaid.setFrequencyKhz(parseInteger(row.get("frequency_khz")));
                     navaid.setAssociatedAirport(row.get("associated_airport"));
+                    navaid.setCountry(row.get("iso_country"));
+                    navaid.setMagneticVariation(parseDouble(row.get("magnetic_variation_deg")));
+                    navaid.setUsageType(row.get("usageType"));
 
                     navaids.add(navaid);
 

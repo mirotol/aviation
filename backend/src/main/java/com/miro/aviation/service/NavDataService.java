@@ -2,6 +2,7 @@ package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.NavPoint;
+import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
 import com.miro.aviation.utils.CsvNavDataLoader;
 import jakarta.annotation.PostConstruct;
@@ -237,7 +238,10 @@ public class NavDataService {
         if (airport == null) {
             return null;
         }
+        return getAirportDetails(airport);
+    }
 
+    private AirportDetails getAirportDetails(NavPoint airport) {
         // Get runways for this airport
         List<Runway> airportRunways = runwaysByAirportRef.getOrDefault(airport.getId(), List.of());
 
@@ -292,6 +296,32 @@ public class NavDataService {
     public List<NavPoint> findNearbyNavaids(double lat, double lon, double radiusNM) {
         return navaids.stream()
                 .filter(n -> calculateDistanceNM(lat, lon, n.getLatitude(), n.getLongitude()) <= radiusNM)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * The airports nearest a position, closest first, for the Nearest Airports lists (Pilot's
+     * Guide 190-02177-00, 5.3: up to 25 airports within 200 NM, filtered by the runway criteria
+     * of the System Setup Page). Each comes with its runways and associated navaids.
+     *
+     * @param lat      Latitude of the reference point in decimal degrees
+     * @param lon      Longitude of the reference point in decimal degrees
+     * @param radiusNM Only airports within this distance, nautical miles
+     * @param limit    At most this many airports
+     * @param criteria Runway surface and length an airport needs to be listed
+     * @return Airport details, nearest first
+     */
+    public List<AirportDetails> findNearestAirports(
+            double lat, double lon, double radiusNM, int limit, NearestAirportCriteria criteria) {
+        record Candidate(NavPoint airport, double distance) {}
+        return airports.stream()
+                .map(a -> new Candidate(a, calculateDistanceNM(lat, lon, a.getLatitude(), a.getLongitude())))
+                .filter(c -> c.distance() <= radiusNM)
+                .sorted(Comparator.comparingDouble(Candidate::distance))
+                .filter(c -> runwaysByAirportRef.getOrDefault(c.airport().getId(), List.of())
+                        .stream().anyMatch(criteria::matches))
+                .limit(Math.max(0, limit))
+                .map(c -> getAirportDetails(c.airport()))
                 .collect(Collectors.toList());
     }
 

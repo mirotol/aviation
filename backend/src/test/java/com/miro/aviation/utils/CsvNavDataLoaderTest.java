@@ -193,4 +193,28 @@ class CsvNavDataLoaderTest {
         assertEquals(1, navaids.size());
         assertEquals("1CD", navaids.get(0).getIdentifier());
     }
+
+    @Test
+    void testLoadAirports_CityAndRegion() {
+        String csv = "\"ident\",\"type\",\"latitude_deg\",\"longitude_deg\",\"iso_country\",\"iso_region\",\"municipality\"\n" +
+                "\"KTOP\",\"medium_airport\",\"39.0699\",\"-95.6226\",\"US\",\"US-KS\",\"Topeka\"\n";
+        NavPoint airport = CsvNavDataLoader.loadAirports(
+            new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8))).get(0);
+        assertEquals("Topeka", airport.getMunicipality());
+        assertEquals("US-KS", airport.getRegion());
+        assertEquals("US", airport.getCountry());
+    }
+
+    @Test
+    void testLoadNavaids_ClassAndMagneticVariation() {
+        String csv = "\"ident\",\"type\",\"frequency_khz\",\"latitude_deg\",\"longitude_deg\",\"iso_country\",\"magnetic_variation_deg\",\"usageType\"\n" +
+                "\"TOP\",\"VORTAC\",\"117800\",\"39.137\",\"-95.549\",\"US\",\"5.001\",\"BOTH\"\n" +
+                "\"XX\",\"VOR\",\"113000\",\"39.0\",\"-95.0\",\"US\",\"\",\"\"\n";
+        List<NavPoint> navaids = CsvNavDataLoader.loadNavaids(
+            new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+        assertEquals(5.001, navaids.get(0).getMagneticVariation(), 1e-9);
+        assertEquals("BOTH", navaids.get(0).getUsageType());
+        assertEquals("US", navaids.get(0).getCountry());
+        assertNull(navaids.get(1).getMagneticVariation());
+    }
 }

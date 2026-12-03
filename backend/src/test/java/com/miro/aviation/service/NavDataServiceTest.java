@@ -2,6 +2,7 @@ package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.NavPoint;
+import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -277,5 +278,51 @@ class NavDataServiceTest {
         List<NavPoint> navaids = navDataService.getAllNavaids();
         assertNotNull(navaids);
         assertEquals(2, navaids.size());
+    }
+
+    /** EFNU gets a 2000 ft turf strip; EFHK's two runways become asphalt and concrete. */
+    @SuppressWarnings("unchecked")
+    private void giveRunwaySurfaces() {
+        List<Runway> efhk = navDataService.getRunwaysForAirport("EFHK");
+        efhk.get(0).setSurface("ASPH");
+        efhk.get(1).setSurface("CONC");
+        Runway strip = new Runway();
+        strip.setAirportRef(12346L);
+        strip.setLengthFt(2000);
+        strip.setSurface("TURF");
+        Map<Long, List<Runway>> byRef = (Map<Long, List<Runway>>)
+            ReflectionTestUtils.getField(navDataService, "runwaysByAirportRef");
+        byRef.put(12346L, List.of(strip));
+    }
+
+    @Test
+    void testFindNearestAirports_DefaultCriteriaSkipShortSoftStrips() {
+        giveRunwaySurfaces();
+        // Next to EFNU, but its strip is turf and too short.
+        List<AirportDetails> nearest = navDataService.findNearestAirports(
+            60.3339, 24.2964, 200, 25, NearestAirportCriteria.DEFAULT);
+        assertEquals(1, nearest.size());
+        assertEquals("EFHK", nearest.get(0).airport().getIdentifier());
+        assertEquals(2, nearest.get(0).runways().size());
+    }
+
+    @Test
+    void testFindNearestAirports_AnySurfaceSortsByDistanceAndLimits() {
+        giveRunwaySurfaces();
+        NearestAirportCriteria any = new NearestAirportCriteria(NearestAirportCriteria.Surface.ANY, 0);
+        List<AirportDetails> nearest = navDataService.findNearestAirports(60.3339, 24.2964, 200, 25, any);
+        assertEquals(List.of("EFNU", "EFHK"),
+            nearest.stream().map(d -> d.airport().getIdentifier()).toList());
+
+        List<AirportDetails> one = navDataService.findNearestAirports(60.3339, 24.2964, 200, 1, any);
+        assertEquals(1, one.size());
+        assertEquals("EFNU", one.get(0).airport().getIdentifier());
+    }
+
+    @Test
+    void testFindNearestAirports_OutsideRadius() {
+        giveRunwaySurfaces();
+        NearestAirportCriteria any = new NearestAirportCriteria(NearestAirportCriteria.Surface.ANY, 0);
+        assertTrue(navDataService.findNearestAirports(0, 0, 200, 25, any).isEmpty());
     }
 }

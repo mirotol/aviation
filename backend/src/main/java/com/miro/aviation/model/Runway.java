@@ -81,6 +81,11 @@ public class Runway {
         this.surface = surface;
     }
 
+    /** The surface category the G1000 shows, derived from {@link #getSurface()}. */
+    public RunwaySurface getSurfaceType() {
+        return RunwaySurface.classify(surface);
+    }
+
     public Boolean getLighted() {
         return lighted;
     }
