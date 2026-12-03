@@ -2,7 +2,9 @@ import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
 import { autopilot, cdi } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
-import { useCdiIndication } from '../../../avionics/hooks';
+import { useBearingIndications, useCdiIndication } from '../../../avionics/hooks';
+import { BearingIndex } from '../../../avionics/bearingPointers';
+import BearingInfoWindow from './BearingInfoWindow';
 import { TREND_SECONDS, turnRateDegPerSec } from '../../../avionics/airData';
 import '../styles/HSI.css';
 
@@ -18,6 +20,32 @@ const pad3 = (deg: number) => String(((Math.round(deg) % 360) + 360) % 360).padS
 /** A course as the G1000 shows it: 001–360, north is 360. */
 const courseText = (deg: number) => (pad3(deg) === '000' ? '360' : pad3(deg));
 const CARDINALS: Record<number, string> = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
+
+/**
+ * The white ring between the CDI and the bearing pointers, and the pointers' ends, as radii. The
+ * proportions follow the Working Title NXi rose (`PFD/Components/HSI`), scaled to CARD_R.
+ */
+const BRG_RING_R = 75;
+const BRG_HEAD_R = 105;
+const BRG_TAIL_R = 113;
+/**
+ * Bearing pointers pointing up (rotate to the bearing): an open arrowhead at the head end and a
+ * shaft out to the ring, and a tail from the ring outward. BRG1 is single-line; BRG2 is
+ * double-line with a box tail.
+ */
+const BRG_POINTERS: Record<BearingIndex, string> = {
+  0: [
+    `M 0 ${-BRG_HEAD_R} V ${-BRG_RING_R}`,
+    `M -15 -84 L 0 -99 L 15 -84`,
+    `M 0 ${BRG_RING_R} V ${BRG_TAIL_R}`,
+  ].join(' '),
+  1: [
+    `M 0 ${-BRG_HEAD_R} V -99`,
+    `M -15 -84 L 0 -99 L 15 -84`,
+    `M -5 -94 V ${-BRG_RING_R} M 5 -94 V ${-BRG_RING_R}`,
+    `M -5 ${BRG_RING_R} V 105 H 5 V ${BRG_RING_R} M 0 105 V ${BRG_TAIL_R}`,
+  ].join(' '),
+};
 
 /** Point on a circle of radius r at a compass angle (0 = up, clockwise). */
 const polar = (deg: number, r: number) => {
@@ -36,12 +64,18 @@ const polar = (deg: number, r: number) => {
  * line arrow for GPS and NAV1 and a double line arrow for NAV2. Without valid deviation (no GPS
  * leg, no station received) the deviation bar isn't drawn, and the TO/FROM arrow shows only with
  * a NAVAID received.
+ *
+ * The two bearing pointers (cyan, BRG1 single-line, BRG2 double-line) sit outside a white ring
+ * that keeps them apart from the CDI, and are drawn under it, so they never hide it (2.1 "Bearing
+ * Pointers and Information Windows", Figure 2-18). A pointer without a bearing (no station
+ * received, no active waypoint) is removed, while its information window stays.
  */
 export default function HSI() {
   const snapshot = useFlightData();
   const selectedHeading = useStore(autopilot.store, (s) => s.selectedHeading);
   const obsActive = useStore(cdi.store, (s) => s.obsActive);
   const indication = useCdiIndication();
+  const bearings = useBearingIndications();
   const gps = indication.source === 'GPS';
   const sourceClass = gps ? 'gps' : 'nav';
 
@@ -71,6 +105,7 @@ export default function HSI() {
     <div className="hsi">
       <svg viewBox="-170 -170 340 340" className="hsi-svg">
         <circle r={CARD_R + 4} className="hsi-face" />
+        {(bearings[0] || bearings[1]) && <circle r={BRG_RING_R} className="hsi-brg-ring" />}
 
         {/* Turn rate indicator: half-standard and standard rate marks, magenta 6 s trend */}
         <path
@@ -134,6 +169,20 @@ export default function HSI() {
           <g transform={`rotate(${track})`}>
             <path d={`M 0 ${-CARD_R + 2} l 5 7 l -5 7 l -5 -7 z`} className="hsi-track-diamond" />
           </g>
+
+          {/* Bearing pointers, under the CDI */}
+          {bearings.map(
+            (b, i) =>
+              b?.bearing != null && (
+                <path
+                  key={i}
+                  d={BRG_POINTERS[i as BearingIndex]}
+                  transform={`rotate(${b.bearing})`}
+                  className="hsi-brg-pointer"
+                  data-testid={`hsi-brg${i + 1}-pointer`}
+                />
+              )
+          )}
 
           {/* Course pointer and course deviation indicator */}
           {indication.course !== null && (
@@ -211,6 +260,9 @@ export default function HSI() {
           {indication.courseLabel}{' '}
           <span className={`hsi-dtk ${sourceClass}`}>{courseText(indication.course)}°</span>
         </div>
+      )}
+      {bearings.map(
+        (b, i) => b && <BearingInfoWindow key={i} index={i as BearingIndex} indication={b} />
       )}
     </div>
   );
