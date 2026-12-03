@@ -1,11 +1,13 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { autopilot, cdi } from '../../../avionics/cockpit';
+import { autopilot, cdi, pfdMap } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useBearingIndications, useCdiIndication } from '../../../avionics/hooks';
 import { BearingIndex } from '../../../avionics/bearingPointers';
 import BearingInfoWindow from './BearingInfoWindow';
 import { TREND_SECONDS, turnRateDegPerSec } from '../../../avionics/airData';
+import { declutter, pfdMapRangeNM } from '../../../avionics/pfd/pfdMap';
+import MovingMap from '../../mfd/components/MovingMap';
 import '../styles/HSI.css';
 
 /** Compass card radius in SVG units (the view box is 340 x 340, centred on 0,0). */
@@ -69,6 +71,13 @@ const polar = (deg: number, r: number) => {
  * that keeps them apart from the CDI, and are drawn under it, so they never hide it (2.1 "Bearing
  * Pointers and Information Windows", Figure 2-18). A pointer without a bearing (no station
  * received, no active waypoint) is removed, while its information window stays.
+ *
+ * With Map/HSI > Layout > HSI Map, a heading-up moving map fills the compass card, under the
+ * rose, needles and pointers (Table 1-3; Cockpit Reference Guide, "Horizontal Situation
+ * Indicator"). The range, set with the PFD's RANGE knob, spans the aircraft to the compass ring
+ * and is shown inside the card at the lower left; the map is the Working Title NXi's
+ * (`PFD/Components/HSI/HSIMap.tsx`: full rose, map clipped to it). The range placement is
+ * inferred.
  */
 export default function HSI() {
   const snapshot = useFlightData();
@@ -76,6 +85,9 @@ export default function HSI() {
   const obsActive = useStore(cdi.store, (s) => s.obsActive);
   const indication = useCdiIndication();
   const bearings = useBearingIndications();
+  const hsiMap = useStore(pfdMap.store, (s) => s.layout === 'HSI');
+  const mapRangeNM = useStore(pfdMap.store, pfdMapRangeNM);
+  const mapDetail = useStore(pfdMap.store, (s) => s.detail);
   const gps = indication.source === 'GPS';
   const sourceClass = gps ? 'gps' : 'nav';
 
@@ -103,8 +115,19 @@ export default function HSI() {
 
   return (
     <div className="hsi">
+      {hsiMap && (
+        <div className="hsi-map" data-testid="hsi-map">
+          <MovingMap
+            rangeNM={mapRangeNM}
+            rangeRadius={({ width }) => (width * CARD_R) / (2 * (CARD_R + 4))}
+            bearing={heading}
+            hide={declutter(mapDetail)}
+            ownship={false}
+          />
+        </div>
+      )}
       <svg viewBox="-170 -170 340 340" className="hsi-svg">
-        <circle r={CARD_R + 4} className="hsi-face" />
+        <circle r={CARD_R + 4} className={hsiMap ? 'hsi-face map' : 'hsi-face'} />
         {(bearings[0] || bearings[1]) && <circle r={BRG_RING_R} className="hsi-brg-ring" />}
 
         {/* Turn rate indicator: half-standard and standard rate marks, magenta 6 s trend */}
@@ -242,6 +265,12 @@ export default function HSI() {
           {pad3(heading)}°
         </text>
 
+        {hsiMap && (
+          <text x={-CARD_R + 40} y={CARD_R - 52} className="hsi-map-range">
+            {mapRangeNM}
+            <tspan className="hsi-map-range-unit">NM</tspan>
+          </text>
+        )}
         <text x={-46} y={14} className={`hsi-source ${sourceClass}`}>
           {indication.label}
         </text>

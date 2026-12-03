@@ -1,6 +1,7 @@
 import { menu, MenuNavigation, MenuSource, Softkey, SoftkeyMenu } from '../core/softkeys';
 import { WindOption } from '../windData';
 import { BearingIndex } from '../bearingPointers';
+import { DETAIL_LABELS, MapDetail, PfdMapLayout } from './pfdMap';
 
 /**
  * PFD softkey menus of the G1000 NXi (Cessna NAV III).
@@ -33,6 +34,14 @@ export interface PfdMenuActions {
   toggleTimerRefs?: () => void;
   /** Nearest: open or close the Nearest Airports Window (5.3). */
   toggleNearest?: () => void;
+  /** Map/HSI > Layout > Map Off / Inset Map / HSI Map: select the PFD map (see pfdMap.ts). */
+  setMapLayout?: (layout: PfdMapLayout) => void;
+  /** The selected PFD map, for the Layout softkeys' annunciators. */
+  mapLayout?: () => PfdMapLayout;
+  /** Map/HSI > Detail: the next declutter level of the PFD map. */
+  cycleMapDetail?: () => void;
+  /** The PFD map's declutter level, shown on the Detail softkey. */
+  mapDetail?: () => MapDetail;
 }
 
 /**
@@ -52,28 +61,42 @@ export function createPfdMenus(
     action: () => nav.push(target),
   });
 
-  const layoutMenu = menu({
-    0: { label: 'Map Off' },
-    1: { label: 'Inset Map' },
-    2: { label: 'HSI Map' },
-    3: { label: 'TFC Map' },
-    7: { label: 'Wx LGND' },
-    10: back,
-    11: alerts,
+  // Map/HSI > Layout (Table 1-3): the PFD map choices are exclusive, and the selected one's
+  // annunciator is lit (Working Title `MapHSILayoutMenu`). Rebuilt on refresh to follow it.
+  const layoutKey = (label: string, layout: PfdMapLayout): Softkey => ({
+    label,
+    action: actions.setMapLayout && (() => actions.setMapLayout?.(layout)),
+    on: actions.mapLayout?.() === layout,
   });
+  const layoutMenu = () =>
+    menu({
+      0: layoutKey('Map Off', 'OFF'),
+      1: layoutKey('Inset Map', 'INSET'),
+      2: layoutKey('HSI Map', 'HSI'),
+      3: { label: 'TFC Map' },
+      7: { label: 'Wx LGND' },
+      10: back,
+      11: alerts,
+    });
 
-  const mapHsiMenu = menu({
-    0: sub('Layout', layoutMenu),
-    1: { label: 'Detail' },
-    2: { label: 'Traffic' },
-    3: { label: 'Topo' },
-    4: { label: 'Rel Ter' },
-    5: { label: 'NEXRAD' },
-    6: { label: 'METAR' },
-    7: { label: 'Lightning' },
-    10: back,
-    11: alerts,
-  });
+  // Detail shows the declutter level under its label (5.2 "Map Declutter").
+  const detailValue = () => {
+    const detail = actions.mapDetail?.();
+    return detail && DETAIL_LABELS[detail];
+  };
+  const mapHsiMenu = () =>
+    menu({
+      0: sub('Layout', layoutMenu),
+      1: { label: 'Detail', action: actions.cycleMapDetail, value: detailValue() },
+      2: { label: 'Traffic' },
+      3: { label: 'Topo' },
+      4: { label: 'Rel Ter' },
+      5: { label: 'NEXRAD' },
+      6: { label: 'METAR' },
+      7: { label: 'Lightning' },
+      10: back,
+      11: alerts,
+    });
 
   // Pathways, HDG LBL and APT Sign need Terrain on (Pilot's Guide 8.1); none is modelled yet.
   const svtMenu = () =>

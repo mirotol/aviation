@@ -18,6 +18,7 @@ export const SoftkeyBar: React.FC<{ type: DisplayId }> = ({ type }) => {
           className={`softkey-label ${key?.label ? 'has-label' : ''} ${key?.on ? 'on' : ''}`}
         >
           {key?.label}
+          {key?.value && <span className="softkey-value">{key.value}</span>}
         </div>
       ))}
     </div>
