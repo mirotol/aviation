@@ -25,7 +25,20 @@ import { DirectToWindowDeps } from './fms/directToWindow';
 import { searchWaypoints } from './fms/waypointSearch';
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
-import { courseGuidance, createCdi, createDriftFilter, gpsSteeringHeading } from './cdi';
+import {
+  cdiIndication,
+  courseGuidance,
+  createCdi,
+  createDriftFilter,
+  gpsSteeringHeading,
+  navIndexOf,
+  NavSignal,
+  navModeOf,
+  radioSteeringHeading,
+} from './cdi';
+import { createNavRadios, NavRadiosState } from './navRadios';
+import { createNavReceiver, fetchNearbyNavaids, NavReceiverState } from './navReceiver';
+import { bearingDeg } from './fms/geo';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
 import { createWindControl } from './windControl';
@@ -44,13 +57,23 @@ export const routers: Record<DisplayId, InputRouter> = {
 
 export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
-export const cdi = createCdi({ activeLeg: () => currentActiveLeg() });
+export const navRadios = createNavRadios();
+export const navReceiver = createNavReceiver({ fetchNavaids: fetchNearbyNavaids });
+export const cdi = createCdi({
+  activeLeg: () => currentActiveLeg(),
+  bearingToStation: (index) => {
+    const station = navReceiver.store.get().received[index];
+    const snapshot = telemetryStore.get().snapshot;
+    return station && snapshot ? bearingDeg(snapshot.position, station) : null;
+  },
+});
 export const svt = createSvt();
 /** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
 const drift = createDriftFilter();
 export const pfd = createPfd(routers.PFD, {
   standardBaro: airData.setStandardBaro,
   toggleObs: cdi.toggleObs,
+  cycleCdi: () => cycleCdiSource(),
   obsActive: () => cdi.store.get().obsActive,
   toggleSvtTerrain: svt.toggleTerrain,
   svtTerrainOn: () => svt.store.get().terrain,
@@ -70,7 +93,10 @@ export const windControl = createWindControl({ telemetry: telemetryStore, send: 
 
 export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
-  gpsCrossTrack: () => gpsGuidance()?.crossTrack ?? null,
+  navDeviation: () => {
+    const indication = currentCdi();
+    return indication.dots === null ? null : { mode: navModeOf(indication), dots: indication.dots };
+  },
 });
 export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
 
@@ -80,6 +106,18 @@ for (const router of Object.values(routers)) {
   router.push(autopilot.handle);
   router.push(airData.handle);
   router.push(cdi.handle);
+  router.push(navRadios.handle);
+}
+
+/**
+ * CDI softkey: the next navigation source. A NAV source takes the NAV tuning box (4.3), and an
+ * active NAV mode rolls the wings level (7.3).
+ */
+function cycleCdiSource() {
+  cdi.cycleSource();
+  const index = navIndexOf(cdi.store.get().source);
+  if (index !== null) navRadios.selectForTuning(index);
+  autopilot.navSourceChanged();
 }
 
 export const softkeySystems = { PFD: pfd.softkeys, MFD: mfd.softkeys } as const;
@@ -150,6 +188,28 @@ export function aircraftState(): AircraftState | null {
   };
 }
 
+/** Each NAV radio's active frequency and the station it receives. */
+export function navSignals(
+  radios: NavRadiosState,
+  receiver: NavReceiverState
+): [NavSignal, NavSignal] {
+  return [0, 1].map((i) => ({
+    frequency: radios.radios[i].active,
+    station: receiver.received[i],
+  })) as [NavSignal, NavSignal];
+}
+
+/** What the CDI shows now, from the selected source. */
+function currentCdi() {
+  const snapshot = telemetryStore.get().snapshot;
+  return cdiIndication(
+    cdi.store.get(),
+    currentActiveLeg(),
+    snapshot?.position ?? null,
+    navSignals(navRadios.store.get(), navReceiver.store.get())
+  );
+}
+
 /** The GPS course the CDI shows (the FMS leg, or the OBS course), or null without one. */
 function gpsGuidance() {
   const snapshot = telemetryStore.get().snapshot;
@@ -163,6 +223,12 @@ function gpsGuidance() {
  * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`).
  */
 export function navHeading(): number | null {
+  if (cdi.store.get().source !== 'GPS') {
+    const { course, crossTrack } = currentCdi();
+    return course !== null && crossTrack !== null
+      ? radioSteeringHeading(course, crossTrack, drift.get())
+      : null;
+  }
   const leg = currentActiveLeg();
   const guidance = gpsGuidance();
   if (!leg || !guidance) return null;
@@ -206,6 +272,8 @@ function onTelemetry() {
     timestamp: snapshot.timestamp,
   });
   flightControls.update(Date.now()); // hand-flying inputs move the held attitude
+  const [nav1, nav2] = navRadios.store.get().radios;
+  navReceiver.update(snapshot.position, snapshot.altitude.altitude, [nav1.active, nav2.active]);
 
   const plan = flightPlanStore.get();
   // OBS mode suspends automatic waypoint sequencing.
@@ -244,7 +312,16 @@ flightPlanStore.subscribe(() => {
   autopilot.update();
   syncAutopilot();
 });
+// Tuning a different VOR on the selected radio: VOR mode reverts to armed (7.3).
+let lastActive = navRadios.store.get().radios.map((r) => r.active);
+navRadios.store.subscribe(() => {
+  const active = navRadios.store.get().radios.map((r) => r.active);
+  const index = navIndexOf(cdi.store.get().source);
+  if (index !== null && active[index] !== lastActive[index]) autopilot.navStationChanged();
+  lastActive = active;
+});
 onChannelReset(() => {
+  navReceiver.reset();
   windData.reset(); // a new provider or recording: recompute from scratch
   drift.reset();
   throttle.store.set({ pending: null });

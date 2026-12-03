@@ -59,7 +59,7 @@ describe('CRS knob and OBS mode', () => {
   it('enters OBS on the current desired track and turns the course 1° per click', () => {
     const cdi = setup();
     cdi.toggleObs();
-    expect(cdi.store.get()).toEqual({ obsActive: true, selectedCourse: 360 });
+    expect(cdi.store.get()).toMatchObject({ obsActive: true, selectedCourse: 360 });
 
     cdi.handle(crs('inc'));
     expect(cdi.store.get().selectedCourse).toBe(1);

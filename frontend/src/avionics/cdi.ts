@@ -2,15 +2,23 @@ import { createStore } from './core/store';
 import { BezelEvent, isKnobPush, isKnobTurn } from './core/bezel';
 import { courseCrossTrackNm, LatLon, normalize180, normalize360 } from './fms/geo';
 import { ActiveLegInfo } from './fms/flightPlan';
+import { isLocalizerFrequency, NavIndex } from './navRadios';
+import { vorGuidance } from './navReceiver';
 
 /**
- * The CDI's course: the pilot-selected course (CRS) and GPS OBS mode.
+ * The CDI: its navigation source, the pilot-selected course (CRS) and GPS OBS mode.
  *
- * GPS (the FMS) is the only navigation source: there are no NAV radios yet, so the CDI softkey
- * has nothing to cycle to. On the G1000 NXi the small CRS knob sets the course only for VOR/LOC
- * or in GPS OBS mode ("when the VOR1, VOR2, or OBS/SUSP mode is selected", Pilot's Guide
- * 190-02177-00). With GPS sequencing a flight plan, the FMS owns the desired track, so the knob
- * is ignored until the pilot presses the OBS softkey.
+ * The CDI softkey cycles the source GPS → NAV1 → NAV2 → GPS (Pilot's Guide 190-02177-00, 2.1
+ * "Course Deviation Indicator" and 4.3 "NAV Radio Selection and Activation"). A NAV source is
+ * labelled VOR1/VOR2 or LOC1/LOC2 by the frequency tuned, and moves the NAV tuning box to that
+ * radio (wired in cockpit.ts).
+ *
+ * On the G1000 NXi the small CRS knob sets the course only for VOR/LOC or in GPS OBS mode ("when
+ * the VOR1, VOR2, or OBS/SUSP mode is selected", Fig. 1-2). With GPS sequencing a flight plan,
+ * the FMS owns the desired track, so the knob is ignored until the pilot presses the OBS softkey.
+ * Each NAV radio keeps its own course, as a pair of mechanical OBS heads would (inferred: the
+ * guide doesn't say whether the course is shared). OBS mode is a GPS mode, so the OBS softkey
+ * does nothing with a NAV source (inferred).
  *
  * In OBS mode:
  * - Waypoint sequencing is suspended; the active waypoint stays the reference after passing it.
@@ -24,16 +32,29 @@ import { ActiveLegInfo } from './fms/flightPlan';
  * Outside OBS mode the synced course isn't shown, so the push has no visible effect. Standard
  * pressure is on PFD Opt > STD Baro.
  */
+export type CdiSource = 'GPS' | 'NAV1' | 'NAV2';
+
 export interface CdiState {
+  source: CdiSource;
   obsActive: boolean;
-  /** Selected course, degrees, 1–360 (north is 360, as the G1000 shows it). */
+  /** GPS OBS course, degrees, 1–360 (north is 360, as the G1000 shows it). */
   selectedCourse: number;
+  /** The selected course of NAV1 and NAV2, degrees, 1–360. */
+  navCourses: readonly [number, number];
 }
 
 export interface CdiDeps {
   /** The active leg, or null without a flight plan. */
   activeLeg(): ActiveLegInfo | null;
+  /** Bearing to the station a NAV radio receives, or null without one. */
+  bearingToStation?(index: NavIndex): number | null;
 }
+
+const NEXT_SOURCE: Record<CdiSource, CdiSource> = { GPS: 'NAV1', NAV1: 'NAV2', NAV2: 'GPS' };
+
+/** The NAV radio of a source, or null for GPS. */
+export const navIndexOf = (source: CdiSource): NavIndex | null =>
+  source === 'NAV1' ? 0 : source === 'NAV2' ? 1 : null;
 
 /** One click of the CRS knob, wrapping 360 ↔ 001. */
 export const stepCourse = (course: number, step: number) =>
@@ -43,10 +64,26 @@ export const stepCourse = (course: number, step: number) =>
 export const toCourse = (deg: number) => normalize360(Math.round(deg) - 1) + 1;
 
 export function createCdi(deps: CdiDeps) {
-  const store = createStore<CdiState>({ obsActive: false, selectedCourse: 360 });
+  const store = createStore<CdiState>({
+    source: 'GPS',
+    obsActive: false,
+    selectedCourse: 360,
+    navCourses: [360, 360],
+  });
+
+  /** CDI softkey: the next navigation source. */
+  const cycleSource = () => store.set((s) => ({ source: NEXT_SOURCE[s.source] }));
+
+  const setNavCourse = (index: NavIndex, course: number) =>
+    store.set((s) => {
+      const navCourses = [...s.navCourses] as [number, number];
+      navCourses[index] = course;
+      return { navCourses };
+    });
 
   /** OBS softkey: enters OBS mode on the current desired track, or returns to sequencing. */
   const toggleObs = () => {
+    if (store.get().source !== 'GPS') return;
     if (store.get().obsActive) {
       store.set({ obsActive: false });
       return;
@@ -60,15 +97,24 @@ export function createCdi(deps: CdiDeps) {
 
   /** Small ring of the CRS/BARO knob (course), and its push. */
   const handle = (e: BezelEvent): boolean => {
+    const nav = navIndexOf(store.get().source);
     if (isKnobTurn(e, 'CRS_BARO', 'inner')) {
-      // Ignored outside OBS mode: the FMS controls the desired track.
-      if (store.get().obsActive) {
-        const step = e.dir === 'inc' ? 1 : -1;
+      const step = e.dir === 'inc' ? 1 : -1;
+      if (nav !== null) {
+        setNavCourse(nav, stepCourse(store.get().navCourses[nav], step));
+      } else if (store.get().obsActive) {
+        // Ignored outside OBS mode: the FMS controls the desired track.
         store.set((s) => ({ selectedCourse: stepCourse(s.selectedCourse, step) }));
       }
       return true;
     }
     if (isKnobPush(e, 'CRS_BARO')) {
+      if (nav !== null) {
+        // "Return the course pointer to the bearing of the … navigation station" (2.1, HSI).
+        const bearing = deps.bearingToStation?.(nav);
+        if (bearing != null) setNavCourse(nav, toCourse(bearing));
+        return true;
+      }
       const leg = deps.activeLeg();
       if (leg) store.set({ selectedCourse: toCourse(leg.bearing) });
       return true;
@@ -76,7 +122,7 @@ export function createCdi(deps: CdiDeps) {
     return false;
   };
 
-  return { store, handle, toggleObs, cancelObs };
+  return { store, handle, toggleObs, cancelObs, cycleSource };
 }
 
 export type Cdi = ReturnType<typeof createCdi>;
@@ -97,7 +143,7 @@ export interface CourseGuidance {
  */
 export function courseGuidance(
   leg: ActiveLegInfo,
-  cdi: CdiState,
+  cdi: Pick<CdiState, 'obsActive' | 'selectedCourse'>,
   position: LatLon
 ): CourseGuidance {
   if (!cdi.obsActive) return { course: leg.dtk, crossTrack: leg.crossTrack, toFrom: 'TO' };
@@ -108,6 +154,77 @@ export function courseGuidance(
     toFrom: Math.abs(normalize180(leg.bearing - course)) <= 90 ? 'TO' : 'FROM',
   };
 }
+
+/** One GPS CDI dot in the en-route scale: full scale is two dots, 2 NM. */
+export const GPS_NM_PER_DOT = 1;
+
+export type CdiLabel = 'GPS' | 'VOR1' | 'LOC1' | 'VOR2' | 'LOC2';
+
+/** What the HSI's CDI shows, from whichever source is selected. */
+export interface CdiIndication {
+  source: CdiSource;
+  /** Source label on the HSI: magenta GPS, green VOR/LOC. */
+  label: CdiLabel;
+  /** Course pointer, degrees true, or null without a GPS leg. */
+  course: number | null;
+  /** The readout beside the HSI: DTK for GPS sequencing, CRS for OBS, VOR and LOC. */
+  courseLabel: 'DTK' | 'CRS';
+  /**
+   * Deviation in dots, right of course (+), not limited to full scale. Null when the deviation
+   * isn't valid (no GPS leg, no station received), and then the CDI is not drawn (2.1).
+   */
+  dots: number | null;
+  /** Null when no NAVAID is received: the TO/FROM arrow shows only with a signal. */
+  toFrom: 'TO' | 'FROM' | null;
+  /** Distance right (+) or left (-) of the course line, NM, for the steering; null if invalid. */
+  crossTrack: number | null;
+}
+
+/** A NAV radio as the CDI needs it: the active frequency and the station received on it. */
+export interface NavSignal {
+  frequency: number;
+  station: LatLon | null;
+}
+
+/** The CDI for the selected source. */
+export function cdiIndication(
+  cdi: CdiState,
+  leg: ActiveLegInfo | null,
+  position: LatLon | null,
+  nav: readonly [NavSignal, NavSignal]
+): CdiIndication {
+  const index = navIndexOf(cdi.source);
+  if (index === null) {
+    const guidance = leg && position ? courseGuidance(leg, cdi, position) : null;
+    return {
+      source: 'GPS',
+      label: 'GPS',
+      course: guidance?.course ?? null,
+      courseLabel: cdi.obsActive ? 'CRS' : 'DTK',
+      dots: guidance ? guidance.crossTrack / GPS_NM_PER_DOT : null,
+      toFrom: guidance?.toFrom ?? null,
+      crossTrack: guidance?.crossTrack ?? null,
+    };
+  }
+  const { frequency, station } = nav[index];
+  const localizer = isLocalizerFrequency(frequency);
+  const course = cdi.navCourses[index];
+  // No localizer data: a LOC frequency never has a station (navReceiver.ts).
+  const vor = station && position && !localizer ? vorGuidance(station, position, course) : null;
+  return {
+    source: cdi.source,
+    label: `${localizer ? 'LOC' : 'VOR'}${index + 1}` as CdiLabel,
+    course,
+    courseLabel: 'CRS',
+    dots: vor?.dots ?? null,
+    toFrom: vor?.toFrom ?? null,
+    crossTrack: vor?.crossTrack ?? null,
+  };
+}
+
+/** The flight director's NAV mode for a CDI source (Table 7-3: GPS, VOR or LOC). */
+export const navModeOf = (indication: CdiIndication): 'GPS' | 'VOR' | 'LOC' =>
+  indication.label === 'GPS' ? 'GPS' : indication.label.startsWith('LOC') ? 'LOC' : 'VOR';
 
 /** Intercept angle per nautical mile off course, and the largest intercept angle. */
 const INTERCEPT_DEG_PER_NM = 60;
@@ -195,6 +312,14 @@ export function createDriftFilter() {
 }
 
 export type DriftFilter = ReturnType<typeof createDriftFilter>;
+
+/**
+ * The heading VOR/LOC navigation mode flies: "roll steering commands from the Selected Course
+ * and deviation" (7.3 "Navigation Modes"), joining and holding the course, corrected for drift.
+ */
+export function radioSteeringHeading(course: number, crossTrack: number, driftDeg: number): number {
+  return headingForTrack(interceptTrack(course, crossTrack), driftDeg);
+}
 
 /**
  * The heading GPS mode flies: a track straight to the active waypoint, or in OBS mode a track

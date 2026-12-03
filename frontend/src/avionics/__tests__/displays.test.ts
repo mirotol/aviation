@@ -142,6 +142,15 @@ describe('PFD', () => {
     expect(obsKey()).toMatchObject({ label: 'OBS', on: true });
   });
 
+  it('CDI (slot 5) cycles the navigation source', () => {
+    const router = new InputRouter();
+    const cycleCdi = jest.fn();
+    const pfd = createPfd(router, { cycleCdi });
+    expect(pfd.softkeys.store.get().visible[5]).toMatchObject({ label: 'CDI' });
+    router.dispatch({ type: 'softkey', display: 'PFD', index: 5 });
+    expect(cycleCdi).toHaveBeenCalledTimes(1);
+  });
+
   it('PFD Opt > Wind selects each option and Off, lighting only the selected softkey', () => {
     const router = new InputRouter();
     const pfd = createPfd(router);

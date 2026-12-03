@@ -10,6 +10,7 @@ import {
   INITIAL_AUTOPILOT,
   rollHoldReference,
   targetsDiffer,
+  NavMode,
   TRANSITION_FLASH_MS,
 } from '../autopilot';
 import { BezelEvent, KeyId } from '../core/bezel';
@@ -24,12 +25,16 @@ const LEVEL: AircraftState = {
   heading: 123.6,
 };
 
-/** An autopilot wired to a fake aircraft, GPS course and clock the test can change. */
+/**
+ * An autopilot wired to a fake aircraft, CDI and clock the test can change. `crossTrack` is the
+ * deviation in dots (1 NM per dot on the en-route GPS scale), from the `navMode` source.
+ */
 function setup(aircraft: AircraftState | null = { ...LEVEL }, crossTrack: number | null = null) {
-  const env = { aircraft, crossTrack, now: 1_000 };
+  const env = { aircraft, crossTrack, navMode: 'GPS' as NavMode, now: 1_000 };
   const ap = createAutopilot({
     aircraft: () => env.aircraft,
-    gpsCrossTrack: () => env.crossTrack,
+    navDeviation: () =>
+      env.crossTrack === null ? null : { mode: env.navMode, dots: env.crossTrack },
     now: () => env.now,
   });
   const press = (key: KeyId, display: 'PFD' | 'MFD' = 'MFD') =>
@@ -202,6 +207,67 @@ describe('lateral modes', () => {
     expect(state().lateralArmed).toBe('GPS');
     press('AFCS_NAV');
     expect(state()).toMatchObject({ lateralArmed: null, lateralMode: 'ROL' });
+  });
+
+  it('NAV flies the CDI source: VOR arms beyond a dot and captures within one', () => {
+    const { press, env, fly, annunciation } = setup(LEVEL, 1.5);
+    env.navMode = 'VOR';
+    press('AFCS_NAV');
+    expect(annunciation()).toMatchObject({ lateralArmed: 'VOR', lateralActive: 'ROL' });
+    env.crossTrack = -0.5;
+    fly({});
+    expect(annunciation()).toMatchObject({ lateralArmed: null, lateralActive: 'VOR' });
+  });
+
+  it('NAV does nothing without a valid signal, but still disarms an armed mode', () => {
+    const { press, env, state } = setup(LEVEL, null);
+    env.navMode = 'VOR';
+    press('AFCS_NAV');
+    expect(state().fdActive).toBe(false);
+    env.crossTrack = 3;
+    press('AFCS_NAV');
+    expect(state().lateralArmed).toBe('VOR');
+    env.crossTrack = null;
+    press('AFCS_NAV');
+    expect(state().lateralArmed).toBeNull();
+  });
+
+  it('switching the CDI source rolls an active NAV mode to wings-level ROL, flashing', () => {
+    const { ap, press, state, annunciation } = setup({ ...LEVEL, roll: 15 }, 0);
+    press('AFCS_NAV');
+    expect(state().lateralMode).toBe('GPS');
+    ap.navSourceChanged();
+    expect(state()).toMatchObject({ lateralMode: 'ROL', rollReference: 0, lateralArmed: null });
+    expect(annunciation().lateralFlashing).toBe(true);
+  });
+
+  it('switching the CDI source cancels an armed NAV mode', () => {
+    const { ap, press, state } = setup(LEVEL, 3);
+    press('AFCS_HDG');
+    press('AFCS_NAV');
+    ap.navSourceChanged();
+    expect(state()).toMatchObject({ lateralMode: 'HDG', lateralArmed: null });
+  });
+
+  it('tuning a different VOR in VOR mode reverts to ROL with VOR armed', () => {
+    const { ap, press, env, fly, state } = setup(LEVEL, 0);
+    env.navMode = 'VOR';
+    press('AFCS_NAV');
+    expect(state().lateralMode).toBe('VOR');
+    ap.navStationChanged();
+    expect(state()).toMatchObject({ lateralMode: 'ROL', lateralArmed: 'VOR' });
+    // The new station arrives on course: VOR captures again.
+    fly({});
+    expect(state()).toMatchObject({ lateralMode: 'VOR', lateralArmed: null });
+  });
+
+  it('losing the VOR signal in VOR mode reverts to ROL and waits with VOR armed', () => {
+    const { press, env, fly, state } = setup(LEVEL, 0);
+    env.navMode = 'VOR';
+    press('AFCS_NAV');
+    env.crossTrack = null;
+    fly({});
+    expect(state()).toMatchObject({ lateralMode: 'ROL', rollReference: 0, lateralArmed: 'VOR' });
   });
 
   it('APR only turns the flight director on: there is no approach to arm', () => {
