@@ -121,3 +121,28 @@
 .altimeter-tape-container .baro-box .value {
   font-size: 0.8rem;
 }
+
+/* Barometric minimums (Pilot's Guide 2.3, Figure 2-34): a bug on the tape's left edge and the
+   BARO MIN box (MinimumsBox.tsx), cyan, white within 100 ft, amber at or below. */
+.altimeter-tape-container .minimums-bug {
+  position: absolute;
+  left: 0;
+  width: 12px;
+  height: 22px;
+  transform: translateY(50%);
+  border: 3px solid var(--universal-cyan);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  box-sizing: border-box;
+  z-index: 6;
+}
+
+.altimeter-tape-container .minimums-bug.cyan {
+  border-color: var(--universal-cyan);
+}
+.altimeter-tape-container .minimums-bug.white {
+  border-color: var(--text-bright);
+}
+.altimeter-tape-container .minimums-bug.amber {
+  border-color: var(--instrument-yellow);
+}

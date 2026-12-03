@@ -1,10 +1,11 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { airData, autopilot } from '../../../avionics/cockpit';
+import { airData, autopilot, references } from '../../../avionics/cockpit';
 import { airspeedReferenceBug } from '../../../avionics/autopilot';
 import { useStore } from '../../../avionics/core/store';
 import { TREND_SECONDS } from '../../../avionics/airData';
-import { AIRSPEED_BANDS, VNE_KT, VSPEED_BUGS } from '../../../avionics/aircraft';
+import { AIRSPEED_BANDS, VNE_KT } from '../../../avionics/aircraft';
+import { vspeedTape } from '../../../avionics/pfd/references';
 import '../styles/AirSpeedTape.css';
 
 /** Pixels per knot on the tape. */
@@ -24,6 +25,7 @@ export default function AirSpeedTape() {
   const snapshot = useFlightData();
   const trendKtPerSec = useStore(airData.store, (s) => s.airspeedTrendKtPerSec);
   const reference = useStore(autopilot.store, airspeedReferenceBug);
+  const vspeeds = useStore(references.store, (s) => s.vspeeds);
   const speed = snapshot?.airSpeed.indicated ?? 0;
   const tas = snapshot?.airSpeed.trueAirspeed ?? 0;
 
@@ -31,6 +33,9 @@ export default function AirSpeedTape() {
   const maxVisible = Math.ceil((speed + VISIBLE_KT) / 5) * 5;
   const ticks: number[] = [];
   for (let v = minVisible; v <= maxVisible; v += 5) ticks.push(v);
+
+  // Vspeed bugs, or below 20 kt the list at the bottom of the tape (Pilot's Guide 2.1).
+  const vspeed = vspeedTape(vspeeds, speed);
 
   const trendKt = trendKtPerSec * TREND_SECONDS;
   const trendShownKt = Math.max(-VISIBLE_KT, Math.min(VISIBLE_KT, trendKt));
@@ -85,17 +90,18 @@ export default function AirSpeedTape() {
             );
           })}
 
-          {VSPEED_BUGS.filter((bug) => bug.speed >= minVisible && bug.speed <= maxVisible).map(
-            (bug) => (
+          {vspeed.bugs
+            .filter((v) => v.speed >= minVisible && v.speed <= maxVisible)
+            .map((v) => (
               <div
-                key={bug.label}
+                key={v.id}
                 className="vspeed-bug"
-                style={{ bottom: `${bug.speed * PX_PER_KT}px` }}
+                data-testid={`vspeed-bug-${v.bug}`}
+                style={{ bottom: `${v.speed * PX_PER_KT}px` }}
               >
-                {bug.label}
+                {v.bug}
               </div>
-            )
-          )}
+            ))}
           {reference !== null && (
             <div
               className="airspeed-reference-bug"
@@ -105,6 +111,17 @@ export default function AirSpeedTape() {
             />
           )}
         </div>
+
+        {vspeed.list.length > 0 && (
+          <div className="vspeed-list" data-testid="vspeed-list">
+            {vspeed.list.map((v) => (
+              <div key={v.id} className="vspeed-list-row">
+                <span className="vspeed-list-bug">{v.bug}</span>
+                <span className="vspeed-list-value">{v.speed}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {Math.abs(trendKt) >= 1 && (
           <div

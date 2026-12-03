@@ -189,6 +189,37 @@
   z-index: 4;
 }
 
+/* Below 20 kt: the enabled Vspeeds listed at the bottom of the tape, highest first (Fig. 2-5) */
+.airspeed-tape-container .vspeed-list {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 26;
+}
+
+.airspeed-tape-container .vspeed-list-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.airspeed-tape-container .vspeed-list-value {
+  color: var(--universal-cyan);
+}
+
+.airspeed-tape-container .vspeed-list-bug {
+  padding: 0 3px;
+  background: #000;
+  border: 1px solid var(--universal-cyan);
+  color: var(--universal-cyan);
+}
+
 /* Magenta 6-second trend vector, right of the speed strip */
 .airspeed-tape-container .trend-vector {
   position: absolute;

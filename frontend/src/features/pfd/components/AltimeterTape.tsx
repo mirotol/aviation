@@ -1,6 +1,6 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { airData, autopilot } from '../../../avionics/cockpit';
+import { airData, autopilot, references } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { indicatedAltitude, TREND_SECONDS } from '../../../avionics/airData';
 import '../styles/AltimeterTape.css';
@@ -20,6 +20,8 @@ export default function AltimeterTape() {
   const snapshot = useFlightData();
   const baro = useStore(airData.store, (s) => s.baroInHg);
   const selectedAltitude = useStore(autopilot.store, (s) => s.selectedAltitude);
+  const minimums = useStore(references.store, (s) => s.minimums);
+  const minimumsShown = useStore(references.store, (s) => s.indication);
 
   const altitude = indicatedAltitude(snapshot?.altitude.altitude ?? 0, baro);
   const verticalSpeed = snapshot?.altitude.verticalSpeed ?? 0;
@@ -71,6 +73,17 @@ export default function AltimeterTape() {
             className="selected-altitude-bug"
             style={{ bottom: `${bugAltitude * PX_PER_FT}px` }}
           />
+
+          {/* Barometric minimum bug, once the minimums are within the tape (Pilot's Guide 2.3) */}
+          {minimumsShown !== 'hidden' &&
+            minimums.feet >= minVisible &&
+            minimums.feet <= maxVisible && (
+              <div
+                className={`minimums-bug ${minimumsShown}`}
+                data-testid="minimums-bug"
+                style={{ bottom: `${minimums.feet * PX_PER_FT}px` }}
+              />
+            )}
         </div>
 
         {Math.abs(trendFt) >= 10 && (

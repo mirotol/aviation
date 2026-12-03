@@ -29,6 +29,10 @@ export interface PfdMenuActions {
   setWindOption?: (option: WindOption) => void;
   /** The selected wind option, for the annunciators of the Wind softkeys. */
   windOption?: () => WindOption;
+  /** Tmr/Ref: open or close the Timer/References Window (2.1, 2.2, 2.3). */
+  toggleTimerRefs?: () => void;
+  /** Nearest: open or close the Nearest Airports Window (5.3). */
+  toggleNearest?: () => void;
 }
 
 /**
@@ -153,8 +157,8 @@ export function createPfdMenus(
       6: { label: 'ADF/DME' },
       7: sub('XPDR', xpdrMenu),
       8: ident,
-      9: { label: 'Tmr/Ref' },
-      10: { label: 'Nearest' },
+      9: { label: 'Tmr/Ref', action: actions.toggleTimerRefs },
+      10: { label: 'Nearest', action: actions.toggleNearest },
       11: alerts,
     });
 }

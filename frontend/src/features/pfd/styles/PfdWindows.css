@@ -1,0 +1,272 @@
+/* PFD windows in the lower right (Timer/References, Nearest Airports): Pilot's Guide Figures 2-6,
+   5-28 and 5-29. Grey frame, cyan values, the cursor as a cyan field with black text. */
+.pfdw-anchor {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.pfdw-window {
+  position: relative;
+  width: 290px;
+  padding: 4px 8px 6px;
+  background: #1b1d20;
+  border: 2px solid #8a8f96;
+  border-radius: 3px;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.9);
+  color: var(--text-bright);
+  font-size: 15px;
+  pointer-events: auto;
+}
+
+.pfdw-title {
+  text-align: center;
+  color: var(--universal-cyan);
+  font-size: 14px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #8a8f96;
+  margin-bottom: 4px;
+}
+
+.pfdw-rule {
+  border-top: 1px solid #8a8f96;
+  margin: 3px 0;
+}
+
+.pfdw-label {
+  color: var(--text-main);
+}
+
+.pfdw-cyan,
+.pfdw-cyan-text {
+  color: var(--universal-cyan);
+}
+
+.pfdw-dim {
+  color: var(--text-dim);
+}
+
+.pfdw-unit {
+  font-size: 0.7em;
+  margin-left: 1px;
+}
+
+.pfdw-focused,
+.pfdw-focused .pfdw-cyan-text {
+  background: var(--universal-cyan);
+  color: #000;
+}
+
+.pfdw-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pfdw-arrow {
+  color: var(--aviation-green);
+  font-size: 0.8em;
+}
+
+.pfdw-box {
+  border: 1px solid #8a8f96;
+  padding: 2px 4px;
+  margin-bottom: 4px;
+}
+
+/* --- References --- */
+
+.refs-row {
+  display: grid;
+  grid-template-columns: 58px 1fr 70px;
+  align-items: center;
+  min-height: 21px;
+}
+
+.refs-timer {
+  grid-template-columns: 50px 88px 30px 1fr;
+  gap: 4px;
+}
+
+.refs-action {
+  justify-self: end;
+  padding: 0 6px;
+  border: 1px solid #8a8f96;
+  border-radius: 9px;
+  color: var(--text-bright);
+}
+
+.refs-action.pfdw-focused {
+  color: #000;
+}
+
+.refs-vspeed-value {
+  justify-self: end;
+  padding-right: 12px;
+}
+
+.refs-asterisk {
+  display: inline-block;
+  width: 8px;
+}
+
+.refs-row .pfdw-arrows {
+  justify-self: end;
+}
+
+.refs-mins-value {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.pfdw-menu {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 30px;
+  padding: 4px 8px 8px;
+  background: #2a2d32;
+  border: 2px solid #8a8f96;
+  border-radius: 3px;
+  z-index: 2;
+}
+
+.pfdw-menu-title {
+  text-align: center;
+  color: var(--text-main);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.pfdw-menu-group {
+  border: 1px solid #8a8f96;
+  border-radius: 3px;
+  padding: 2px 4px;
+}
+
+.pfdw-menu-legend {
+  display: block;
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+/* --- Nearest Airports --- */
+
+.nrst-window {
+  padding-right: 14px;
+}
+
+.nrst-item {
+  border-bottom: 1px solid #555;
+  padding: 2px 0;
+}
+
+.nrst-item:last-of-type {
+  border-bottom: none;
+}
+
+.nrst-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.nrst-ident {
+  min-width: 56px;
+  padding: 0 2px;
+}
+
+.nrst-brg,
+.nrst-dis {
+  min-width: 44px;
+  text-align: right;
+}
+
+.nrst-apr {
+  min-width: 38px;
+  text-align: right;
+}
+
+.nrst-right {
+  justify-content: flex-end;
+}
+
+.nrst-none {
+  text-align: center;
+  padding: 10px 0;
+}
+
+.nrst-scrollbar {
+  position: absolute;
+  right: 4px;
+  top: 28px;
+  bottom: 6px;
+  width: 4px;
+  background: #444;
+}
+
+.nrst-scroll-thumb {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: var(--text-main);
+}
+
+.nrst-info-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.nrst-latlon {
+  margin-bottom: 0;
+}
+
+.nrst-back {
+  padding: 1px 6px;
+  border-radius: 9px;
+}
+
+/* --- BARO MIN box (Figure 2-34), bottom right of the attitude area, left of the altimeter --- */
+
+.baro-min-box {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #555;
+  z-index: 40;
+  white-space: nowrap;
+}
+
+.baro-min-label {
+  color: var(--text-main);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.baro-min-value {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.baro-min-box.cyan .baro-min-value {
+  color: var(--universal-cyan);
+}
+
+.baro-min-box.white .baro-min-value {
+  color: var(--text-bright);
+}
+
+.baro-min-box.amber .baro-min-value {
+  color: var(--instrument-yellow);
+}

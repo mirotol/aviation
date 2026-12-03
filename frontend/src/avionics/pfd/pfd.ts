@@ -5,8 +5,11 @@ import { deferredNavigation, SoftkeyMenuSystem } from '../core/softkeys';
 import { createPfdMenus, PfdMenuActions } from './pfdMenus';
 import { WindOption } from '../windData';
 
-/** Windows that open over the PFD from the bezel keys. */
-export type PFDMenuMode = 'SETUP' | 'DIRECT_TO' | 'FPL' | 'PROC';
+/**
+ * Windows that open over the PFD: from the bezel keys, or from the Tmr/Ref and Nearest softkeys
+ * (Pilot's Guide 190-02177-00, Table 1-3). One shows at a time.
+ */
+export type PFDMenuMode = 'SETUP' | 'DIRECT_TO' | 'FPL' | 'PROC' | 'TMR_REF' | 'NEAREST';
 
 const MENU_KEYS: Partial<Record<KeyId, PFDMenuMode>> = {
   MENU: 'SETUP',
@@ -37,6 +40,9 @@ export function createPfd(router: InputRouter, actions: PfdMenuActions = {}) {
       ...actions,
       setWindOption,
       windOption: () => store.get().windOption,
+      // Pressing the softkey again closes its window (2.1, 2.2, 5.3).
+      toggleTimerRefs: () => toggleMenu('TMR_REF'),
+      toggleNearest: () => toggleMenu('NEAREST'),
     }
   );
   const softkeys = new SoftkeyMenuSystem(rootMenu);
