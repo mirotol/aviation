@@ -5,9 +5,9 @@ import { useFlightData } from '../../../avionics/telemetry';
 import { CustomWindFields, WIND_PRESETS } from '../../../avionics/windControl';
 
 /**
- * The simulator's wind, in the docked control bar: Calm, Light, Strong, Shear or a Custom
- * direction and speed. Only the simulated aircraft has one; a recorded flight shows nothing here. The logic is
- * in `avionics/windControl.ts`.
+ * The simulator's wind, on the simulator panel's Environment tab: Calm, Light, Strong, Shear or a
+ * Custom direction and speed. Only the simulated aircraft has one; a recorded flight shows nothing
+ * here. The logic is in `avionics/windControl.ts`.
  */
 export const WindControl: React.FC = () => {
   const reported = useFlightData()?.simulator?.wind ?? null;
@@ -44,33 +44,30 @@ export const WindControl: React.FC = () => {
   };
 
   return (
-    <>
-      <div className="divider" />
-      <div className="wind-control">
-        <span className="speed-label" title="The simulator's wind (where it blows from)">
-          Wind
-        </span>
-        <div className="speed-options" role="group" aria-label="Wind">
-          {WIND_PRESETS.map(({ preset, label, description }) => (
-            <button
-              key={preset}
-              className={`speed-btn wind-btn ${active.preset === preset ? 'engaged' : ''}`}
-              title={description}
-              aria-pressed={active.preset === preset}
-              onClick={() => windControl.selectPreset(preset)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {active.preset === 'CUSTOM' && (
-          <div className="wind-custom">
-            {field('direction', 'Wind direction (from), degrees', '°', 3)}
-            <span className="wind-separator">/</span>
-            {field('speed', 'Wind speed, knots', 'KT', 2)}
-          </div>
-        )}
+    <div className="wind-control">
+      <span className="speed-label" title="The simulator's wind (where it blows from)">
+        Wind
+      </span>
+      <div className="speed-options" role="group" aria-label="Wind">
+        {WIND_PRESETS.map(({ preset, label, description }) => (
+          <button
+            key={preset}
+            className={`speed-btn wind-btn ${active.preset === preset ? 'engaged' : ''}`}
+            title={description}
+            aria-pressed={active.preset === preset}
+            onClick={() => windControl.selectPreset(preset)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-    </>
+      {active.preset === 'CUSTOM' && (
+        <div className="wind-custom">
+          {field('direction', 'Wind direction (from), degrees', '°', 3)}
+          <span className="wind-separator">/</span>
+          {field('speed', 'Wind speed, knots', 'KT', 2)}
+        </div>
+      )}
+    </div>
   );
 };

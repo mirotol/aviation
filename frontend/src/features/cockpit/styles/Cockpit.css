@@ -1,6 +1,6 @@
 .cockpit-main {
-  /* Space kept clear around the panel: the view switcher and telemetry toggle sit along the top,
-     and the telemetry side panel slides in from the right. The playback bar has its own row below. */
+  /* Space kept clear around the panel: the status strip (with the view switcher) runs along the
+     top. The simulator panel opens over the cockpit, and the playback bar has its own row below. */
   --cockpit-reserve-top: 52px;
   --cockpit-reserve-bottom: 12px;
   --cockpit-reserve-side: 20px;
@@ -15,12 +15,6 @@
   overflow: clip;
   background: radial-gradient(circle at top, #1a1a1a 0%, #050505 100%);
   padding: var(--cockpit-reserve-top) var(--cockpit-reserve-side) var(--cockpit-reserve-bottom);
-  transition: padding-right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Shrink the panel out of the way of the open telemetry side panel (see App.css). */
-.main-flight-deck.info-open .cockpit-main {
-  padding-right: calc(var(--side-panel-width, 400px) + var(--cockpit-reserve-side));
 }
 
 .instrument-panel {
