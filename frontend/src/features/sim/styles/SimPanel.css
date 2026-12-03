@@ -242,13 +242,13 @@
   border-radius: 4px;
   font-size: 0.75rem;
   color: var(--primary-color);
-  overflow: auto;
-  max-height: 480px;
+  /* Full height: the panel body already scrolls, so only long lines scroll sideways here. */
+  overflow-x: auto;
   line-height: 1.4;
 }
 
 .json-raw::-webkit-scrollbar {
-  width: 6px;
+  height: 6px;
 }
 
 .json-raw::-webkit-scrollbar-track {
