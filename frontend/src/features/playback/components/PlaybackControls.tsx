@@ -48,7 +48,7 @@ export const PlaybackControls: React.FC = () => {
   const currentActiveSpeed = pendingSpeed !== null ? pendingSpeed : speed;
 
   return (
-    <div className="playback-controls-container">
+    <div className="playback-controls-container" data-sim-chrome>
       <div className="playback-bar">
         <button
           className={`control-btn play-pause ${isPaused ? 'is-paused' : 'is-playing'}`}

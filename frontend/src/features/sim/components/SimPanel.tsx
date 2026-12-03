@@ -42,6 +42,7 @@ export const SimPanel: React.FC<SimPanelProps> = ({ open, onClose }) => {
   return (
     <aside
       id="sim-panel"
+      data-sim-chrome
       className={`sim-panel ${open ? 'open' : ''}`}
       aria-label="Simulator"
       aria-hidden={!open}

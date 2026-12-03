@@ -5,10 +5,18 @@ import { EFISUnit } from '../../../components/common/EFISUnit';
 import { useCockpitCamera } from '../hooks/useCockpitCamera';
 import { useCockpitViewPreference } from '../hooks/useCockpitViewPreference';
 import { useFlightControlInput } from '../hooks/useFlightControlInput';
+import { toggleFullscreen, useIsFullscreen } from '../hooks/useFullscreen';
+import { setControlsHidden } from '../hooks/useHideControls';
 import { ViewSwitcher } from './ViewSwitcher';
 import '../styles/Cockpit.css';
 
 type Unit = 'pfd' | 'mfd';
+
+/**
+ * In a window the displays never grow past their native pixel size. In full screen they fill the
+ * monitor, up to this factor (a 4K screen showing one display needs about 2.5).
+ */
+const FULLSCREEN_MAX_SCALE = 4;
 
 export default function Cockpit() {
   const mainRef = useRef<HTMLElement>(null);
@@ -17,10 +25,17 @@ export default function Cockpit() {
   const mfdRef = useRef<HTMLDivElement>(null);
 
   const [preference, setPreference] = useCockpitViewPreference();
+  const isFullscreen = useIsFullscreen();
   useFlightControlInput(); // arrow keys and gamepad fly the aircraft with the autopilot off
   // The instruments use fixed pixel geometry, so the panel is scaled and moved as one unit to show
   // either both displays or just one of them.
-  const view = useCockpitCamera(mainRef, panelRef, { pfd: pfdRef, mfd: mfdRef }, preference);
+  const view = useCockpitCamera(
+    mainRef,
+    panelRef,
+    { pfd: pfdRef, mfd: mfdRef },
+    preference,
+    isFullscreen ? FULLSCREEN_MAX_SCALE : 1
+  );
 
   // In a single view the other unit peeks in at the edge, dimmed; clicking it brings it into view.
   const peek = (unit: Unit) =>
@@ -40,7 +55,14 @@ export default function Cockpit() {
 
   return (
     <main className={`cockpit-main view-${view}`} ref={mainRef}>
-      <ViewSwitcher view={view} preference={preference} onChange={setPreference} />
+      <ViewSwitcher
+        view={view}
+        preference={preference}
+        onChange={setPreference}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        onHideControls={() => setControlsHidden(true)}
+      />
       <div className="instrument-panel" ref={panelRef}>
         <div className="cockpit-unit" ref={pfdRef}>
           <EFISUnit type="PFD">

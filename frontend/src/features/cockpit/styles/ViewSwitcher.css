@@ -67,6 +67,37 @@
   white-space: nowrap;
 }
 
+/* Full screen and hiding the controls are about the window, not the cockpit, so they are set apart
+   like AUTO. */
+.view-switcher-icon {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.view-switcher-mode {
+  margin-left: 6px;
+  position: relative;
+}
+
+.view-switcher-mode::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--border-color);
+}
+
+.view-switcher-mode.engaged {
+  background: transparent;
+  border-color: var(--border-color);
+  box-shadow: none;
+  text-shadow: none;
+}
+
 /* Too narrow to share the status strip with its connection status and sim badges (they need about
    1040 px together), so the switcher gets a row of its own just below the strip. Cockpit.css and
    SimPanel.css keep clear of it at the same width. */
