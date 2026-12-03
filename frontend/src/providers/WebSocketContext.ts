@@ -69,6 +69,8 @@ export interface FlightSnapshot {
 }
 
 export interface NavPoint {
+  /** Database id (OurAirports row id). */
+  id?: number;
   ident: string;
   name?: string;
   type: string;
@@ -81,6 +83,16 @@ export interface NavPoint {
   localCode?: string;
   frequencyKhz?: number;
   associatedAirport?: string;
+  /** Airports: the city served. */
+  municipality?: string;
+  /** Airports: ISO 3166-2 region, e.g. "US-KS". */
+  region?: string;
+  /** ISO 3166-1 alpha-2 country code. */
+  country?: string;
+  /** Navaids: magnetic variation, degrees east positive. */
+  magneticVariation?: number;
+  /** Navaids: HI, LO, BOTH, TERMINAL or RNAV. */
+  usageType?: string;
 }
 
 export interface WebSocketContextType {

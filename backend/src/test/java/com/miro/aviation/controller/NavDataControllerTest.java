@@ -2,6 +2,7 @@ package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.NavPoint;
+import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
 import com.miro.aviation.service.NavDataService;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -166,6 +168,42 @@ class NavDataControllerTest {
         mockMvc.perform(get("/api/nav/navaids/nearby")
                         .param("lat", "60.0")
                         .param("lon", "25.0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void testGetNearestAirports_DefaultsToHardOnly3000Ft() throws Exception {
+        NavPoint airport = new NavPoint("EFHK", "large_airport", 60.3183, 24.9633);
+        Runway runway = new Runway();
+        runway.setLeIdent("15");
+        runway.setHeIdent("33");
+        runway.setSurface("ASPH-G");
+        when(navDataService.findNearestAirports(
+                eq(60.0), eq(25.0), eq(200.0), eq(25), eq(NearestAirportCriteria.DEFAULT)))
+                .thenReturn(List.of(new AirportDetails(airport, List.of(runway), List.of())));
+
+        mockMvc.perform(get("/api/nav/airports/nearest")
+                        .param("lat", "60.0")
+                        .param("lon", "25.0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].airport.ident", is("EFHK")))
+                .andExpect(jsonPath("$[0].runways[0].surfaceType", is("HARD")));
+    }
+
+    @Test
+    void testGetNearestAirports_WithCriteria() throws Exception {
+        NearestAirportCriteria any = new NearestAirportCriteria(NearestAirportCriteria.Surface.ANY, 0);
+        when(navDataService.findNearestAirports(eq(60.0), eq(25.0), eq(200.0), eq(1), eq(any)))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/nav/airports/nearest")
+                        .param("lat", "60.0")
+                        .param("lon", "25.0")
+                        .param("limit", "1")
+                        .param("surface", "ANY")
+                        .param("minRunwayFt", "0"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
     }

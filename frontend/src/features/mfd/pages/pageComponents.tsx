@@ -1,6 +1,9 @@
 import React from 'react';
 import { NavigationMapPage, TrafficMapPage, PlaceholderPage } from './PageDefinitions';
 import { ActiveFlightPlan } from './ActiveFlightPlan';
+import { AirportInformationPage } from './AirportInformationPage';
+import { NearestAirportsPage } from './NearestAirportsPage';
+import { NearestVorPage } from './NearestVorPage';
 import { PageInfo } from '../../../avionics/mfd/pageCatalog';
 
 /** The FPL page: the navigation map with the active flight plan beside it. */
@@ -23,6 +26,9 @@ const PAGE_COMPONENTS: Record<string, React.FC> = {
   MAP_NAV: NavigationMapPage,
   MAP_TRAFFIC: TrafficMapPage,
   FPL_ACTIVE: ActiveFlightPlanPage,
+  WPT_AIRPORT: AirportInformationPage,
+  NRST_APT: NearestAirportsPage,
+  NRST_VOR: NearestVorPage,
 };
 
 export const MfdPageView: React.FC<{ page: PageInfo }> = ({ page }) => {

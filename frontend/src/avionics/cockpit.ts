@@ -3,7 +3,11 @@ import { InputRouter } from './core/inputRouter';
 import { createDisplaySettings } from './displaySettings';
 import { createPfd } from './pfd/pfd';
 import { createSvt } from './pfd/svt';
-import { createMfd } from './mfd/mfd';
+import { createMfd, currentPage } from './mfd/mfd';
+import { createNearestVorPage } from './mfd/nearestVorPage';
+import { createNearestAirportsPage } from './mfd/nearestAirportsPage';
+import { createAirportInfoPage, isAirport } from './mfd/airportInfoPage';
+import { createNearestAirportsData, fetchAirportDetails, fetchNearestAirports } from './navData';
 import {
   AircraftState,
   AutopilotTargets,
@@ -83,12 +87,70 @@ export const pfd = createPfd(routers.PFD, {
 });
 export const eis = createEis();
 export const windData = createWindData();
+const livePosition = () => telemetryStore.get().snapshot?.position ?? null;
+
+/** The airports the NRST pages list, refreshed as the aircraft moves. */
+export const nearestAirportsData = createNearestAirportsData({
+  fetch: (position) => fetchNearestAirports(position),
+});
+export const nearestAirportsPage = createNearestAirportsPage({
+  airports: () => nearestAirportsData.store.get().airports,
+  position: livePosition,
+});
+export const nearestVorPage = createNearestVorPage({
+  stations: () => navReceiver.store.get().stations,
+  position: livePosition,
+  loadStandby: navRadios.setStandby,
+});
+export const airportInfoPage = createAirportInfoPage({
+  search: searchWaypoints,
+  fetchAirport: fetchAirportDetails,
+  defaultAirport: () => defaultInfoAirport(),
+});
+
 export const mfd = createMfd(routers.MFD, {
   eisDisplay: () => eis.store.get().display,
   showEisDisplay: eis.showDisplay,
   resetFuel: eis.resetFuel,
   adjustFuelRemaining: eis.adjustFuelRemaining,
   setFuelRemaining: eis.setFuelRemaining,
+  selectNearestAirport: nearestAirportsPage.selectAirportWindow,
+  selectNearestRunway: nearestAirportsPage.selectRunwayWindow,
+  selectNearestVor: nearestVorPage.selectVorWindow,
+  selectNearestVorFrequency: nearestVorPage.selectFrequencyWindow,
+});
+
+/**
+ * The Airport Information Page's default (Pilot's Guide 5.3): the active waypoint when it is an
+ * airport, else the flight plan's destination airport, else the airport nearest the aircraft.
+ */
+async function defaultInfoAirport(): Promise<string | null> {
+  const { waypoints, activeIndex, directTo: active } = flightPlanStore.get();
+  const activeWaypoint = active?.target ?? waypoints?.[activeIndex];
+  if (activeWaypoint && isAirport(activeWaypoint)) return activeWaypoint.ident;
+  const destination = waypoints?.[waypoints.length - 1];
+  if (destination && isAirport(destination)) return destination.ident;
+  const position = livePosition();
+  if (!position) return null;
+  const [nearest] = await fetchNearestAirports(position, {
+    limit: 1,
+    surface: 'ANY',
+    minRunwayFt: 0,
+  });
+  return nearest?.airport.ident ?? null;
+}
+
+// A page's cursor goes away when the page does; the Airport Information Page picks its default
+// airport each time it is shown.
+let shownMfdPage = currentPage(mfd.store.get()).id;
+mfd.store.subscribe(() => {
+  const pageId = currentPage(mfd.store.get()).id;
+  if (pageId === shownMfdPage) return;
+  shownMfdPage = pageId;
+  nearestAirportsPage.cursorOff();
+  nearestVorPage.cursorOff();
+  airportInfoPage.cursorOff();
+  if (pageId === 'WPT_AIRPORT') airportInfoPage.pageShown();
 });
 export const throttle = createThrottle({ telemetry: telemetryStore, send: sendCommand });
 /** The simulator's wind setting, for the control bar. The avionics never read it. */
@@ -277,6 +339,7 @@ function onTelemetry() {
   flightControls.update(Date.now()); // hand-flying inputs move the held attitude
   const [nav1, nav2] = navRadios.store.get().radios;
   navReceiver.update(snapshot.position, snapshot.altitude.altitude, [nav1.active, nav2.active]);
+  nearestAirportsData.update(snapshot.position);
 
   const plan = flightPlanStore.get();
   // OBS mode suspends automatic waypoint sequencing.
@@ -325,6 +388,7 @@ navRadios.store.subscribe(() => {
 });
 onChannelReset(() => {
   navReceiver.reset();
+  nearestAirportsData.reset();
   windData.reset(); // a new provider or recording: recompute from scratch
   drift.reset();
   throttle.store.set({ pending: null });

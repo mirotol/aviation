@@ -17,6 +17,11 @@ public class NavPoint {
     private String localCode; // Local code
     private Integer frequencyKhz; // For navaids
     private String associatedAirport; // For navaids - links to airport
+    private String municipality; // For airports - the city it serves
+    private String region; // For airports - ISO 3166-2 region (e.g. US-KS)
+    private String country; // ISO 3166-1 alpha-2 country code
+    private Double magneticVariation; // For navaids - degrees, east positive
+    private String usageType; // For navaids - HI, LO, BOTH, TERMINAL or RNAV
 
     public NavPoint() {
     }
@@ -130,5 +135,45 @@ public class NavPoint {
 
     public void setAssociatedAirport(String associatedAirport) {
         this.associatedAirport = associatedAirport;
+    }
+
+    public String getMunicipality() {
+        return municipality;
+    }
+
+    public void setMunicipality(String municipality) {
+        this.municipality = municipality;
+    }
+
+    public String getRegion() {
+        return region;
+    }
+
+    public void setRegion(String region) {
+        this.region = region;
+    }
+
+    public String getCountry() {
+        return country;
+    }
+
+    public void setCountry(String country) {
+        this.country = country;
+    }
+
+    public Double getMagneticVariation() {
+        return magneticVariation;
+    }
+
+    public void setMagneticVariation(Double magneticVariation) {
+        this.magneticVariation = magneticVariation;
+    }
+
+    public String getUsageType() {
+        return usageType;
+    }
+
+    public void setUsageType(String usageType) {
+        this.usageType = usageType;
     }
 }

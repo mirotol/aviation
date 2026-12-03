@@ -31,6 +31,14 @@ export interface MfdMenuActions {
   adjustFuelRemaining?: (deltaGal: number) => void;
   /** Engine > System > GAL REM > 35 GAL / 53 GAL. */
   setFuelRemaining?: (gallons: number) => void;
+  /** NRST – Nearest Airports > APT: cursor in the Nearest Airports box. */
+  selectNearestAirport?: () => void;
+  /** NRST – Nearest Airports > RNWY: cursor in the Runways box. */
+  selectNearestRunway?: () => void;
+  /** NRST – Nearest VOR > VOR: cursor in the Nearest VOR box. */
+  selectNearestVor?: () => void;
+  /** NRST – Nearest VOR > FREQ: cursor on the selected VOR's frequency. */
+  selectNearestVorFrequency?: () => void;
 }
 
 export function createMfdMenus(
@@ -128,13 +136,18 @@ export function createMfdMenus(
     navMap: menu(navMapSlots),
     nearestAirports: menu({
       ...navMapSlots,
-      4: { label: 'APT' },
-      5: { label: 'RNWY' },
+      4: { label: 'APT', action: actions.selectNearestAirport },
+      5: { label: 'RNWY', action: actions.selectNearestRunway },
       6: { label: 'FREQ' },
       7: { label: 'APR' },
       9: { label: 'LD APR' },
     }),
-    nearestVors: menu({ ...navMapSlots, 4: { label: 'VOR' }, 5: { label: 'FREQ' } }),
+    // Pilot's Guide 4.3, Fig. 4-11: VOR puts the cursor on the identifier, FREQ on the frequency.
+    nearestVors: menu({
+      ...navMapSlots,
+      4: { label: 'VOR', action: actions.selectNearestVor },
+      5: { label: 'FREQ', action: actions.selectNearestVorFrequency },
+    }),
     activeFlightPlan: menu({
       0: engine,
       2: mapOpt,
