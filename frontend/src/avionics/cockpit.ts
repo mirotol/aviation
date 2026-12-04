@@ -21,14 +21,26 @@ import {
   targetsDiffer,
 } from './autopilot';
 import {
+  activateApproach,
   activateDirectTo,
+  activateMissedApproach,
+  activateVectorToFinal,
+  activeApproachLeg,
   activeLegInfo,
+  approachActive,
   cancelDirectTo,
   flightPlanStore,
+  loadApproach,
+  routeOf,
   sequenceActiveWaypoint,
 } from './fms/flightPlan';
+import { legIndexOf, LoadedApproach } from './fms/approach';
+import { approachLocalizerRadio, locSwitchRadio } from './locSwitch';
 import { NavPoint } from '../providers/WebSocketContext';
 import { DirectToWindowDeps } from './fms/directToWindow';
+import { ProceduresWindowDeps } from './fms/proceduresWindow';
+import { ApproachLoadingDeps } from './fms/approachLoading';
+import { fetchApproaches } from './fms/approach';
 import { searchWaypoints } from './fms/waypointSearch';
 import { telemetryStore } from './telemetry';
 import { createAirData, indicatedAltitude, pressureAltitudeFor } from './airData';
@@ -150,9 +162,11 @@ export const mfd = createMfd(routers.MFD, {
  * airport, else the flight plan's destination airport, else the airport nearest the aircraft.
  */
 async function defaultInfoAirport(): Promise<string | null> {
-  const { waypoints, activeIndex, directTo: active } = flightPlanStore.get();
-  const activeWaypoint = active?.target ?? waypoints?.[activeIndex];
+  const plan = flightPlanStore.get();
+  const { waypoints, directTo: active } = plan;
+  const activeWaypoint = active?.target ?? routeOf(plan)[plan.activeIndex];
   if (activeWaypoint && isAirport(activeWaypoint)) return activeWaypoint.ident;
+  if (plan.approach) return plan.approach.procedure.airport;
   const destination = waypoints?.[waypoints.length - 1];
   if (destination && isAirport(destination)) return destination.ident;
   const position = livePosition();
@@ -194,6 +208,15 @@ export const autopilot = createAutopilot({
     };
   },
   glideslope: () => currentGlideslope(),
+  approachLocalizer: () => {
+    const found = approachLocalizerRadio(
+      flightPlanStore.get().approach,
+      navSignals(navRadios.store.get(), navReceiver.store.get())
+    );
+    return found
+      ? { course: found.localizer.courseTrue, hasGlideslope: found.localizer.glideslope !== null }
+      : null;
+  },
 });
 export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
 
@@ -241,19 +264,169 @@ export const directTo = {
 /** What a Direct-to Window needs from the FMS; `close` closes it on its own display. */
 export function directToWindowDeps(close: () => void): DirectToWindowDeps {
   return {
-    plan: () => flightPlanStore.get().waypoints,
+    plan: () => {
+      const route = routeOf(flightPlanStore.get());
+      return route.length ? route : null;
+    },
     defaultWaypoint: () => {
-      const { waypoints, activeIndex, directTo: active } = flightPlanStore.get();
-      return active?.target ?? waypoints?.[activeIndex] ?? null;
+      const plan = flightPlanStore.get();
+      return plan.directTo?.target ?? routeOf(plan)[plan.activeIndex] ?? null;
     },
     activePlanIndex: () =>
-      flightPlanStore.get().waypoints ? flightPlanStore.get().activeIndex : -1,
+      routeOf(flightPlanStore.get()).length ? flightPlanStore.get().activeIndex : -1,
     directToActive: () => flightPlanStore.get().directTo !== null,
     activate: directTo.activate,
     cancel: directTo.cancel,
     search: searchWaypoints,
     close,
   };
+}
+
+// --- Approaches: PROC options, auto-tuning, and the GPS→LOC switch ---------------------------
+
+/** The approach the GPS→LOC switch has already happened for (it switches once per activation). */
+let locSwitchDoneFor: LoadedApproach | null = null;
+
+/** Auto-tunes the approach frequency on loading or activation (4.3; see navRadios.ts). */
+function autoTuneApproach(approach: LoadedApproach | null) {
+  if (!approach) return;
+  navRadios.autoTuneApproach(approach.procedure.frequencyKhz, navIndexOf(cdi.store.get().source));
+}
+
+/** The actions of the PROC key's window and the Approach Loading page (5.8). */
+export const procedures = {
+  /** Loads an approach without navigating it. */
+  load(approach: LoadedApproach) {
+    loadApproach(approach);
+    autoTuneApproach(approach);
+  },
+  /** Activates the loaded approach, or loads and activates `approach`. */
+  activate(approach?: LoadedApproach) {
+    if (approach) loadApproach(approach);
+    const snapshot = telemetryStore.get().snapshot;
+    if (!snapshot || !flightPlanStore.get().approach) return;
+    cdi.cancelObs();
+    locSwitchDoneFor = null;
+    flightPlanStore.set((s) => activateApproach(s, snapshot.position));
+    autoTuneApproach(flightPlanStore.get().approach);
+  },
+  /**
+   * Vector-to-Final: the final approach course becomes the active leg and the CDI switches to LOC
+   * with no more GPS steering (2.1). An active Approach Mode reverts to ROL (7.3), and so does GPS
+   * mode, having nothing left to steer by (inferred).
+   */
+  activateVectorToFinal() {
+    const { approach } = flightPlanStore.get();
+    if (!approach) return;
+    cdi.cancelObs();
+    flightPlanStore.set(activateVectorToFinal);
+    autoTuneApproach(approach);
+    const ap = autopilot.store.get();
+    if (ap.approach || ap.lateralMode === 'GPS') autopilot.revertToRollHold();
+    const signals = navSignals(navRadios.store.get(), navReceiver.store.get());
+    const tuned = ([0, 1] as const).find(
+      (i) => signals[i].frequency === approach.procedure.frequencyKhz
+    );
+    if (tuned !== undefined) {
+      const received = approachLocalizerRadio(approach, signals);
+      const course =
+        received?.index === tuned
+          ? received.localizer.courseTrue
+          : cdi.store.get().navCourses[tuned];
+      cdi.switchToLocalizer(tuned, course);
+      navRadios.selectForTuning(tuned);
+    }
+    locSwitchDoneFor = approach;
+  },
+  activateMissedApproach() {
+    flightPlanStore.set(activateMissedApproach);
+  },
+  approachLoaded: () => flightPlanStore.get().approach !== null,
+  approachActive: () => approachActive(flightPlanStore.get()),
+  vectorToFinalAvailable: () => {
+    const { approach } = flightPlanStore.get();
+    return approach !== null && legIndexOf(approach, 'FAF') > 0;
+  },
+  /** The Approach Loading default: the plan's approach airport, else its destination airport. */
+  defaultAirport(): string | null {
+    const { approach, waypoints } = flightPlanStore.get();
+    if (approach) return approach.procedure.airport;
+    const destination = waypoints && waypoints.length >= 2 ? waypoints[waypoints.length - 1] : null;
+    return destination && isAirport(destination) ? destination.ident : null;
+  },
+};
+
+/** What the PROC key's Procedures Window needs on a display (5.8, Fig. 5-76). */
+export function proceduresWindowDeps(display: DisplayId): ProceduresWindowDeps {
+  const common = {
+    approachLoaded: procedures.approachLoaded,
+    approachActive: procedures.approachActive,
+    vectorToFinalAvailable: procedures.vectorToFinalAvailable,
+    activateVectorToFinal: procedures.activateVectorToFinal,
+    activateApproach: () => procedures.activate(),
+    activateMissedApproach: procedures.activateMissedApproach,
+  };
+  if (display === 'PFD') {
+    return {
+      ...common,
+      selectApproach: () => pfd.toggleMenu('PROC_APP'),
+      close: pfd.closeMenu,
+    };
+  }
+  return {
+    ...common,
+    selectApproach: () => mfd.openProcedurePage('PROC_APP'),
+    selectArrival: () => mfd.openProcedurePage('PROC_ARR'),
+    selectDeparture: () => mfd.openProcedurePage('PROC_DEP'),
+    close: mfd.closeWindow,
+  };
+}
+
+/**
+ * What approach loading needs on a display. Once loaded the MFD shows the Active Flight Plan
+ * with the approach in it (Fig. 5-77); the PFD's window closes.
+ */
+export function approachLoadingDeps(display: DisplayId): ApproachLoadingDeps {
+  const done = display === 'PFD' ? pfd.closeMenu : mfd.showActiveFlightPlan;
+  return {
+    defaultAirport: procedures.defaultAirport,
+    search: searchWaypoints,
+    fetchApproaches,
+    load: (approach) => {
+      procedures.load(approach);
+      done();
+    },
+    activate: (approach) => {
+      procedures.activate(approach);
+      done();
+    },
+    close: display === 'PFD' ? pfd.closeMenu : mfd.closeProc,
+  };
+}
+
+/** The CDI changes from GPS to LOC by itself on the final approach (locSwitch.ts). */
+function checkLocSwitch() {
+  const snapshot = telemetryStore.get().snapshot;
+  const plan = flightPlanStore.get();
+  if (!snapshot || !plan.approach || locSwitchDoneFor === plan.approach) return;
+  const leg = currentActiveLeg();
+  if (!leg) return;
+  const nav = navSignals(navRadios.store.get(), navReceiver.store.get());
+  const index = locSwitchRadio({
+    source: cdi.store.get().source,
+    approach: plan.approach,
+    activeLeg: activeApproachLeg(plan),
+    distanceNm: leg.distance,
+    bearing: leg.bearing,
+    track: snapshot.groundTrack.track,
+    gpsDots: currentCdi().dots,
+    nav,
+  });
+  const localizer = approachLocalizerRadio(plan.approach, nav);
+  if (index === null || !localizer) return;
+  locSwitchDoneFor = plan.approach;
+  cdi.switchToLocalizer(index, localizer.localizer.courseTrue);
+  navRadios.selectForTuning(index);
 }
 
 // --- Flight plan sequencing and autopilot commands, driven by telemetry --------------------
@@ -345,10 +518,12 @@ function gpsGuidance() {
 
 /**
  * The heading GPS mode flies: a track to the active waypoint, or in OBS mode one that joins and
- * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`).
+ * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`). After
+ * the automatic GPS→LOC switch GPS mode goes on steering until LOC captures (2.1).
  */
 export function navHeading(): number | null {
-  if (cdi.store.get().source !== 'GPS') {
+  const gpsSteering = autopilot.store.get().lateralMode === 'GPS';
+  if (cdi.store.get().source !== 'GPS' && !gpsSteering) {
     const { course, crossTrack } = currentCdi();
     return course !== null && crossTrack !== null
       ? radioSteeringHeading(course, crossTrack, drift.get())
@@ -418,7 +593,19 @@ function onTelemetry() {
     ? plan.activeIndex
     : sequenceActiveWaypoint(plan, snapshot.position);
   // Moving on from an on-route direct-to's waypoint ends the direct-to; the plan continues.
-  if (next !== plan.activeIndex) flightPlanStore.set({ activeIndex: next, directTo: null });
+  if (next !== plan.activeIndex) {
+    const crossedFaf = activeApproachLeg(plan)?.role === 'FAF';
+    flightPlanStore.set({ activeIndex: next, directTo: null });
+    // GPS steering after the GPS→LOC switch lasts up to the FAF (2.1, 7.3).
+    if (
+      crossedFaf &&
+      cdi.store.get().source !== 'GPS' &&
+      autopilot.store.get().lateralMode === 'GPS'
+    ) {
+      autopilot.revertToRollHold();
+    }
+  }
+  checkLocSwitch();
 
   // Past the final waypoint GPS keeps tracking the last leg's course: sequencing simply stops,
   // as in the Working Title NXi (LNavComputer suspends on the last leg).

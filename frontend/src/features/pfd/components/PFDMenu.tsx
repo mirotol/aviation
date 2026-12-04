@@ -4,6 +4,8 @@ import { useStore } from '../../../avionics/core/store';
 import { PFDSetupMenu } from '../pages/menus/PFDSetupMenu';
 import { PlaceholderMenu } from '../pages/menus/PlaceholderMenu';
 import { DirectToWindow } from '../../navigation/components/DirectToWindow';
+import { ProceduresWindow } from '../../navigation/components/ProceduresWindow';
+import { ApproachLoadingPanel } from '../../navigation/components/ApproachLoadingPanel';
 import { ReferencesWindow } from './ReferencesWindow';
 import { NearestAirportsWindow } from './NearestAirportsWindow';
 import './PFDMenu.css';
@@ -21,6 +23,18 @@ export const PFDMenu: React.FC = () => {
     );
   }
 
+  if (pfdMenuMode === 'PROC' || pfdMenuMode === 'PROC_APP') {
+    return (
+      <div className="dto-anchor-pfd">
+        {pfdMenuMode === 'PROC' ? (
+          <ProceduresWindow display="PFD" />
+        ) : (
+          <ApproachLoadingPanel display="PFD" />
+        )}
+      </div>
+    );
+  }
+
   if (pfdMenuMode === 'TMR_REF') return <ReferencesWindow />;
   if (pfdMenuMode === 'NEAREST') return <NearestAirportsWindow />;
 
@@ -29,7 +43,6 @@ export const PFDMenu: React.FC = () => {
       <div className="pfd-menu-window">
         {pfdMenuMode === 'SETUP' && <PFDSetupMenu />}
         {pfdMenuMode === 'FPL' && <PlaceholderMenu title="Flight Plan" />}
-        {pfdMenuMode === 'PROC' && <PlaceholderMenu title="Procedures" />}
       </div>
     </div>
   );

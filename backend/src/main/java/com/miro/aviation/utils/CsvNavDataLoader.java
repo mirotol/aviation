@@ -1,5 +1,6 @@
 package com.miro.aviation.utils;
 
+import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.Runway;
@@ -10,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -242,6 +244,78 @@ public class CsvNavDataLoader {
         }
 
         return localizers;
+    }
+
+    /**
+     * Loads {@code approaches.csv}: one row per leg, grouped into procedures by airport and
+     * approach name. A row's segment is a transition's name, FINAL or MISSED; rows keep their
+     * order within each segment. Procedures come out in file order.
+     */
+    public static List<ApproachProcedure> loadApproaches(InputStream is) {
+        record Key(String airport, String name) {}
+        class Builder {
+            String runway;
+            String type;
+            String localizerIdent;
+            int frequencyKhz;
+            final Map<String, List<ApproachProcedure.Leg>> transitions = new LinkedHashMap<>();
+            final List<ApproachProcedure.Leg> finalLegs = new ArrayList<>();
+            final List<ApproachProcedure.Leg> missedLegs = new ArrayList<>();
+        }
+        Map<Key, Builder> builders = new LinkedHashMap<>();
+
+        try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new InputStreamReader(is))) {
+            Map<String, String> row;
+            int rowNum = 0;
+
+            while ((row = reader.readMap()) != null) {
+                rowNum++;
+                try {
+                    String role = row.get("role").trim();
+                    String rule = row.get("altitude_rule").trim();
+                    ApproachProcedure.Leg leg = new ApproachProcedure.Leg(
+                        row.get("fix").trim(),
+                        role.isEmpty() ? null : ApproachProcedure.FixRole.valueOf(role),
+                        Double.parseDouble(row.get("latitude").trim()),
+                        Double.parseDouble(row.get("longitude").trim()),
+                        parseInteger(row.get("altitude_ft")),
+                        rule.isEmpty() ? null : ApproachProcedure.AltitudeRule.valueOf(rule));
+
+                    Key key = new Key(row.get("airport").trim(), row.get("approach").trim());
+                    Builder b = builders.get(key);
+                    if (b == null) {
+                        b = new Builder();
+                        b.runway = row.get("runway").trim();
+                        b.type = row.get("type").trim();
+                        b.localizerIdent = row.get("localizer_ident").trim();
+                        b.frequencyKhz = Integer.parseInt(row.get("frequency_khz").trim());
+                        builders.put(key, b);
+                    }
+                    String segment = row.get("segment").trim();
+                    switch (segment) {
+                        case "FINAL" -> b.finalLegs.add(leg);
+                        case "MISSED" -> b.missedLegs.add(leg);
+                        default -> b.transitions.computeIfAbsent(segment, k -> new ArrayList<>()).add(leg);
+                    }
+                } catch (Exception e) {
+                    logger.warn("Skipping malformed approach row {}: {}", rowNum, e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Failed to load approaches database", e);
+            throw new RuntimeException("Failed to load approaches database", e);
+        }
+
+        List<ApproachProcedure> approaches = new ArrayList<>();
+        builders.forEach((key, b) -> approaches.add(new ApproachProcedure(
+            key.airport(), key.name(), b.runway, b.type, b.localizerIdent, b.frequencyKhz,
+            b.transitions.entrySet().stream()
+                .map(t -> new ApproachProcedure.Transition(t.getKey(), List.copyOf(t.getValue())))
+                .toList(),
+            List.copyOf(b.finalLegs),
+            List.copyOf(b.missedLegs))));
+        logger.info("Loaded {} approaches successfully.", approaches.size());
+        return approaches;
     }
 
     // Helper parsing methods

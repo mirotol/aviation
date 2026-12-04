@@ -117,6 +117,23 @@ export function createNavRadios(deps: NavRadiosDeps = {}) {
   /** Puts a frequency into the standby field of the radio being tuned (MFD auto-tuning). */
   const setStandby = (khz: number) => updateRadio(store.get().tuning, () => ({ standby: khz }));
 
+  /**
+   * Auto-tunes an approach's frequency when it is loaded or activated (Pilot's Guide 4.3,
+   * "Auto-tuning NAV Frequencies on Approach Activation"). With GPS the CDI source it goes to the
+   * active field of the primary NAV radio, the old active frequency to standby, or the standby is
+   * swapped in if the frequency is already there. With NAV1 or NAV2 the source it goes to that
+   * radio's standby field. Inferred: NAV1 is the primary radio, and a frequency already active
+   * stays as it is.
+   */
+  const autoTuneApproach = (khz: number, cdiNav: NavIndex | null) => {
+    if (cdiNav !== null) {
+      updateRadio(cdiNav, () => ({ standby: khz }));
+      return;
+    }
+    // Swapping a standby frequency in and tuning a new one both leave the old active on standby.
+    updateRadio(0, (r) => (r.active === khz ? {} : { active: khz, standby: r.active }));
+  };
+
   const showVolume = (index: NavIndex) => {
     store.set({ volumeShown: index });
     if (volumeTimer !== null) clearTimer(volumeTimer);
@@ -155,7 +172,7 @@ export function createNavRadios(deps: NavRadiosDeps = {}) {
     return false;
   };
 
-  return { store, handle, selectForTuning, swap, setStandby };
+  return { store, handle, selectForTuning, swap, setStandby, autoTuneApproach };
 }
 
 export type NavRadios = ReturnType<typeof createNavRadios>;

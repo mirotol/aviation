@@ -1,6 +1,7 @@
 package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
@@ -32,6 +33,7 @@ public class NavDataService {
     private final List<NavPoint> navaids = new ArrayList<>();
     private final List<Runway> runways = new ArrayList<>();
     private final List<Localizer> localizers = new ArrayList<>();
+    private final Map<String, List<ApproachProcedure>> approachesByAirport = new HashMap<>();
 
     // Fast lookup indexes
     private final Map<Long, NavPoint> airportById = new HashMap<>();
@@ -56,10 +58,13 @@ public class NavDataService {
             loadRunways();
             loadNavaids();
             loadLocalizers();
+            loadApproaches();
 
             logger.info(
-                "NavData Engine initialized: airports={}, runways={}, navaids={}, localizers={}",
-                airports.size(), runways.size(), navaids.size(), localizers.size()
+                "NavData Engine initialized: airports={}, runways={}, navaids={}, localizers={}, "
+                    + "airports with approaches={}",
+                airports.size(), runways.size(), navaids.size(), localizers.size(),
+                approachesByAirport.size()
             );
         } catch (Exception e) {
             logger.error("Failed to initialize NavData Engine: {}", e.getMessage(), e);
@@ -148,6 +153,40 @@ public class NavDataService {
             throw new RuntimeException("localizers.csv not found in resources");
         }
         localizers.addAll(CsvNavDataLoader.loadLocalizers(is));
+    }
+
+    private void loadApproaches() {
+        InputStream is = getClass().getResourceAsStream("/data/approaches.csv");
+        if (is == null) {
+            throw new RuntimeException("approaches.csv not found in resources");
+        }
+        for (ApproachProcedure approach : CsvNavDataLoader.loadApproaches(is)) {
+            approachesByAirport
+                .computeIfAbsent(approach.airport().toUpperCase(), k -> new ArrayList<>())
+                .add(approach);
+        }
+    }
+
+    /**
+     * The approach procedures of an airport, for the PROC pages (Pilot's Guide 190-02177-00, 5.8
+     * "Approaches"). The airport may be given by any of its codes.
+     *
+     * @param airportCode The airport identifier
+     * @return Its approaches, empty if it has none or isn't in the database
+     */
+    public List<ApproachProcedure> getApproaches(String airportCode) {
+        if (airportCode == null || airportCode.isBlank()) {
+            return List.of();
+        }
+        List<ApproachProcedure> direct = approachesByAirport.get(airportCode.toUpperCase());
+        if (direct != null) {
+            return direct;
+        }
+        NavPoint airport = findAirportByCode(airportCode);
+        if (airport == null || airport.getIcaoCode() == null) {
+            return List.of();
+        }
+        return approachesByAirport.getOrDefault(airport.getIcaoCode().toUpperCase(), List.of());
     }
 
     /**

@@ -35,7 +35,14 @@ import { normalize180, normalize360 } from './fms/geo';
  * - LOC captures are inhibited with the heading more than 105° off the localizer course.
  * - Inferred: GS is armed only for a localizer with a glideslope (Working Title's canArm), and a
  *   lost glideslope, or LOC no longer active, reverts GS to PIT, flashing.
- * - APR does nothing more on GPS (the database has no approaches) or on a VOR (VOR Approach Mode
+ * - With GPS the selected source, a LOC/ILS approach loaded and its localizer tuned, APR arms LOC
+ *   and GS while GPS goes on steering ("Selecting LOC Approach Mode", second procedure). They
+ *   capture only once the CDI has switched to LOC ("Once LOC is the navigation source, the
+ *   localizer and glideslope can be captured", Glideslope Mode); see locSwitch.ts.
+ * - GPS Navigation Mode reverts to ROL when the FAF is crossed after the automatic GPS→LOC
+ *   switch, and Approach Mode when Vector-to-Final is activated (`revertToRollHold`, called from
+ *   cockpit.ts).
+ * - Otherwise APR does nothing more on GPS (no GPS approaches) or on a VOR (VOR Approach Mode
  *   isn't modelled); like the Working Title NXi it still turns the flight director on.
  *
  * VNV, CWS, GA, BC and the yaw damper are not modelled (no VNV profiles; the Cessna NXi has no BC
@@ -188,6 +195,11 @@ export interface AutopilotDeps {
   navDeviation(): NavDeviation | null;
   /** The selected localizer's glideslope, or null without a valid one. */
   glideslope?(): GlideslopeDeviation | null;
+  /**
+   * The localizer of the LOC/ILS approach in the active flight plan, when it is tuned and
+   * received; null otherwise. With GPS the source, APR arms LOC and GS for it.
+   */
+  approachLocalizer?(): { course: number; hasGlideslope: boolean } | null;
   /** Clock for the flashing annunciations; defaults to Date.now. */
   now?(): number;
 }
@@ -347,6 +359,16 @@ export function createAutopilot(deps: AutopilotDeps) {
     }
     ensureFlightDirector();
     const deviation = deps.navDeviation();
+    const approachLocalizer = deviation?.mode === 'GPS' ? deps.approachLocalizer?.() : null;
+    if (approachLocalizer) {
+      // GPS steers on; LOC and GS wait for the CDI to switch to LOC.
+      store.set({
+        lateralArmed: 'LOC',
+        approach: true,
+        glideslopeArmed: approachLocalizer.hasGlideslope,
+      });
+      return;
+    }
     if (deviation?.mode !== 'LOC') return;
     const glideslopeArmed = deviation.localizer?.hasGlideslope ?? false;
     if (store.get().lateralMode === 'LOC' || capturable(deviation, deps.aircraft())) {
@@ -374,6 +396,15 @@ export function createAutopilot(deps: AutopilotDeps) {
     else if (s.lateralArmed) store.set({ lateralArmed: null });
     // "Approach Mode is active and Navigation source is manually switched": GS goes with it.
     if (s.approach) store.set({ ...noApproach, ...glideslopeEnded(s) });
+  };
+
+  /**
+   * An active NAV mode rolls the wings level in ROL, flashing; armed modes stay armed. For the
+   * FAF crossed in GPS mode after the GPS→LOC switch, and Vector-to-Final in Approach Mode (7.3).
+   */
+  const revertToRollHold = () => {
+    const s = store.get();
+    if (s.fdActive && isNavMode(s.lateralMode)) revertToRoll(s.lateralArmed);
   };
 
   /** A different VOR was tuned on the selected NAV radio: VOR mode reverts to armed. */
@@ -523,7 +554,8 @@ export function createAutopilot(deps: AutopilotDeps) {
         } else if (s.lateralArmed && s.lateralArmed !== 'VOR') {
           Object.assign(patch, { lateralArmed: null });
         }
-      } else if (s.lateralArmed && capturable(deviation, a)) {
+      } else if (s.lateralArmed === deviation.mode && capturable(deviation, a)) {
+        // An armed mode captures only on its own source: LOC armed on GPS waits for the switch.
         Object.assign(patch, { lateralMode: deviation.mode, lateralArmed: null });
         patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
       }
@@ -582,7 +614,15 @@ export function createAutopilot(deps: AutopilotDeps) {
     return true;
   };
 
-  return { store, handle, update, nudgeManualAttitude, navSourceChanged, navStationChanged };
+  return {
+    store,
+    handle,
+    update,
+    nudgeManualAttitude,
+    navSourceChanged,
+    navStationChanged,
+    revertToRollHold,
+  };
 }
 
 const noApproach: Partial<AutopilotState> = { approach: false, glideslopeArmed: false };

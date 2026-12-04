@@ -1,5 +1,6 @@
 package com.miro.aviation.utils;
 
+import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.Runway;
@@ -241,5 +242,42 @@ class CsvNavDataLoaderTest {
         assertEquals(3.0, ro.glideslope().angleDeg(), 1e-9);
         assertEquals(611, ro.glideslope().elevationFt());
         assertNull(localizers.get(1).glideslope());
+    }
+
+    @Test
+    void testLoadApproaches_GroupsLegsIntoProcedures() {
+        String csv = "airport,approach,runway,type,localizer_ident,frequency_khz,segment,fix,role,"
+                + "latitude,longitude,altitude_ft,altitude_rule\n"
+                + "EFRO,ILS Z 21,21,ILS,RO,111700,VEKIP,VEKIP,IAF,66.75,25.93,2500,AT_OR_ABOVE\n"
+                + "EFRO,ILS Z 21,21,ILS,RO,111700,VEKIP,NIPAK,IF,66.70,26.10,2500,AT_OR_ABOVE\n"
+                + "EFRO,ILS Z 21,21,ILS,RO,111700,FINAL,INSAR,FAF,66.64,25.98,2400,AT_OR_ABOVE\n"
+                + "EFRO,ILS Z 21,21,ILS,RO,111700,FINAL,RO361,MAP,66.57,25.85,,\n"
+                + "EFRO,ILS Z 21,21,ILS,RO,111700,MISSED,ROPOV,MAHP,66.42,25.55,2500,AT\n"
+                + "EFHK,ILS 22L,22L,ILS,HK,110300,MISSED,HK2.5,,60.30,24.91,2000,AT_OR_ABOVE\n"
+                + "EFHK,ILS 22L,22L,ILS,HK,110300,FINAL,TIXED,NOT_A_ROLE,60.4,25.1,3000,AT\n";
+        InputStream is = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8));
+
+        List<ApproachProcedure> approaches = CsvNavDataLoader.loadApproaches(is);
+
+        assertEquals(2, approaches.size());
+        ApproachProcedure efro = approaches.get(0);
+        assertEquals("ILS Z 21", efro.name());
+        assertEquals("21", efro.runway());
+        assertEquals("ILS", efro.type());
+        assertEquals(111700, efro.frequencyKhz());
+        assertEquals(1, efro.transitions().size());
+        assertEquals("VEKIP", efro.transitions().get(0).name());
+        assertEquals(ApproachProcedure.FixRole.IF, efro.transitions().get(0).legs().get(1).role());
+        assertEquals(2, efro.finalLegs().size());
+        ApproachProcedure.Leg faf = efro.finalLegs().get(0);
+        assertEquals(2400, faf.altitudeFt());
+        assertEquals(ApproachProcedure.AltitudeRule.AT_OR_ABOVE, faf.altitudeRule());
+        assertNull(efro.finalLegs().get(1).altitudeRule());
+        assertEquals(ApproachProcedure.AltitudeRule.AT, efro.missedLegs().get(0).altitudeRule());
+
+        // A leg without a role is kept; the malformed row is skipped.
+        ApproachProcedure efhk = approaches.get(1);
+        assertNull(efhk.missedLegs().get(0).role());
+        assertTrue(efhk.finalLegs().isEmpty());
     }
 }
