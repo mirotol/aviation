@@ -177,6 +177,39 @@ export function localizerGuidance(loc: Localizer, position: LatLon): LocalizerGu
 
 const FT_PER_NM = 6076.12;
 
+/** Where the aircraft is relative to a glide path, as seen from the glideslope antenna. */
+export interface GlideslopeGeometry {
+  /** Elevation angle of the aircraft minus the glide path angle, degrees: above the path +. */
+  errorDeg: number;
+  /** The glide path angle, degrees. */
+  angleDeg: number;
+  /** Horizontal distance from the glideslope antenna, feet. */
+  distanceFt: number;
+  /** Height above the glideslope antenna, feet. */
+  heightFt: number;
+}
+
+/** The aircraft against the glide path, or null without a glideslope or outside its coverage. */
+export function glideslopeGeometry(
+  loc: Localizer,
+  position: LatLon,
+  altitudeFt: number
+): GlideslopeGeometry | null {
+  const gs = loc.glideslope;
+  if (!gs) return null;
+  const distance = distanceNm(gs, position);
+  if (distance > GS_RANGE_NM) return null;
+  // The sector is about the centre line, so it is measured from the localizer antenna: the
+  // glideslope antenna stands a few hundred feet beside the runway, and from there an aircraft on
+  // the centre line close in would look far off it. Past the antenna there is no glide path.
+  if (offCentreLine(loc, loc.courseTrue, position) > GS_SECTOR_DEG) return null;
+  if (offCentreLine(gs, loc.courseTrue, position) >= 90) return null;
+  const distanceFt = distance * FT_PER_NM;
+  const heightFt = altitudeFt - gs.elevationFt;
+  const elevation = (Math.atan2(heightFt, distanceFt) * 180) / Math.PI;
+  return { errorDeg: elevation - gs.angleDeg, angleDeg: gs.angleDeg, distanceFt, heightFt };
+}
+
 /**
  * Glideslope deviation in dots, positive when the glide path is above the aircraft (the diamond
  * moves up: fly up), not limited to full scale. Null without a glideslope or outside its coverage.
@@ -186,13 +219,8 @@ export function glideslopeDots(
   position: LatLon,
   altitudeFt: number
 ): number | null {
-  const gs = loc.glideslope;
-  if (!gs) return null;
-  const distance = distanceNm(gs, position);
-  if (distance > GS_RANGE_NM) return null;
-  if (offCentreLine(gs, loc.courseTrue, position) > GS_SECTOR_DEG) return null;
-  const elevation = (Math.atan2(altitudeFt - gs.elevationFt, distance * FT_PER_NM) * 180) / Math.PI;
-  return (gs.angleDeg - elevation) / GS_DEG_PER_DOT;
+  const geometry = glideslopeGeometry(loc, position, altitudeFt);
+  return geometry && -geometry.errorDeg / GS_DEG_PER_DOT;
 }
 
 /** The station a NAV radio receives on its active frequency: a localizer or a VOR. */

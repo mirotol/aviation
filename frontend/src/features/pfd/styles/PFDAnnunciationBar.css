@@ -155,7 +155,13 @@
 }
 
 .afcs-vertical {
-  justify-content: space-between; /* active and its reference, then the armed mode */
+  justify-content: space-between; /* active and its reference, then the armed modes */
+  gap: 8px;
+}
+
+/* The altitude capture and approach modes armed together, e.g. ALTS GS */
+.afcs-vertical .armed-group {
+  display: flex;
   gap: 8px;
 }
 
