@@ -1,0 +1,63 @@
+/* Glideslope Indicator (Pilot's Guide 190-02177-00, Figure 2-12). Position and size come from
+   pfdLayout.ts; colours and proportions follow the Working Title G1000 NXi. */
+
+.gs-indicator {
+  position: absolute;
+  left: var(--gs-left);
+  top: var(--gs-top);
+  width: var(--gs-width);
+  height: calc(var(--gs-label) + var(--gs-scale));
+  z-index: 10;
+  font-weight: 700;
+}
+
+/* The source letter, green, in a translucent box above the scale. */
+.gs-source {
+  height: var(--gs-label);
+  background: rgba(0, 0, 0, 0.5);
+  color: #0f0;
+  font-size: 21px;
+  line-height: var(--gs-label);
+  text-align: center;
+}
+
+.gs-scale {
+  display: block;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.gs-dot {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1;
+}
+
+.gs-centre {
+  stroke: #808080;
+  stroke-width: 1;
+}
+
+.gs-diamond {
+  fill: #0f0;
+  stroke: #000;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+/* "NO GS", grey, the two words stacked either side of the centre. */
+.gs-no {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 18px;
+  color: #b4b4b4;
+}
+
+.gs-no-top {
+  top: calc(var(--gs-label) + var(--gs-scale) / 2 - 34px);
+}
+
+.gs-no-bottom {
+  top: calc(var(--gs-label) + var(--gs-scale) / 2 + 12px);
+}

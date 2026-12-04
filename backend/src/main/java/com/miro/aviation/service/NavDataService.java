@@ -1,6 +1,7 @@
 package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -30,6 +31,7 @@ public class NavDataService {
     private final List<NavPoint> airports = new ArrayList<>();
     private final List<NavPoint> navaids = new ArrayList<>();
     private final List<Runway> runways = new ArrayList<>();
+    private final List<Localizer> localizers = new ArrayList<>();
 
     // Fast lookup indexes
     private final Map<Long, NavPoint> airportById = new HashMap<>();
@@ -53,10 +55,11 @@ public class NavDataService {
             loadAirports();
             loadRunways();
             loadNavaids();
+            loadLocalizers();
 
             logger.info(
-                "NavData Engine initialized: airports={}, runways={}, navaids={}",
-                airports.size(), runways.size(), navaids.size()
+                "NavData Engine initialized: airports={}, runways={}, navaids={}, localizers={}",
+                airports.size(), runways.size(), navaids.size(), localizers.size()
             );
         } catch (Exception e) {
             logger.error("Failed to initialize NavData Engine: {}", e.getMessage(), e);
@@ -137,6 +140,14 @@ public class NavDataService {
 
         logger.info("Built navaid index: {} airports have associated navaids",
             navaidsByAssociatedAirport.size());
+    }
+
+    private void loadLocalizers() {
+        InputStream is = getClass().getResourceAsStream("/data/localizers.csv");
+        if (is == null) {
+            throw new RuntimeException("localizers.csv not found in resources");
+        }
+        localizers.addAll(CsvNavDataLoader.loadLocalizers(is));
     }
 
     /**
@@ -296,6 +307,20 @@ public class NavDataService {
     public List<NavPoint> findNearbyNavaids(double lat, double lon, double radiusNM) {
         return navaids.stream()
                 .filter(n -> calculateDistanceNM(lat, lon, n.getLatitude(), n.getLongitude()) <= radiusNM)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Finds localizers (with their glideslopes) whose antenna is within a radius.
+     *
+     * @param lat Latitude
+     * @param lon Longitude
+     * @param radiusNM Radius in nautical miles
+     * @return Localizers within the radius
+     */
+    public List<Localizer> findNearbyLocalizers(double lat, double lon, double radiusNM) {
+        return localizers.stream()
+                .filter(l -> calculateDistanceNM(lat, lon, l.latitude(), l.longitude()) <= radiusNM)
                 .collect(Collectors.toList());
     }
 

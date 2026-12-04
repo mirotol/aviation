@@ -3,7 +3,7 @@ import { bearingDeg, distanceNm, LatLon } from './fms/geo';
 import { ActiveLegInfo } from './fms/flightPlan';
 import { formatNavFrequency, isLocalizerFrequency } from './navRadios';
 import { toCourse } from './cdi';
-import { NavPoint } from '../providers/WebSocketContext';
+import { NavStation } from './navReceiver';
 
 /**
  * The two bearing pointers on the HSI and their Bearing Information Windows (Pilot's Guide
@@ -67,7 +67,7 @@ export type BearingPointers = ReturnType<typeof createBearingPointers>;
 /** A NAV radio as a bearing pointer needs it: its active frequency and the station received. */
 export interface BearingNavSignal {
   frequency: number;
-  station: NavPoint | null;
+  station: NavStation | null;
 }
 
 /** What one bearing pointer and its information window show. */

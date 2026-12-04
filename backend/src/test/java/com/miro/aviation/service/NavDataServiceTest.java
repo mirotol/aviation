@@ -1,6 +1,7 @@
 package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -324,5 +325,21 @@ class NavDataServiceTest {
         giveRunwaySurfaces();
         NearestAirportCriteria any = new NearestAirportCriteria(NearestAirportCriteria.Surface.ANY, 0);
         assertTrue(navDataService.findNearestAirports(0, 0, 200, 25, any).isEmpty());
+    }
+
+    @Test
+    void testFindNearbyLocalizers_FromTheBundledData() {
+        NavDataService service = new NavDataService();
+        service.init();
+
+        // Rovaniemi: ILS RWY 21, RO on 111.70 with a 3.0 degree glideslope.
+        List<Localizer> nearby = service.findNearbyLocalizers(66.5648, 25.8304, 10);
+
+        Localizer ro = nearby.stream().filter(l -> l.ident().equals("RO")).findFirst().orElseThrow();
+        assertEquals("EFRO", ro.airport());
+        assertEquals(111700, ro.frequencyKhz());
+        assertEquals(217.1, ro.courseTrue(), 0.1);
+        assertEquals(3.0, ro.glideslope().angleDeg(), 1e-9);
+        assertTrue(service.findNearbyLocalizers(0, 0, 10).isEmpty());
     }
 }

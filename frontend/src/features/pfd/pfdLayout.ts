@@ -25,6 +25,12 @@ export const REFERENCE = { x: 456, y: 222 } as const;
 export const AIRSPEED = { left: 150, top: 26, width: 87, topBox: 31, tape: 331, bottomBox: 28 };
 /** The altimeter (Figure 2-9): the selected altitude box, the tape, and the barometric setting. */
 export const ALTIMETER = { left: 696, top: 26, width: 108, topBox: 31, tape: 330, bottomBox: 31 };
+/**
+ * The Glideslope Indicator (Figure 2-12): a narrow strip just left of the altimeter, its scale
+ * centred on the reference line, with the source letter above. Sizes follow the Working Title
+ * G1000 NXi (`VerticalDeviation`): 24 px wide, dots 40 px apart.
+ */
+export const GLIDESLOPE = { width: 24, label: 24, dotSpacing: 40, scale: 200 } as const;
 /** The vertical speed scale, just right of the altimeter, centred on the reference line. */
 export const VSI = { left: 804, width: 48, height: 296 } as const;
 
@@ -74,6 +80,11 @@ export const pfdLayoutStyle = {
   '--alt-top-box': px(ALTIMETER.topBox),
   '--alt-tape': px(ALTIMETER.tape),
   '--alt-bottom-box': px(ALTIMETER.bottomBox),
+  '--gs-left': px(ALTIMETER.left - GLIDESLOPE.width - 2),
+  '--gs-top': px(REFERENCE.y - GLIDESLOPE.scale / 2 - GLIDESLOPE.label),
+  '--gs-width': px(GLIDESLOPE.width),
+  '--gs-label': px(GLIDESLOPE.label),
+  '--gs-scale': px(GLIDESLOPE.scale),
   '--vsi-left': px(VSI.left),
   '--vsi-top': px(REFERENCE.y - VSI.height / 2),
   '--vsi-width': px(VSI.width),

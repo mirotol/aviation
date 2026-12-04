@@ -2,6 +2,7 @@ import {
   createNavReceiver,
   lineOfSightNm,
   receivedStation,
+  NavStation,
   REFETCH_DISTANCE_NM,
   vorGuidance,
 } from '../navReceiver';
@@ -70,7 +71,7 @@ describe('NAV receiver', () => {
 
   it('fetches stations around the aircraft and again after flying far enough', async () => {
     const fetchNavaids = jest.fn(async () => [STATION, NDB]);
-    const receiver = createNavReceiver({ fetchNavaids });
+    const receiver = createNavReceiver({ fetchNavaids, fetchLocalizers: async () => [] });
     receiver.update(from(90, 10), 3000, [114_200, 110_500]);
     await flush();
     expect(fetchNavaids).toHaveBeenCalledTimes(1);
@@ -90,6 +91,7 @@ describe('NAV receiver', () => {
     let resolve: (v: NavPoint[]) => void = () => undefined;
     const receiver = createNavReceiver({
       fetchNavaids: () => new Promise((r) => (resolve = r)),
+      fetchLocalizers: async () => [],
     });
     receiver.update(from(90, 10), 3000, [114_200, 110_500]);
     receiver.reset();
@@ -106,7 +108,7 @@ describe('CDI source', () => {
     selectedCourse: 360,
     navCourses: [90, 180],
   };
-  const signals = (station: LatLon | null, frequency = 114_200): [NavSignal, NavSignal] => [
+  const signals = (station: NavStation | null, frequency = 114_200): [NavSignal, NavSignal] => [
     { frequency, station },
     { frequency: 110_500, station: null },
   ];

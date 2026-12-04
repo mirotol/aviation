@@ -1,5 +1,6 @@
 package com.miro.aviation.utils;
 
+import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.Runway;
 import com.opencsv.CSVReaderHeaderAware;
@@ -192,6 +193,55 @@ public class CsvNavDataLoader {
         }
 
         return navaids;
+    }
+
+    /**
+     * Loads {@code localizers.csv} (see {@code backend/scripts/extract_localizers.py}). A row
+     * whose glideslope columns are empty is a localizer without a glideslope.
+     */
+    public static List<Localizer> loadLocalizers(InputStream is) {
+        List<Localizer> localizers = new ArrayList<>();
+
+        try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new InputStreamReader(is))) {
+            Map<String, String> row;
+            int rowNum = 0;
+
+            while ((row = reader.readMap()) != null) {
+                rowNum++;
+                try {
+                    Double gsLat = parseDouble(row.get("gs_latitude"));
+                    Double gsLon = parseDouble(row.get("gs_longitude"));
+                    Integer gsElevation = parseInteger(row.get("gs_elevation_ft"));
+                    Double gsAngle = parseDouble(row.get("gs_angle_deg"));
+                    Localizer.Glideslope glideslope =
+                        gsLat != null && gsLon != null && gsElevation != null && gsAngle != null
+                            ? new Localizer.Glideslope(gsLat, gsLon, gsElevation, gsAngle)
+                            : null;
+
+                    localizers.add(new Localizer(
+                        row.get("airport"),
+                        row.get("runway"),
+                        row.get("ident"),
+                        row.get("name"),
+                        Integer.parseInt(row.get("frequency_khz").trim()),
+                        Double.parseDouble(row.get("latitude").trim()),
+                        Double.parseDouble(row.get("longitude").trim()),
+                        Integer.parseInt(row.get("elevation_ft").trim()),
+                        Double.parseDouble(row.get("course_true").trim()),
+                        Double.parseDouble(row.get("course_width_deg").trim()),
+                        glideslope));
+                } catch (Exception e) {
+                    logger.warn("Skipping malformed localizer row {}: {}", rowNum, e.getMessage());
+                }
+            }
+
+            logger.info("Loaded {} localizers successfully.", localizers.size());
+        } catch (Exception e) {
+            logger.error("Failed to load localizers database", e);
+            throw new RuntimeException("Failed to load localizers database", e);
+        }
+
+        return localizers;
     }
 
     // Helper parsing methods

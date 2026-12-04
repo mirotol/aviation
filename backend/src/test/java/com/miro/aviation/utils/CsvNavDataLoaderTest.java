@@ -1,5 +1,6 @@
 package com.miro.aviation.utils;
 
+import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.Runway;
 import org.junit.jupiter.api.Test;
@@ -216,5 +217,29 @@ class CsvNavDataLoaderTest {
         assertEquals("BOTH", navaids.get(0).getUsageType());
         assertEquals("US", navaids.get(0).getCountry());
         assertNull(navaids.get(1).getMagneticVariation());
+    }
+
+    @Test
+    void testLoadLocalizers_WithAndWithoutGlideslope() {
+        String csv = "airport,runway,ident,name,frequency_khz,latitude,longitude,elevation_ft,"
+                + "course_true,course_width_deg,gs_latitude,gs_longitude,gs_elevation_ft,gs_angle_deg\n"
+                + "EFRO,21,RO,ILS-cat-II,111700,66.551536,25.805108,632,217.135,3.65,"
+                + "66.574461,25.845394,611,3.0\n"
+                + "EFKT,16,KTL,LOC,108900,67.7,24.8,640,155.0,5.0,,,,\n"
+                + "BAD,01,X,LOC,not_a_number,1,2,3,4,5,,,,\n";
+        InputStream is = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8));
+
+        List<Localizer> localizers = CsvNavDataLoader.loadLocalizers(is);
+
+        assertEquals(2, localizers.size());
+        Localizer ro = localizers.get(0);
+        assertEquals("RO", ro.ident());
+        assertEquals(111700, ro.frequencyKhz());
+        assertEquals(217.135, ro.courseTrue(), 1e-9);
+        assertEquals(3.65, ro.courseWidthDeg(), 1e-9);
+        assertNotNull(ro.glideslope());
+        assertEquals(3.0, ro.glideslope().angleDeg(), 1e-9);
+        assertEquals(611, ro.glideslope().elevationFt());
+        assertNull(localizers.get(1).glideslope());
     }
 }

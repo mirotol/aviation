@@ -1,0 +1,31 @@
+localizers.csv: ILS localizers and glideslopes
+==============================================
+
+Source: Navaids/nav.dat.gz in FlightGear's fgdata repository
+        https://gitlab.com/flightgear/fgdata/-/blob/next/Navaids/nav.dat.gz
+        (retrieved 2026-12-04, sha256 6274e9722782e24b9f318d677b52206c99b1e01a42372998658417fbb2fc836c)
+
+The source file's own copyright and licence notice (its header line):
+
+810 Version - data cycle 2013.10, build 20131334, metadata NavXP810.  Copyright © 2013, Robin A. 
+Peel (robin@x-plane.com).   This data is free software; you can redistribute it and/or modify 
+it under the terms of the GNU General Public License as published by the Free Software 
+Foundation; either version 2 of the License, or (at your option) any later version.  This 
+program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without 
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU 
+General Public License for more details.  You should have received a copy of the GNU General 
+Public License along with this program ("AptNavGNULicence.txt"); if not, write to the Free 
+Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307, USA.
+
+
+localizers.csv is a modified work of that file, licensed under the same terms: the GNU General
+Public License, version 2 or (at your option) any later version. A copy of version 2 is in
+GPL-2.0.txt beside this notice. The data is distributed WITHOUT ANY WARRANTY, and it is from data
+cycle 2013.10: it is for simulation only, never for real navigation.
+
+Changes made by backend/scripts/extract_localizers.py:
+- Kept only localizer rows (4, 5) and joined each glideslope (row 6) onto its localizer.
+- Converted frequencies to kHz, unpacked the glideslope angle, and dropped rows with a missing
+  field or an implausible glideslope angle.
+- Added course_width_deg, computed from runway thresholds in OurAirports' runways.csv (public
+  domain).
