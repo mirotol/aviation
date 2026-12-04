@@ -15,7 +15,12 @@ import {
   activeLegInfo,
   approachActive,
   approachStartIndex,
+  clearFlightPlan,
+  editFlightPlan,
   FlightPlanState,
+  flightPlanStore,
+  loadApproach,
+  removeApproach,
   routeOf,
   sequenceActiveWaypoint,
 } from '../fms/flightPlan';
@@ -165,42 +170,38 @@ describe('a loaded approach', () => {
 });
 
 describe('the flight plan store with an approach', () => {
-  // A fresh module per test: the store is a singleton.
-  const load = () => {
-    jest.resetModules();
-    return require('../fms/flightPlan') as typeof import('../fms/flightPlan');
-  };
+  // The store is a singleton: start each test from an empty plan.
+  beforeEach(() => {
+    flightPlanStore.set({ waypoints: null, approach: null, activeIndex: 0, directTo: null });
+  });
 
   it('keeps the active waypoint active when an approach is loaded or removed', () => {
-    const fp = load();
-    fp.editFlightPlan([EFHK, OULU, EFRO]);
-    expect(fp.flightPlanStore.get().activeIndex).toBe(1);
-    fp.loadApproach(buildApproach(EFRO_ILS, 0));
-    expect(fp.routeOf(fp.flightPlanStore.get())[fp.flightPlanStore.get().activeIndex]).toBe(OULU);
-    fp.removeApproach();
-    expect(fp.flightPlanStore.get().approach).toBeNull();
-    expect(fp.flightPlanStore.get().activeIndex).toBe(1);
+    editFlightPlan([EFHK, OULU, EFRO]);
+    expect(flightPlanStore.get().activeIndex).toBe(1);
+    loadApproach(buildApproach(EFRO_ILS, 0));
+    expect(routeOf(flightPlanStore.get())[flightPlanStore.get().activeIndex]).toBe(OULU);
+    removeApproach();
+    expect(flightPlanStore.get().approach).toBeNull();
+    expect(flightPlanStore.get().activeIndex).toBe(1);
   });
 
   it('replaces a loaded approach, and deleting the plan removes it', () => {
-    const fp = load();
-    fp.editFlightPlan([EFHK, OULU, EFRO]);
-    fp.loadApproach(buildApproach(EFRO_ILS, 0));
+    editFlightPlan([EFHK, OULU, EFRO]);
+    loadApproach(buildApproach(EFRO_ILS, 0));
     const vekip = buildApproach(EFRO_ILS, 1);
-    fp.loadApproach(vekip);
-    expect(fp.flightPlanStore.get().approach).toBe(vekip);
-    fp.clearFlightPlan();
-    expect(fp.flightPlanStore.get().approach).toBeNull();
+    loadApproach(vekip);
+    expect(flightPlanStore.get().approach).toBe(vekip);
+    clearFlightPlan();
+    expect(flightPlanStore.get().approach).toBeNull();
   });
 
   it('ends an on-route direct-to to a fix of a replaced approach', () => {
-    const fp = load();
-    fp.editFlightPlan([EFHK, OULU, EFRO]);
-    fp.loadApproach(buildApproach(EFRO_ILS, 0));
-    fp.flightPlanStore.set((s) => fp.activateApproach(s, OULU));
-    expect(fp.flightPlanStore.get().directTo?.target.ident).toBe('NIPAK');
-    fp.loadApproach(buildApproach(EFRO_ILS, 1));
-    expect(fp.flightPlanStore.get().directTo).toBeNull();
+    editFlightPlan([EFHK, OULU, EFRO]);
+    loadApproach(buildApproach(EFRO_ILS, 0));
+    flightPlanStore.set((s) => activateApproach(s, OULU));
+    expect(flightPlanStore.get().directTo?.target.ident).toBe('NIPAK');
+    loadApproach(buildApproach(EFRO_ILS, 1));
+    expect(flightPlanStore.get().directTo).toBeNull();
   });
 });
 
