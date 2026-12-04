@@ -14,10 +14,13 @@ export interface MfdState {
   group: MFDPageGroup;
   /** Selected page index, remembered per group. */
   selections: Record<MFDPageGroup, number>;
-  /** PROC while opened from its bezel key; shown instead of `group`. */
+  /** PROC while a procedure loading page is shown instead of `group`. */
   modal: 'PROC' | null;
-  /** A window open over the page: the Direct-to Window, from its bezel key. */
-  window: 'DIRECT_TO' | null;
+  /**
+   * A window open over the page, from its bezel key: the Direct-to Window, or the Procedures
+   * Window of the PROC key (Pilot's Guide 5.8, Fig. 5-76).
+   */
+  window: 'DIRECT_TO' | 'PROC' | null;
   /** Group shown before the FPL key opened the flight plan; pressing FPL again returns to it. */
   fplReturnGroup: MFDPageGroup | null;
   mapRangeIndex: number;
@@ -78,8 +81,32 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
     store.set((s) => ({ window: s.window === 'DIRECT_TO' ? null : 'DIRECT_TO' }));
   const closeWindow = () => store.set({ window: null });
 
-  const toggleProc = () => store.set((s) => ({ modal: s.modal === 'PROC' ? null : 'PROC' }));
+  /**
+   * PROC key: opens the Procedures Window, whose options open the loading pages; pressed again it
+   * closes the window (Fig. 5-76: "Press the PROC key to view the previous page").
+   */
+  const toggleProc = () => store.set((s) => ({ window: s.window === 'PROC' ? null : 'PROC' }));
   const closeProc = () => store.set({ modal: null });
+
+  /** Shows a PROC page (Departure, Arrival or Approach Loading) in place of the page group. */
+  const openProcedurePage = (id: 'PROC_DEP' | 'PROC_ARR' | 'PROC_APP') =>
+    store.set((s) => ({
+      modal: 'PROC',
+      window: null,
+      selections: { ...s.selections, PROC: MFD_PAGE_CATALOG.PROC.findIndex((p) => p.id === id) },
+    }));
+
+  /**
+   * After a procedure is loaded the Active Flight Plan shows it (inferred from Fig. 5-77, where
+   * the loaded approach is shown on the FPL page).
+   */
+  const showActiveFlightPlan = () =>
+    store.set((s) => ({
+      modal: null,
+      group: 'FPL',
+      selections: { ...s.selections, FPL: 0 },
+      fplReturnGroup: s.group === 'FPL' ? s.fplReturnGroup : s.group,
+    }));
 
   const stepRange = (delta: number) =>
     store.set((s) => ({
@@ -142,7 +169,7 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
   /** The bezel key whose page is shown, for its annunciator. */
   const activeKey = (s = store.get()): KeyId | null => {
     if (s.window === 'DIRECT_TO') return 'DIRECT';
-    if (s.modal === 'PROC') return 'PROC';
+    if (s.window === 'PROC' || s.modal === 'PROC') return 'PROC';
     return s.group === 'FPL' ? 'FPL' : null;
   };
 
@@ -153,6 +180,9 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
     stepPage,
     toggleFpl,
     toggleProc,
+    closeProc,
+    openProcedurePage,
+    showActiveFlightPlan,
     toggleDirectTo,
     closeWindow,
     stepRange,

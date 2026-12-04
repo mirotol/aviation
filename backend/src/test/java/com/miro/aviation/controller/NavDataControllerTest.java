@@ -1,6 +1,7 @@
 package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
@@ -247,5 +248,27 @@ class NavDataControllerTest {
                 .andExpect(jsonPath("$[0].type", is("OM")))
                 .andExpect(jsonPath("$[0].runway", is("04R")))
                 .andExpect(jsonPath("$[0].elevationFt", is(179)));
+    }
+
+    @Test
+    void testGetApproaches() throws Exception {
+        ApproachProcedure.Leg faf = new ApproachProcedure.Leg("INSAR", ApproachProcedure.FixRole.FAF,
+                66.64, 25.98, 2400, ApproachProcedure.AltitudeRule.AT_OR_ABOVE);
+        ApproachProcedure.Leg map = new ApproachProcedure.Leg("RO361", ApproachProcedure.FixRole.MAP,
+                66.57, 25.85, null, null);
+        ApproachProcedure ils = new ApproachProcedure("EFRO", "ILS Z 21", "21", "ILS", "RO", 111700,
+                List.of(new ApproachProcedure.Transition("NIPAK", List.of())),
+                List.of(faf, map), List.of());
+        when(navDataService.getApproaches("EFRO")).thenReturn(List.of(ils));
+
+        mockMvc.perform(get("/api/nav/airport/EFRO/approaches"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name", is("ILS Z 21")))
+                .andExpect(jsonPath("$[0].frequencyKhz", is(111700)))
+                .andExpect(jsonPath("$[0].transitions[0].name", is("NIPAK")))
+                .andExpect(jsonPath("$[0].finalLegs[0].role", is("FAF")))
+                .andExpect(jsonPath("$[0].finalLegs[0].altitudeRule", is("AT_OR_ABOVE")))
+                .andExpect(jsonPath("$[0].finalLegs[1].altitudeFt").value(nullValue()));
     }
 }

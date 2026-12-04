@@ -9,10 +9,12 @@ import { ScreenLayout } from '../../../components/layout/ScreenLayout';
 import { EngineDisplay } from './EngineDisplay';
 import { MfdPageView } from '../pages/pageComponents';
 import { DirectToWindow } from '../../navigation/components/DirectToWindow';
+import { ProceduresWindow } from '../../navigation/components/ProceduresWindow';
 
 const MFD: React.FC = () => {
   const page = useStore(mfd.store, currentPage);
   const directToOpen = useStore(mfd.store, (s) => s.window === 'DIRECT_TO');
+  const proceduresOpen = useStore(mfd.store, (s) => s.window === 'PROC');
   return (
     <ScreenLayout
       top={<MFDPageHeader title={page.name} />}
@@ -23,6 +25,11 @@ const MFD: React.FC = () => {
           {directToOpen && (
             <div className="dto-anchor-mfd">
               <DirectToWindow display="MFD" close={mfd.closeWindow} />
+            </div>
+          )}
+          {proceduresOpen && (
+            <div className="dto-anchor-mfd">
+              <ProceduresWindow display="MFD" />
             </div>
           )}
         </div>

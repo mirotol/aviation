@@ -3,11 +3,7 @@ import Map, { Layer, Source, type MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import { useFlightData } from '../../../avionics/telemetry';
-import {
-  useActiveWaypointIndex,
-  useDirectTo,
-  useFlightPlan,
-} from '../../../avionics/fms/flightPlan';
+import { useActiveWaypointIndex, useDirectTo, useRoute } from '../../../avionics/fms/flightPlan';
 import { useNearbyNavData } from '../../../hooks/useNearbyNavData';
 import { useDisplayScale } from '../../../hooks/useDisplayScale';
 import { flightPlanToGeoJSON } from '../../../utils/navDataUtils';
@@ -105,7 +101,8 @@ const MovingMap: React.FC<MovingMapProps> = ({
   children,
 }) => {
   const snapshot = useFlightData();
-  const flightPlan = useFlightPlan();
+  // The plan's waypoints, then its approach.
+  const flightPlan = useRoute();
   const activeIndex = useActiveWaypointIndex();
   const directTo = useDirectTo();
 
@@ -170,9 +167,9 @@ const MovingMap: React.FC<MovingMapProps> = ({
 
   // Compute flight plan GeoJSON
   const flightPlanGeoJSON = useMemo(() => {
-    if (!snapshot || (!directTo && (!flightPlan || flightPlan.length < 2))) return null;
+    if (!snapshot || (!directTo && flightPlan.length < 2)) return null;
     return flightPlanToGeoJSON(
-      { activeLegIndex: activeIndex, waypoints: flightPlan ?? [], directTo },
+      { activeLegIndex: activeIndex, waypoints: flightPlan, directTo },
       snapshot.position
     );
   }, [flightPlan, activeIndex, directTo, snapshot]);

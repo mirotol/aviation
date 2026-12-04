@@ -38,7 +38,12 @@ describe('geo', () => {
 });
 
 describe('flight plan navigation', () => {
-  const plan: FlightPlanState = { waypoints: [EFHK, NORTH, EAST], activeIndex: 1, directTo: null };
+  const plan: FlightPlanState = {
+    waypoints: [EFHK, NORTH, EAST],
+    activeIndex: 1,
+    directTo: null,
+    approach: null,
+  };
 
   it('makes the first leg active by default and keeps a valid index', () => {
     expect(normalizeActiveIndex(0, 3)).toBe(1);
@@ -61,7 +66,12 @@ describe('flight plan navigation', () => {
     // Past NORTH on the extended EFHK → NORTH line: GPS keeps tracking the course (as the
     // Working Title NXi suspends on the last leg), so the leg still gives DTK 360 and no
     // cross-track error even though the waypoint is now behind.
-    const lastLeg: FlightPlanState = { waypoints: [EFHK, NORTH], activeIndex: 1, directTo: null };
+    const lastLeg: FlightPlanState = {
+      waypoints: [EFHK, NORTH],
+      activeIndex: 1,
+      directTo: null,
+      approach: null,
+    };
     const beyond = { latitude: 61.5172, longitude: 24.9633 };
     expect(sequenceActiveWaypoint(lastLeg, beyond)).toBe(1);
     const leg = activeLegInfo(lastLeg, beyond, 120)!;
@@ -83,7 +93,7 @@ describe('flight plan navigation', () => {
   it('has no ETE when not moving and no leg without a plan', () => {
     expect(activeLegInfo(plan, EFHK, 0)!.ete).toBeNull();
     expect(
-      activeLegInfo({ waypoints: null, activeIndex: 0, directTo: null }, EFHK, 100)
+      activeLegInfo({ waypoints: null, activeIndex: 0, directTo: null, approach: null }, EFHK, 100)
     ).toBeNull();
   });
 

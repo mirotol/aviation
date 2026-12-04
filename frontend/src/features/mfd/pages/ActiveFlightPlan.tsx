@@ -8,7 +8,10 @@ import {
   legData,
   useActiveWaypointIndex,
   useFlightPlan,
+  useLoadedApproach,
+  useRoute,
 } from '../../../avionics/fms/flightPlan';
+import { approachTitle, formatLegAltitude, roleSuffix } from '../../../avionics/fms/approach';
 import {
   buildRows,
   createFlightPlanEditor,
@@ -38,6 +41,12 @@ export const ActiveFlightPlan: React.FC = () => {
   const flightPlan = useFlightPlan();
   const activeWaypointIndex = useActiveWaypointIndex();
   const legs = legData(flightPlan);
+  // What is navigated: the plan, then its approach. The active waypoint is a route index.
+  const route = useRoute();
+  const routeLegs = legData(route);
+  const approach = useLoadedApproach();
+  const activeWaypoint = route[activeWaypointIndex];
+  const approachStart = approach ? route.length - approach.legs.length : 0;
 
   const rows = buildRows(flightPlan);
   const cursorRow = Math.min(state.row, rows.length - 1);
@@ -64,7 +73,7 @@ export const ActiveFlightPlan: React.FC = () => {
     const classes = [
       'fpl-row',
       isOrigin && waypoint ? 'fpl-runway-row' : '',
-      waypoint && row.planIndex === activeWaypointIndex ? 'active-leg' : '',
+      waypoint && waypoint === activeWaypoint ? 'active-leg' : '',
     ].join(' ');
 
     let ident = EMPTY_IDENT;
@@ -129,6 +138,34 @@ export const ActiveFlightPlan: React.FC = () => {
 
             <div className="fpl-section-header">ENROUTE</div>
             {rowsOf('enroute', 'enrouteNew')}
+
+            {approach && (
+              <>
+                <div className="fpl-section-header">{approachTitle(approach)}</div>
+                {approach.legs.map((leg, i) => {
+                  const routeLeg = routeLegs[approachStart + i];
+                  return (
+                    <div
+                      key={`approach-${leg.fix.ident}-${i}`}
+                      className={`fpl-row ${leg.fix === activeWaypoint ? 'active-leg' : ''}`}
+                    >
+                      <span className="col-ident">
+                        {leg.fix.ident} <span className="fpl-role">{roleSuffix(leg.role)}</span>
+                      </span>
+                      <span className="col-dtk">
+                        {routeLeg
+                          ? `${String(Math.round(routeLeg.dtk) % 360).padStart(3, '0')}°`
+                          : ''}
+                      </span>
+                      <span className="col-dis">
+                        {routeLeg ? `${routeLeg.distance.toFixed(1)}NM` : ''}
+                      </span>
+                      <span className="col-alt">{formatLegAltitude(leg)}</span>
+                    </div>
+                  );
+                })}
+              </>
+            )}
 
             <div className="fpl-section-header">DESTINATION</div>
             {rowsOf('destination')}

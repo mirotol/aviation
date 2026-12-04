@@ -7,9 +7,18 @@ import { WindOption } from '../windData';
 
 /**
  * Windows that open over the PFD: from the bezel keys, or from the Tmr/Ref, Nearest and ADF/DME
- * softkeys (Pilot's Guide 190-02177-00, Table 1-3). One shows at a time.
+ * softkeys (Pilot's Guide 190-02177-00, Table 1-3). One shows at a time. PROC_APP is approach
+ * loading, opened from the PROC key's Procedures window (5.8).
  */
-export type PFDMenuMode = 'SETUP' | 'DIRECT_TO' | 'FPL' | 'PROC' | 'TMR_REF' | 'NEAREST' | 'DME';
+export type PFDMenuMode =
+  | 'SETUP'
+  | 'DIRECT_TO'
+  | 'FPL'
+  | 'PROC'
+  | 'PROC_APP'
+  | 'TMR_REF'
+  | 'NEAREST'
+  | 'DME';
 
 const MENU_KEYS: Partial<Record<KeyId, PFDMenuMode>> = {
   MENU: 'SETUP',
@@ -63,6 +72,7 @@ export function createPfd(router: InputRouter, actions: PfdMenuActions = {}) {
 
   /** The bezel key whose window is open, for its annunciator. */
   const activeKey = (s = store.get()): KeyId | null => {
+    if (s.menu === 'PROC_APP') return 'PROC';
     const entry = Object.entries(MENU_KEYS).find(([, mode]) => mode === s.menu);
     return entry ? (entry[0] as KeyId) : null;
   };

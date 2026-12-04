@@ -1,6 +1,7 @@
 package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
@@ -343,6 +344,52 @@ class NavDataServiceTest {
         assertEquals(3.0, ro.glideslope().angleDeg(), 1e-9);
         assertEquals(0.1, ro.dme().biasNm(), 1e-9);
         assertTrue(service.findNearbyLocalizers(0, 0, 10).isEmpty());
+    }
+
+    @Test
+    void testGetApproaches_FromTheBundledData() {
+        NavDataService service = new NavDataService();
+        service.init();
+
+        // Rovaniemi ILS Z 21: three transitions into NIPAK, FAF INSAR, MAPt RO361, then ROPOV.
+        List<ApproachProcedure> efro = service.getApproaches("efro");
+        assertEquals(1, efro.size());
+        ApproachProcedure ils = efro.get(0);
+        assertEquals("ILS Z 21", ils.name());
+        assertEquals("RO", ils.localizerIdent());
+        assertEquals(111700, ils.frequencyKhz());
+        assertEquals(List.of("NIPAK", "TUTUT", "VEKIP"),
+                ils.transitions().stream().map(ApproachProcedure.Transition::name).toList());
+        assertEquals(List.of("VEKIP", "NIPAK"),
+                ils.transitions().get(2).legs().stream().map(ApproachProcedure.Leg::fix).toList());
+        assertEquals(ApproachProcedure.FixRole.FAF, ils.finalLegs().get(0).role());
+        assertEquals("INSAR", ils.finalLegs().get(0).fix());
+        assertEquals(ApproachProcedure.FixRole.MAP, ils.finalLegs().get(1).role());
+        assertNull(ils.finalLegs().get(1).altitudeFt());
+        assertEquals("ROPOV", ils.missedLegs().get(0).fix());
+
+        // The localizer the approach names is in the localizer data, on the same frequency.
+        Localizer ro = service.findNearbyLocalizers(66.5648, 25.8304, 10).stream()
+                .filter(l -> l.ident().equals(ils.localizerIdent())).findFirst().orElseThrow();
+        assertEquals(ils.frequencyKhz(), ro.frequencyKhz());
+
+        assertEquals(List.of("ILS 04R", "ILS 22L"),
+                service.getApproaches("EFHK").stream().map(ApproachProcedure::name).toList());
+        assertTrue(service.getApproaches("KJFK").isEmpty());
+        assertTrue(service.getApproaches("").isEmpty());
+    }
+
+    @Test
+    void testGetApproaches_ByAnotherAirportCode() {
+        ApproachProcedure ils = new ApproachProcedure("EFHK", "ILS 22L", "22L", "ILS", "HK", 110300,
+                List.of(), List.of(), List.of());
+        ReflectionTestUtils.setField(navDataService, "approachesByAirport",
+                new HashMap<>(Map.of("EFHK", List.of(ils))));
+
+        // HEL is the IATA code of the airport whose approaches are filed under EFHK.
+        assertEquals(List.of(ils), navDataService.getApproaches("HEL"));
+        assertTrue(navDataService.getApproaches("EFNU").isEmpty());
+        assertTrue(navDataService.getApproaches("XXXX").isEmpty());
     }
 
     @Test

@@ -23,7 +23,7 @@ export function pointsToGeoJSON(points: NavPoint[]): GeoJSON.FeatureCollection {
 
 export interface FlightPlan {
   activeLegIndex: number;
-  waypoints: NavPoint[];
+  waypoints: readonly NavPoint[];
   /** An active direct-to: its course line replaces the active leg. */
   directTo?: DirectTo | null;
 }
