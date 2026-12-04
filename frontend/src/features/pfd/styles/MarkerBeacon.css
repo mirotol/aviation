@@ -1,0 +1,67 @@
+/* Marker beacon annunciation (Pilot's Guide 190-02177-00, Figure 2-31). Position from
+   pfdLayout.ts; the flash rates and the colour reversal follow the Working Title G1000 NXi. */
+
+.mkr-box {
+  position: absolute;
+  left: var(--mkr-left);
+  top: var(--mkr-top);
+  width: var(--mkr-width);
+  height: var(--mkr-height);
+  border-radius: 4px;
+  border: 1px solid #000;
+  color: #000;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: var(--mkr-height);
+  text-align: center;
+  z-index: 10;
+}
+
+.mkr-om {
+  --mkr-colour: var(--universal-cyan);
+  animation: mkr-flash 0.8s infinite step-end;
+}
+
+.mkr-mm {
+  --mkr-colour: var(--instrument-yellow);
+  animation: mkr-flash-mm 0.35s infinite step-end;
+}
+
+.mkr-im {
+  --mkr-colour: #fff;
+  animation: mkr-flash-im 0.25s infinite step-end;
+}
+
+/* Lit for the first part of each period, then reversed: black with a coloured letter. */
+@keyframes mkr-flash {
+  0% {
+    background: var(--mkr-colour);
+    color: #000;
+  }
+  60% {
+    background: #000;
+    color: var(--mkr-colour);
+  }
+}
+
+@keyframes mkr-flash-mm {
+  0% {
+    background: var(--mkr-colour);
+    color: #000;
+  }
+  70% {
+    background: #000;
+    color: var(--mkr-colour);
+  }
+}
+
+@keyframes mkr-flash-im {
+  0% {
+    background: var(--mkr-colour);
+    color: #000;
+  }
+  50% {
+    background: #000;
+    color: var(--mkr-colour);
+  }
+}

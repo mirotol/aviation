@@ -1,6 +1,7 @@
 package com.miro.aviation.utils;
 
 import com.miro.aviation.model.Localizer;
+import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.Runway;
 import org.junit.jupiter.api.Test;
@@ -241,5 +242,61 @@ class CsvNavDataLoaderTest {
         assertEquals(3.0, ro.glideslope().angleDeg(), 1e-9);
         assertEquals(611, ro.glideslope().elevationFt());
         assertNull(localizers.get(1).glideslope());
+        assertNull(ro.dme(), "no DME columns, no DME");
+    }
+
+    @Test
+    void testLoadLocalizers_WithDme() {
+        String csv = "airport,runway,ident,name,frequency_khz,latitude,longitude,elevation_ft,"
+                + "course_true,course_width_deg,gs_latitude,gs_longitude,gs_elevation_ft,gs_angle_deg,"
+                + "dme_latitude,dme_longitude,dme_elevation_ft,dme_bias_nm\n"
+                + "EFRO,21,RO,ILS-cat-II,111700,66.551536,25.805108,632,217.135,3.65,"
+                + "66.574461,25.845394,611,3.0,66.574461,25.845394,673,0.1\n"
+                + "EFKT,16,KTL,LOC,108900,67.7,24.8,640,155.0,5.0,,,,,,,,\n";
+        List<Localizer> localizers = CsvNavDataLoader.loadLocalizers(
+            new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+
+        Localizer.Dme dme = localizers.get(0).dme();
+        assertNotNull(dme);
+        assertEquals(66.574461, dme.latitude(), 1e-9);
+        assertEquals(673, dme.elevationFt());
+        assertEquals(0.1, dme.biasNm(), 1e-9);
+        assertNull(localizers.get(1).dme());
+    }
+
+    @Test
+    void testLoadMarkers() {
+        String csv = "type,airport,runway,latitude,longitude,elevation_ft,course_true\n"
+                + "OM,EFHK,04R,60.268128,24.840044,179,47.477\n"
+                + "MM,EFHK,04R,60.304025,24.920333,179,47.477\n"
+                + "IM,BAD,01,not_a_number,1,2,3\n";
+        List<MarkerBeacon> markers = CsvNavDataLoader.loadMarkers(
+            new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(2, markers.size());
+        MarkerBeacon om = markers.get(0);
+        assertEquals("OM", om.type());
+        assertEquals("EFHK", om.airport());
+        assertEquals("04R", om.runway());
+        assertEquals(60.268128, om.latitude(), 1e-9);
+        assertEquals(179, om.elevationFt());
+        assertEquals(47.477, om.courseTrue(), 1e-9);
+    }
+
+    @Test
+    void testLoadNavaids_Dme() {
+        String csv = "\"ident\",\"type\",\"frequency_khz\",\"latitude_deg\",\"longitude_deg\",\"dme_frequency_khz\",\"dme_latitude_deg\",\"dme_longitude_deg\",\"dme_elevation_ft\"\n" +
+                "\"AMF\",\"NDB-DME\",\"403\",\"67.1068\",\"-157.858\",\"116100\",\"67.1062\",\"-157.857\",\"282\"\n" +
+                "\"HAL\",\"VOR-DME\",\"115200\",\"61.8547\",\"24.8026\",\"115200\",\"\",\"\",\"\"\n" +
+                "\"1A\",\"NDB\",\"373\",\"52.5589\",\"-55.7822\",\"\",\"\",\"\",\"\"\n";
+        List<NavPoint> navaids = CsvNavDataLoader.loadNavaids(
+            new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(116100, navaids.get(0).getDmeFrequencyKhz());
+        assertEquals(67.1062, navaids.get(0).getDmeLatitude(), 1e-9);
+        assertEquals(282, navaids.get(0).getDmeElevation());
+        assertEquals(115200, navaids.get(1).getDmeFrequencyKhz());
+        assertNull(navaids.get(1).getDmeLatitude(), "co-located DME");
+        assertNull(navaids.get(2).getDmeFrequencyKhz());
     }
 }

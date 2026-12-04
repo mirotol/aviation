@@ -34,6 +34,12 @@ export interface PfdMenuActions {
   toggleTimerRefs?: () => void;
   /** Nearest: open or close the Nearest Airports Window (5.3). */
   toggleNearest?: () => void;
+  /** ADF/DME: open or close the DME Tuning Window (4.3 "DME Tuning"). */
+  toggleDmeTuning?: () => void;
+  /** PFD Opt > DME: show or hide the DME Information Window (2.1). */
+  toggleDmeInfo?: () => void;
+  /** Whether the DME Information Window is shown, for the DME softkey's annunciator. */
+  dmeInfoShown?: () => boolean;
   /** Map/HSI > Layout > Map Off / Inset Map / HSI Map: select the PFD map (see pfdMap.ts). */
   setMapLayout?: (layout: PfdMapLayout) => void;
   /** The selected PFD map, for the Layout softkeys' annunciators. */
@@ -138,17 +144,19 @@ export function createPfdMenus(
     11: alerts,
   });
 
-  const pfdOptMenu = menu({
-    0: sub('SVT', svtMenu),
-    2: sub('Wind', windMenu),
-    3: { label: 'DME' },
-    4: { label: 'Bearing 1', action: actions.cycleBearing && (() => actions.cycleBearing?.(0)) },
-    6: { label: 'Bearing 2', action: actions.cycleBearing && (() => actions.cycleBearing?.(1)) },
-    8: sub('ALT Units', altUnitsMenu),
-    9: { label: 'STD Baro', action: actions.standardBaro },
-    10: back,
-    11: alerts,
-  });
+  // Rebuilt on refresh so the DME annunciator follows the information window.
+  const pfdOptMenu = () =>
+    menu({
+      0: sub('SVT', svtMenu),
+      2: sub('Wind', windMenu),
+      3: { label: 'DME', action: actions.toggleDmeInfo, on: actions.dmeInfoShown?.() ?? false },
+      4: { label: 'Bearing 1', action: actions.cycleBearing && (() => actions.cycleBearing?.(0)) },
+      6: { label: 'Bearing 2', action: actions.cycleBearing && (() => actions.cycleBearing?.(1)) },
+      8: sub('ALT Units', altUnitsMenu),
+      9: { label: 'STD Baro', action: actions.standardBaro },
+      10: back,
+      11: alerts,
+    });
 
   const codeMenu = menu({
     ...Object.fromEntries(Array.from({ length: 8 }, (_, d) => [d, { label: String(d) }])),
@@ -177,7 +185,7 @@ export function createPfdMenus(
       3: sub('PFD Opt', pfdOptMenu),
       4: { label: 'OBS', action: actions.toggleObs, on: actions.obsActive?.() ?? false },
       5: { label: 'CDI', action: actions.cycleCdi },
-      6: { label: 'ADF/DME' },
+      6: { label: 'ADF/DME', action: actions.toggleDmeTuning },
       7: sub('XPDR', xpdrMenu),
       8: ident,
       9: { label: 'Tmr/Ref', action: actions.toggleTimerRefs },
