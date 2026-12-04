@@ -36,6 +36,19 @@ export function bearingDeg(a: LatLon, b: LatLon): number {
   return normalize360(toDeg(Math.atan2(y, x)));
 }
 
+/** The point `distance` nautical miles from `from` along the great circle on `bearing` (true). */
+export function destinationPoint(from: LatLon, bearing: number, distance: number): LatLon {
+  const δ = distance / EARTH_RADIUS_NM;
+  const θ = toRad(bearing);
+  const φ1 = toRad(from.latitude);
+  const λ1 = toRad(from.longitude);
+  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
+  const λ2 =
+    λ1 +
+    Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2));
+  return { latitude: toDeg(φ2), longitude: normalize180(toDeg(λ2)) };
+}
+
 /**
  * Signed cross-track distance of `position` from the great circle `from` → `to`, in nautical
  * miles. Positive when the aircraft is right of the course line.
