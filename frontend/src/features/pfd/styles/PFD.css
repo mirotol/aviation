@@ -1,0 +1,18 @@
+/* The PFD's content area: the attitude indicator underneath, the HSI centred under the aircraft
+   symbol, and the tapes, windows and Inset Map as positioned overlays (see pfdLayout.ts). */
+.pfd-content {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* A box centred on the aircraft symbol horizontally, for the HSI and the wind window. */
+.pfd-center {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(2 * var(--pfd-ref-x));
+  pointer-events: none;
+}

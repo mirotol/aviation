@@ -1,101 +1,91 @@
-.vsi-container {
-  position: relative;
-  width: 64px;
-  height: 768px;
-  background: var(--bg-black);
-  border-left: 1px solid var(--border-color);
-  flex-shrink: 0;
+/* Vertical Speed Indicator (Pilot's Guide 190-02177-00, Figure 2-9). Position and size come from
+   pfdLayout.ts; colours and proportions follow the Working Title G1000 NXi. */
+
+.vsi {
+  position: absolute;
+  left: var(--vsi-left);
+  top: var(--vsi-top);
+  width: var(--vsi-width);
+  height: var(--vsi-height);
+  z-index: 10;
+  border-top-right-radius: 10px;
+  border-bottom-right-radius: 10px;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.25) 0%,
+    rgba(0, 0, 0, 0) 37%,
+    rgba(0, 0, 0, 0) 63%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+  font-variant-numeric: tabular-nums;
 }
 
-/* Fixed scale: +/-2000 fpm over +/-200 px around the centre line */
 .vsi-scale {
   position: absolute;
   inset: 0;
+  overflow: visible;
 }
 
-.vsi-tick {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 0;
+.vsi-tick line {
+  stroke: #969696;
+  stroke-width: 2px;
 }
 
-.vsi-tick-line {
-  position: absolute;
-  left: 0;
-  height: 2px;
-  transform: translateY(-50%);
-  background: var(--text-dim);
+.vsi-tick text {
+  fill: #f5f5f5;
+  font-size: 20px;
+  font-weight: 700;
 }
 
-.vsi-tick.major .vsi-tick-line {
-  width: 14px;
-}
-
-.vsi-tick.minor .vsi-tick-line {
-  width: 8px;
-}
-
-.vsi-tick-label {
-  position: absolute;
-  left: 18px;
-  transform: translateY(-50%);
-  color: var(--text-main);
-  font-size: 0.85rem;
-  font-weight: bold;
-}
-
+/* The zero index: a white chevron on the scale's left edge. */
 .vsi-zero {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 20px;
-  height: 2px;
-  transform: translateY(-50%);
-  background: var(--text-bright);
+  fill: none;
+  stroke: #f5f5f5;
+  stroke-width: 2px;
 }
 
-/* Pointer: a black arrow box on the scale, with the rate in digits */
+/* The pointer: a black box with its notch on the scale, the rate inside (2.1). */
 .vsi-pointer {
   position: absolute;
-  left: 4px;
-  width: 54px;
-  height: 22px;
-  transform: translateY(-50%);
-  background: #000;
-  border: 1px solid var(--text-bright);
-  clip-path: polygon(0 50%, 22% 0, 100% 0, 100% 100%, 22% 100%);
-  color: var(--text-bright);
-  font-size: 0.75rem;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-right: 4px;
-  box-sizing: border-box;
+  left: 0;
+  z-index: 2;
+  overflow: visible;
   transition: top 0.1s linear;
-  z-index: 5;
 }
 
-/* VS mode's Vertical Speed Reference (Pilot's Guide 7.3): cyan readout above the scale and a bug */
+.vsi-pointer path {
+  fill: #000;
+  stroke: #c8c8c8;
+  stroke-width: 1px;
+}
+
+.vsi-pointer text {
+  fill: #fff;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+/* VS mode's Vertical Speed Reference (7.3): cyan, in a dark blue box above the scale, and a bug. */
 .vsi-reference {
   position: absolute;
-  top: 150px;
   left: 0;
-  width: 100%;
+  top: -26px;
+  width: 72px;
   text-align: center;
+  background: rgb(0, 19, 65);
+  border-radius: 5px;
   color: var(--universal-cyan);
-  font-size: 0.8rem;
-  font-weight: bold;
+  font-size: 19px;
+  font-weight: 700;
 }
 
 .vsi-reference-bug {
   position: absolute;
   left: 0;
   width: 10px;
-  height: 16px;
+  height: 18px;
   transform: translateY(-50%);
   background: var(--universal-cyan);
   clip-path: polygon(0 0, 100% 0, 40% 50%, 100% 100%, 0 100%);
-  z-index: 4;
+  z-index: 1;
 }

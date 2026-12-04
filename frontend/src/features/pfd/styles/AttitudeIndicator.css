@@ -1,10 +1,14 @@
+/* The attitude indicator fills the display (Pilot's Guide 190-02177-00, Figure 5-1). Its box comes
+   from pfdLayout.ts: centred on the aircraft symbol and large enough to cover the content area,
+   so everything below positioned at 50% / 50% sits on the aircraft symbol. */
 .attitude-container {
-  --roll-scale-top: 40%;
-  position: relative;
-  flex-grow: 1;
-  height: 768px;
+  position: absolute;
+  left: var(--att-left);
+  top: var(--att-top);
+  width: var(--att-width);
+  height: var(--att-height);
+  z-index: 0;
   background: var(--bg-black);
-  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 
@@ -14,7 +18,6 @@
   left: 50%;
   width: 3000px;
   height: 3000px;
-  /* Centering: half of width/height */
   margin-top: -1500px;
   margin-left: -1500px;
   transition: transform 0.1s linear;
@@ -23,13 +26,11 @@
 .sky {
   height: 50%;
   background: linear-gradient(to bottom, var(--sky-color-top), var(--sky-color-bottom));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .ground {
   height: 50%;
   background: linear-gradient(to bottom, var(--ground-color-top), var(--ground-color-bottom));
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .horizon-line {
@@ -38,108 +39,104 @@
   left: 0;
   width: 100%;
   height: 2px;
-  background: var(--text-bright);
+  margin-top: -1px;
+  background: #fff;
+  z-index: 5;
+}
+
+/* The pitch scale's window: 414 x 315 around the aircraft symbol (Working Title NXi). */
+.pitch-window {
+  position: absolute;
+  left: calc(50% - 207px);
+  top: calc(50% - 204px);
+  width: 414px;
+  height: 315px;
+  overflow: hidden;
+  z-index: 15;
+  pointer-events: none;
 }
 
 .pitch-ladder {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  /* Ensure the container itself has no size so children center relative to the 50%/50% point */
+  left: 207px;
+  top: 204px;
   width: 0;
   height: 0;
-  z-index: 15;
+  transition: transform 0.1s linear;
 }
 
-.pitch-line {
+.pitch-mark {
   position: absolute;
-  /* Use transform to center the line content based on its own width */
-  left: 50%;
+  height: 2px;
+  margin-top: -1px;
   transform: translateX(-50%);
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  background: #fff;
+  box-shadow: 0 0 1px rgba(0, 0, 0, 0.8);
 }
 
-.pitch-line-content {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 15px; /* Reduced gap for cleaner look */
-  width: 500px;
-}
-
-.line-bar-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.line-bar-container.major {
-  width: 140px;
-}
-
-.line-bar-tick {
-  width: 2px;
-  height: 12px;
-  background-color: var(--text-bright);
-}
-
-.line-bar {
-  background-color: var(--text-bright) !important;
-  height: 2px;
-  box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
-}
-
-.major .line-bar {
-  flex-grow: 1;
-  height: 2px;
-}
-.mid .line-bar {
-  width: 60px;
-  height: 2px;
-}
-.minor .line-bar {
-  width: 30px;
-  height: 1.5px;
-}
-
-.line-label {
-  color: var(--text-bright);
-  font-size: 1.2rem;
+.pitch-label {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #fff;
+  font-size: 20px;
   font-weight: 700;
-  width: 35px;
-  text-align: center;
   line-height: 1;
-  text-shadow: 1px 1px 2px black;
+  -webkit-text-stroke: 1px #000;
+  paint-order: stroke fill;
 }
 
-.line-label.left {
-  text-align: right;
-}
-.line-label.right {
-  text-align: left;
+.pitch-label.left {
+  right: calc(100% + 8px);
 }
 
-.aircraft-symbol {
+.pitch-label.right {
+  left: calc(100% + 8px);
+}
+
+/* The roll scale, centred on the aircraft symbol. The 600-unit SVG is drawn at 491px, so the arc
+   (220 units) has a 180px radius as in Figure 2-7. */
+.roll-scale {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 250px;
-  height: 100px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 491px;
+  height: 491px;
+  z-index: 30;
+  pointer-events: none;
 }
 
+.roll-scale-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.roll-arc-path,
+.roll-tick-line {
+  stroke: #fff;
+  stroke-linecap: round;
+}
+
+/* The zero index, roll pointer and slip/skid bar are white (Figure 2-7). */
+.zero-index-triangle,
+.roll-pointer,
+.slip-skid-bar {
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 1px;
+}
+
+/* The command bars' tip (120, 10 in the box) sits on the aircraft symbol's tip when on command,
+   and the bars bank about it. */
 .command-bars {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  top: calc(50% - 10px);
+  left: calc(50% - 120px);
   width: 240px;
   height: 50px;
+  transform-origin: 120px 10px;
   z-index: 45; /* under the aircraft symbol, which the bars never cover */
   pointer-events: none;
   transition: transform 0.1s linear;
@@ -154,92 +151,32 @@
   stroke-width: 1;
 }
 
-.aircraft-svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.aircraft-shape {
-  fill: var(--instrument-yellow);
-  stroke: black;
-  stroke-width: 1.5px;
-}
-
-.roll-indicator {
+/* The single-cue aircraft symbol: its tip on the aircraft's reference point. */
+.aircraft-symbol {
   position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 200px;
+  left: calc(50% - 207px);
+  top: calc(50% - 6px);
+  width: 414px;
   height: 40px;
-  z-index: 30;
-}
-
-/* Center the roll scale and pointer around the absolute center of the display */
-.roll-scale {
-  position: absolute;
-  top: var(--roll-scale-top);
-  left: 50%;
-  transform: translate(-50%, -50%); /* Crucial: center the container itself */
-  width: 600px;
-  height: 600px;
-  z-index: 30;
-  pointer-events: none;
-}
-
-.roll-scale-svg {
-  width: 100%;
-  height: 100%;
   overflow: visible;
+  z-index: 50;
 }
 
-/* The Sky Pointer needs to match the same radius (140px) */
-.roll-pointer-container {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  z-index: 40;
-  transition: transform 0.1s linear;
-}
-
-/* SVG styling using variables */
-.roll-arc-path,
-.roll-tick-line {
-  stroke: var(--text-bright);
-  stroke-linecap: round;
-}
-
-.zero-index-triangle {
-  fill: var(--text-bright);
-  stroke: black;
+.aircraft-symbol polygon {
+  stroke: #000;
   stroke-width: 1px;
+  stroke-linejoin: round;
 }
 
-.sky-pointer-triangle {
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.5));
+.aircraft-symbol .lit {
+  fill: #ffff00;
 }
 
-/* Ensure the horizon line is also visible */
-.horizon-line {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: 4px;
-  background: var(--text-bright);
-  z-index: 5;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+.aircraft-symbol .shade {
+  fill: #988c00;
 }
 
-/* Pitch Ladder Lines */
-.line-bar {
-  background: var(--text-bright) !important; /* Force the variable */
-}
-
-/* Synthetic vision: terrain under the horizon line and pitch ladder */
+/* Synthetic vision: terrain under the horizon line and pitch scale */
 .svt-terrain {
   position: absolute;
   inset: 0;
@@ -249,5 +186,4 @@
 .horizon-layer.synthetic .sky,
 .horizon-layer.synthetic .ground {
   background: transparent;
-  border: none;
 }

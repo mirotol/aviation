@@ -38,10 +38,6 @@ export function useInputLayer(display: DisplayId, handler: InputHandler) {
 export const useSoftkeys = (display: DisplayId): SoftkeyMenu =>
   useStore(softkeySystems[display].store, (s) => s.visible);
 
-/** Number of softkey sub-menus open on top of the root menu. */
-export const useSoftkeyDepth = (display: DisplayId): number =>
-  useStore(softkeySystems[display].store, (s) => s.stack.length);
-
 export const useDisplayBrightness = (display: DisplayId): DisplayBrightness =>
   useStore(displaySettings.store, (s) => s[display]);
 

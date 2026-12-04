@@ -1,267 +1,282 @@
-/* Unique styles for Airspeed Tape (Right-Aligned) */
-.airspeed-tape-container {
-  width: 150px; /* Widened from 125px */
-  height: 768px; /* Height increased from 600px */
-  position: relative;
-  background: var(--bg-black);
-}
+/* Airspeed Indicator (Pilot's Guide 190-02177-00, Figure 2-3). Position and size come from
+   pfdLayout.ts; colours and proportions follow the Working Title G1000 NXi. */
 
-/* Ensure Airspeed uses the Blue theme for its header specifically */
-.airspeed-tape-container .indicator-header .mode {
-  color: var(--primary-color);
-}
-
-.airspeed-tape-container .readout-pointer {
+.asi {
   position: absolute;
-  top: 384px; /* Exact center of the 768px container */
-  transform: translateY(-50%);
-  right: 0px;
-  z-index: 30;
+  left: var(--asi-left);
+  top: var(--asi-top);
+  width: var(--asi-width);
+  height: calc(var(--asi-top-box) + var(--asi-tape) + var(--asi-bottom-box));
+  z-index: 10;
+  font-size: 21px;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
 }
 
-.airspeed-tape-container .pointer-box {
-  width: 80px;
-  border-color: var(--primary-color);
-  box-shadow: var(--glow-box);
-}
-
-.airspeed-tape-container .tape-window {
+/* The tape: darker at the ends, clear in the middle, a fine grey edge on the left. */
+.asi-tape {
   position: absolute;
-  top: 45px;
   left: 0;
-  right: 0;
-  bottom: 20px; /* Leave room for footer */
+  top: var(--asi-top-box);
+  width: 100%;
+  height: var(--asi-tape);
   overflow: hidden;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5));
+  border-left: 1px solid transparent;
+  border-image: linear-gradient(to bottom, #646464, #2c2c2c) 1 100%;
+  border-right: none;
+  box-sizing: border-box;
+  border-top-left-radius: 10px;
 }
 
-.airspeed-tape-container .tape-scale {
+.asi.with-reference .asi-tape {
+  border-top-left-radius: 0;
+}
+
+.asi-scale {
   position: absolute;
-  /* (768 total / 2) - 20 footer = 364px */
-  bottom: 364px;
   left: 0;
   width: 100%;
+  height: 0;
   transition: transform 0.1s linear;
 }
 
-.airspeed-tape-container .tape-tick {
+.asi-underflow {
   position: absolute;
-  right: 0;
-  width: 100%;
-  height: 2px;
-}
-
-.airspeed-tape-container .tick-line {
-  position: absolute;
-  right: 0;
-  width: 25px;
-  height: 2px;
-  background: var(--text-dim);
-}
-
-.airspeed-tape-container .tick-label {
-  position: absolute;
-  right: 35px;
-  font-size: 1.1rem;
-  font-weight: bold;
-  color: var(--text-main);
-  line-height: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  text-align: right;
-}
-
-.indicator-label {
-  position: absolute;
-  bottom: 5px;
-  width: 100%;
-  text-align: center;
-  font-size: 0.6rem;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-}
-
-.indicator-header {
-  position: absolute;
-  top: 0;
   left: 0;
   width: 100%;
-  height: 45px; /* Taller header */
-  background: var(--bg-dark);
-  border-bottom: 2px solid var(--border-color);
-  display: flex;
-  flex-direction: column; /* Stack them for a professional look */
-  align-items: center;
-  justify-content: center;
-  z-index: 20;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  background: rgba(30, 30, 30, 0.5);
 }
 
-.airspeed-tape-container .indicator-header .mode {
-  color: var(--primary-color);
-  font-size: 1rem;
-  font-weight: 900;
-  letter-spacing: 2px;
+/* Ticks on the right edge: 5 kt minor, 10 kt major with labels. */
+.asi-tick {
+  position: absolute;
+  right: 0;
+  width: 24%;
+  height: 0;
+}
+
+.asi-tick::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  width: 100%;
+  background: #fff;
+}
+
+.asi-tick.minor {
+  width: 12%;
+}
+
+.asi-label {
+  position: absolute;
+  right: calc(100% + 0.3em);
+  top: 0;
+  transform: translateY(-50%);
   line-height: 1;
 }
 
-.airspeed-tape-container .indicator-header .unit {
-  color: var(--text-dim);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 1px;
-  margin-top: 2px;
-}
-
-.indicator-footer {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 20px;
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-color);
-  color: var(--text-dim);
-  font-size: 0.65rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: 1px;
-  z-index: 20;
-}
-
-/* --- Minor ticks, speed range strip, reference bugs, trend and TAS (G1000 airspeed tape) --- */
-
-.airspeed-tape-container .tape-tick.minor .tick-line {
-  width: 12px;
-}
-
-/* Colour-coded speed range strip along the right edge of the tape */
-.airspeed-tape-container .speed-band {
+/* The colour-coded speed range strip along the right edge (2.1). */
+.asi .speed-band {
   position: absolute;
   right: 0;
-  width: 8px;
-  z-index: 2;
+  width: 12%;
 }
 
-.airspeed-tape-container .speed-band.low {
+.asi .speed-band.low {
   background: #e00000;
 }
 
-/* The white flap range shares the strip with green; drawn narrower on the inside edge */
-.airspeed-tape-container .speed-band.flaps {
-  right: 4px;
-  width: 4px;
-  background: #ffffff;
-  z-index: 3;
+/* The white flap range shares the strip with the green, on its inner half. */
+.asi .speed-band.flaps {
+  right: 6%;
+  width: 6%;
+  background: #fff;
+  z-index: 1;
 }
 
-.airspeed-tape-container .speed-band.normal {
-  background: #00c000;
+.asi .speed-band.normal {
+  background: #00a000;
 }
 
-.airspeed-tape-container .speed-band.caution {
-  background: #ffc000;
+.asi .speed-band.caution {
+  background: #ffd400;
 }
 
-.airspeed-tape-container .speed-band.overspeed {
-  background: repeating-linear-gradient(
-    to bottom,
-    #e00000 0,
-    #e00000 8px,
-    #ffffff 8px,
-    #ffffff 16px
-  );
+.asi .speed-band.overspeed {
+  background: repeating-linear-gradient(135deg, #e00000, #e00000 6px, #fff 6px, #fff 12px);
 }
 
-/* Reference speed bugs: black flags with cyan letters, just left of the speed strip */
-.airspeed-tape-container .vspeed-bug {
+/* FLC airspeed reference bug (7.3): cyan, on the strip. */
+.asi .airspeed-reference-bug {
   position: absolute;
-  right: 10px;
+  right: 0;
+  width: 12px;
+  height: 20px;
   transform: translateY(50%);
-  padding: 0 3px;
-  background: #000;
-  border: 1px solid var(--universal-cyan);
-  color: var(--universal-cyan);
-  font-size: 0.7rem;
-  font-weight: bold;
-  line-height: 1.2;
-  z-index: 4;
+  background: var(--universal-cyan);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 55% 50%);
+  z-index: 2;
 }
 
-/* Below 20 kt: the enabled Vspeeds listed at the bottom of the tape, highest first (Fig. 2-5) */
-.airspeed-tape-container .vspeed-list {
+/* Right of the tape, over the attitude: trend vector, then the Vspeed bugs. */
+.asi-outside {
   position: absolute;
-  right: 12px;
-  bottom: 6px;
+  left: 100%;
+  top: var(--asi-top-box);
+  width: 30px;
+  height: var(--asi-tape);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.asi .trend-vector {
+  position: absolute;
+  left: 0;
+  width: 4px;
+  background: var(--universal-magenta);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+/* Black flags with cyan letters (2.1). */
+.asi .vspeed-bug {
+  position: absolute;
+  left: 7px;
+  transform: translateY(50%);
+  min-width: 13px;
+  padding: 0 2px;
+  background: #000;
+  border-radius: 3px;
+  color: var(--universal-cyan);
+  font-size: 13px;
+  line-height: 17px;
+  text-align: center;
+}
+
+.asi .vspeed-bug::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  width: 7px;
+  height: 2px;
+  margin-top: -1px;
+  background: #fff;
+}
+
+/* Below 20 kt: the enabled Vspeeds listed at the bottom of the tape, highest first (Fig. 2-5). */
+.asi .vspeed-list {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  z-index: 26;
+  z-index: 3;
 }
 
-.airspeed-tape-container .vspeed-list-row {
+.asi .vspeed-list-row {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  font-size: 0.8rem;
-  font-weight: bold;
+  font-size: 15px;
 }
 
-.airspeed-tape-container .vspeed-list-value {
+.asi .vspeed-list-value {
   color: var(--universal-cyan);
 }
 
-.airspeed-tape-container .vspeed-list-bug {
+.asi .vspeed-list-bug {
   padding: 0 3px;
   background: #000;
-  border: 1px solid var(--universal-cyan);
+  border-radius: 3px;
   color: var(--universal-cyan);
 }
 
-/* Magenta 6-second trend vector, right of the speed strip */
-.airspeed-tape-container .trend-vector {
+/* The black pointer with the rolling digits. */
+.asi-pointer {
   position: absolute;
-  right: 9px;
-  width: 3px;
-  background: var(--universal-magenta);
-  z-index: 25;
+  left: 0;
+  z-index: 5;
+  overflow: visible;
 }
 
-.airspeed-tape-container .pointer-box.overspeed {
-  background: #c00000;
-  color: #fff;
+.asi-pointer-shape {
+  fill: #000;
+  stroke: #c8c8c8;
+  stroke-width: 1px;
 }
 
-.airspeed-tape-container .pointer-box.overspeed-trend {
-  color: #ffc000;
-}
-
-.airspeed-tape-container .tas-box {
-  color: var(--text-main);
-  gap: 4px;
-}
-
-.airspeed-tape-container .tas-box .value {
-  color: var(--text-bright);
-  font-size: 0.8rem;
-}
-
-/* FLC Airspeed Reference (Pilot's Guide 7.3): cyan readout in the header and a bug on the tape */
-.airspeed-tape-container .indicator-header .airspeed-reference {
-  color: var(--universal-cyan);
-  font-size: 1.1rem;
+.asi-pointer-digits text {
+  fill: #fff;
+  font-size: 27px;
   font-weight: 700;
 }
 
-.airspeed-tape-container .airspeed-reference-bug {
+.asi-pointer.overspeed .asi-pointer-shape {
+  fill: #d00000;
+}
+
+.asi-pointer.overspeed-trend .asi-pointer-digits text {
+  fill: #ffd400;
+}
+
+.asi-pointer.overspeed rect[fill^='url'] {
+  display: none;
+}
+
+/* The FLC reference above the tape (7.3) and the true airspeed below it. */
+.asi-reference,
+.asi-tas {
   position: absolute;
-  right: 0;
-  width: 10px;
-  height: 18px;
-  transform: translateY(50%);
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.83);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.asi-reference {
+  top: 0;
+  height: var(--asi-top-box);
+  border: 1px solid #646464;
+  border-bottom: none;
+  border-top-left-radius: 10px;
+  color: var(--universal-cyan);
+  font-size: 17px;
+}
+
+.asi-reference-icon {
+  width: 8px;
+  height: 16px;
   background: var(--universal-cyan);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 60% 50%);
-  z-index: 6;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 55% 50%);
+}
+
+.asi-tas {
+  bottom: 0;
+  height: var(--asi-bottom-box);
+  border: 1px solid #2c2c2c;
+  border-top: none;
+  border-bottom-left-radius: 10px;
+}
+
+.asi-tas .title {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.asi-tas .value {
+  font-size: 17px;
+}
+
+.asi .unit {
+  font-size: 0.7em;
 }

@@ -1,6 +1,13 @@
 import { InputRouter } from '../core/inputRouter';
 import { createPfd } from '../pfd/pfd';
-import { createSvt, pitchMarkVisible, svtActive, svtCamera, verticalFieldOfView } from '../pfd/svt';
+import {
+  createSvt,
+  pitchLadder,
+  pitchMarkVisible,
+  svtActive,
+  svtCamera,
+  verticalFieldOfView,
+} from '../pfd/svt';
 import type { FlightSnapshot } from '../../providers/WebSocketContext';
 
 const snapshot = (over: Partial<FlightSnapshot['attitude']> = {}): FlightSnapshot => ({
@@ -103,5 +110,27 @@ describe('SVT', () => {
     expect((focalPx * Math.PI) / 180).toBeCloseTo(16);
     expect(fov).toBeGreaterThan(40);
     expect(fov).toBeLessThan(50);
+  });
+});
+
+describe('Pitch scale', () => {
+  const marks = pitchLadder();
+  const at = (deg: number) => marks.find((m) => m.deg === deg)?.size;
+
+  it('labels every 10° up to 90°, with the horizon line as zero', () => {
+    expect(at(90)).toBe('major');
+    expect(at(-90)).toBe('major');
+    expect(at(10)).toBe('major');
+    expect(at(0)).toBeUndefined();
+  });
+
+  it('has 2.5° marks within 20° of the horizon and 5° marks from 25° down to 45° up', () => {
+    expect(at(17.5)).toBe('twoAndHalf');
+    expect(at(-2.5)).toBe('twoAndHalf');
+    expect(at(22.5)).toBeUndefined();
+    expect(at(45)).toBe('five');
+    expect(at(-25)).toBe('five');
+    expect(at(55)).toBeUndefined();
+    expect(at(-35)).toBeUndefined();
   });
 });

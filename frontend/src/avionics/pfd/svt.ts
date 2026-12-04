@@ -50,6 +50,36 @@ export const PITCH_SCALE = {
 } as const;
 
 /**
+ * Pixels per degree of pitch. With SVT on the scale is conformal with the terrain; with it off it
+ * is half as tall, so more of the pitch scale fits. The values come from the Working Title NXi
+ * (a 65° field of view, halved without SVT); the guide gives no number.
+ */
+export const PITCH_PX_PER_DEG = { normal: 8.4, svt: 16.8 } as const;
+
+export interface PitchMark {
+  deg: number;
+  /** Major marks are labelled; the guide calls the 5° and 2.5° marks minor. */
+  size: 'major' | 'five' | 'twoAndHalf';
+}
+
+/**
+ * The pitch scale's marks (Pilot's Guide 2.1, Attitude Indicator, Figure 2-7): major marks with
+ * labels every 10° up to 90°, minor marks at the 5° steps up to 25° below and 45° above the
+ * horizon, and every 2.5° between 20° below and 20° above. The horizon line is the 0° mark.
+ */
+export function pitchLadder(): PitchMark[] {
+  const marks: PitchMark[] = [];
+  for (let deg = 90; deg >= -90; deg -= 2.5) {
+    if (deg === 0) continue;
+    if (deg % 10 === 0) marks.push({ deg, size: 'major' });
+    else if (deg % 5 === 0) {
+      if (deg <= 45 && deg >= -25) marks.push({ deg, size: 'five' });
+    } else if (Math.abs(deg) < 20) marks.push({ deg, size: 'twoAndHalf' });
+  }
+  return marks;
+}
+
+/**
  * Whether the pitch mark at `markDeg` is drawn at the current pitch. With SVT off every mark is
  * drawn (the attitude window clips them); with SVT on only those within 10° up and 7.5° down of
  * the aircraft symbol, so the ladder doesn't hide the terrain. Treating the reduced scale as a
