@@ -2,15 +2,40 @@ import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
 import { autopilot, flightDirectorCue, svt } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
-import { pitchMarkVisible, svtActive } from '../../../avionics/pfd/svt';
+import {
+  PITCH_PX_PER_DEG,
+  pitchLadder,
+  pitchMarkVisible,
+  svtActive,
+} from '../../../avionics/pfd/svt';
 import SyntheticTerrain from './SyntheticTerrain';
 import '../styles/AttitudeIndicator.css';
 
+/** Roll scale radius in SVG units (the scale is drawn at 180px, Figure 2-7). */
 const RADIUS = 220;
 const TICK_MAX_ANGLE = 60;
 const ARC_EXTENSION = 0.27;
-const PITCH_PX_PER_DEG = 16;
+const ROLL_TICKS = [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60];
+const LADDER = pitchLadder();
+/** Pitch mark widths, px (Figure 2-7). */
+const MARK_WIDTH = { major: 112, five: 30, twoAndHalf: 18 } as const;
 
+const polar = (angleDeg: number, r: number) => {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: r * Math.cos(rad), y: r * Math.sin(rad) };
+};
+
+/**
+ * The Attitude Indicator (Pilot's Guide 190-02177-00, 2.1, Figure 2-7): blue sky and brown ground
+ * with a white horizon line filling the display, the pitch scale (majors labelled every 10°,
+ * minor marks every 5° and every 2.5° within 20° of the horizon), the roll scale with its white
+ * zero index, roll pointer and slip/skid bar, and the yellow single-cue aircraft symbol with the
+ * horizon bars at its sides. The flight director's command bars are magenta (7.2).
+ *
+ * The pitch scale is clipped to a window around the aircraft symbol and is half as tall without
+ * SVT, as in the Working Title NXi; with SVT it is conformal with the terrain and reduced to 10°
+ * up and 7.5° down (8.1).
+ */
 export default function AttitudeIndicator() {
   const snapshot = useFlightData();
   const pitch = snapshot?.attitude.pitch ?? 0;
@@ -20,118 +45,74 @@ export default function AttitudeIndicator() {
   const cue = flightDirectorCue();
   const terrainSelected = useStore(svt.store, (s) => s.terrain);
   const synthetic = useStore(svt.store, svtActive);
+  const pxPerDeg = synthetic ? PITCH_PX_PER_DEG.svt : PITCH_PX_PER_DEG.normal;
 
-  // Helper to convert polar angles to SVG coordinates
-  const getCoords = (angleInDegrees: number) => {
-    const rad = ((angleInDegrees - 90) * Math.PI) / 180;
-    return {
-      x: RADIUS * Math.cos(rad),
-      y: RADIUS * Math.sin(rad),
-    };
-  };
+  const start = polar(-TICK_MAX_ANGLE - ARC_EXTENSION, RADIUS);
+  const end = polar(TICK_MAX_ANGLE + ARC_EXTENSION, RADIUS);
+  const arcPath = `M ${start.x} ${start.y} A ${RADIUS} ${RADIUS} 0 0 1 ${end.x} ${end.y}`;
 
-  const startCoords = getCoords(-TICK_MAX_ANGLE - ARC_EXTENSION);
-  const endCoords = getCoords(TICK_MAX_ANGLE + ARC_EXTENSION);
-
-  const arcPath = `M ${startCoords.x} ${startCoords.y} A ${RADIUS} ${RADIUS} 0 0 1 ${endCoords.x} ${endCoords.y}`;
-
-  const pitchPixelsPerDegree = PITCH_PX_PER_DEG;
-  const pitchOffset = pitch * pitchPixelsPerDegree;
-
-  // Every 5 degrees from -30 to 30
-  const pitchMarkers = [];
-  for (let i = 45; i >= -45; i -= 5) {
-    if (i !== 0 && pitchMarkVisible(i, pitch, synthetic)) pitchMarkers.push(i);
-  }
-
-  const rollTicks = [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60];
+  const attitudeTransform = `rotate(${-roll}deg) translateY(${pitch * pxPerDeg}px)`;
+  const marks = LADDER.filter((m) => pitchMarkVisible(m.deg, pitch, synthetic));
 
   return (
     <div className="attitude-container">
-      {terrainSelected && <SyntheticTerrain pxPerDeg={PITCH_PX_PER_DEG} />}
+      {terrainSelected && <SyntheticTerrain pxPerDeg={PITCH_PX_PER_DEG.svt} />}
 
-      {/* The Horizon and Pitch Ladder (Rotates and Slides) */}
+      {/* Sky, ground and horizon line: rotate with roll and slide with pitch */}
       <div
         className={`horizon-layer${synthetic ? ' synthetic' : ''}`}
-        style={{
-          transform: `rotate(${-roll}deg) translateY(${pitchOffset}px)`,
-          transition: 'transform 0.1s linear',
-        }}
+        style={{ transform: attitudeTransform }}
       >
         <div className="sky" />
         <div className="ground" />
         <div className="horizon-line" />
+      </div>
 
-        {/* Pitch Ladder */}
-        <div className="pitch-ladder">
-          {pitchMarkers.map((deg) => {
-            const isMajor = deg % 10 === 0;
-            const type = isMajor ? 'major' : 'mid';
-
-            return (
-              <div
-                key={deg}
-                className={`pitch-line ${type}`}
-                style={{ top: `${-deg * pitchPixelsPerDegree}px` }}
-              >
-                <div className="pitch-line-content">
-                  {isMajor && <span className="line-label left">{Math.abs(deg)}</span>}
-                  <div className={`line-bar-container ${isMajor ? 'major' : ''}`}>
-                    {isMajor && <div className="line-bar-tick left" />}
-                    <div className="line-bar" />
-                    {isMajor && <div className="line-bar-tick right" />}
-                  </div>
-                  {isMajor && <span className="line-label right">{Math.abs(deg)}</span>}
-                </div>
-              </div>
-            );
-          })}
+      {/* The pitch scale, clipped to its window around the aircraft symbol */}
+      <div className="pitch-window">
+        <div className="pitch-ladder" style={{ transform: attitudeTransform }}>
+          {marks.map((m) => (
+            <div
+              key={m.deg}
+              className={`pitch-mark ${m.size}`}
+              style={{ top: `${-m.deg * pxPerDeg}px`, width: `${MARK_WIDTH[m.size]}px` }}
+            >
+              {m.size === 'major' && (
+                <>
+                  <span className="pitch-label left">{Math.abs(m.deg)}</span>
+                  <span className="pitch-label right">{Math.abs(m.deg)}</span>
+                </>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="roll-scale">
         <svg className="roll-scale-svg" viewBox="-300 -300 600 600">
           <path className="roll-arc-path" d={arcPath} fill="none" strokeWidth="2" />
-
-          {/* Scaled Static White Center Triangle - Positioned above the arc */}
           <polygon points="-15,-240 0,-220 15,-240" className="zero-index-triangle" />
 
-          {/* Scaled Moving Yellow Sky Pointer & Slip/Skid Bar */}
+          {/* The roll pointer and slip/skid bar turn with the aircraft */}
           <g transform={`rotate(${-roll})`} style={{ transition: 'transform 0.1s linear' }}>
-            {/* Sky Pointer Triangle */}
-            <polygon
-              points="-15,-200 0,-215 15,-200"
-              fill="var(--instrument-yellow)"
-              className="sky-pointer-triangle"
-              stroke="black"
-              strokeWidth="1"
-            />
-            {/* Slip/Skid Bar (Trapezoid) - G1000 style */}
-            <polygon
-              points="-18,-195 18,-195 14,-185 -14,-185"
-              fill="white"
-              stroke="black"
-              strokeWidth="1"
-              className="slip-skid-bar"
-            />
+            <polygon points="-15,-198 0,-218 15,-198" className="roll-pointer" />
+            <polygon points="-18,-193 18,-193 14,-183 -14,-183" className="slip-skid-bar" />
           </g>
 
-          {rollTicks.map((deg) => {
-            if (deg === 0) return null;
+          {ROLL_TICKS.map((deg) => {
             const isMajor = Math.abs(deg) === 30 || Math.abs(deg) === 60;
             const length = isMajor ? 25 : 12;
-            const coords = getCoords(deg);
-            const rad = ((deg - 90) * Math.PI) / 180;
-
+            const a = polar(deg, RADIUS);
+            const b = polar(deg, RADIUS + length);
             return (
               <line
                 key={deg}
-                className={`roll-tick-line ${isMajor ? 'major' : ''}`}
-                x1={coords.x}
-                y1={coords.y}
-                x2={(RADIUS + length) * Math.cos(rad)}
-                y2={(RADIUS + length) * Math.sin(rad)}
-                strokeWidth={isMajor ? 3 : 1.5}
+                className="roll-tick-line"
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                strokeWidth={isMajor ? 3 : 2}
               />
             );
           })}
@@ -142,7 +123,7 @@ export default function AttitudeIndicator() {
         <div
           className="command-bars"
           style={{
-            transform: `translate(-50%, -50%) translateY(${-(cue.pitch - pitch) * pitchPixelsPerDegree}px) rotate(${cue.roll - roll}deg)`,
+            transform: `translateY(${-(cue.pitch - pitch) * pxPerDeg}px) rotate(${cue.roll - roll}deg)`,
           }}
         >
           {/* Flight director Command Bars: a magenta single cue (Pilot's Guide 7.2) */}
@@ -152,26 +133,17 @@ export default function AttitudeIndicator() {
         </div>
       )}
 
-      <div className="aircraft-symbol">
-        <svg viewBox="0 0 200 60" className="aircraft-svg">
-          {/* Central Dot */}
-          <circle
-            cx="100"
-            cy="30"
-            r="3"
-            fill="var(--instrument-yellow)"
-            stroke="black"
-            strokeWidth="1"
-          />
-          {/* Left Wing */}
-          <path d="M 10 30 L 75 30 L 75 42 L 70 42 L 70 34 L 10 34 Z" className="aircraft-shape" />
-          {/* Right Wing */}
-          <path
-            d="M 190 30 L 125 30 L 125 42 L 130 42 L 130 34 L 190 34 Z"
-            className="aircraft-shape"
-          />
-        </svg>
-      </div>
+      {/* The single-cue aircraft symbol and the horizon bars at its sides (Figure 2-7) */}
+      <svg className="aircraft-symbol" viewBox="-207 -6 414 40">
+        <polygon className="lit" points="0,0 -120,31 -85,31" />
+        <polygon className="shade" points="0,0 -66,30 -85,30" />
+        <polygon className="lit" points="0,0 120,31 85,31" />
+        <polygon className="shade" points="0,0 66,30 85,30" />
+        <polygon className="lit" points="-160,0 -163,-4 -206,-4 -206,0" />
+        <polygon className="shade" points="-160,0 -163,4 -206,4 -206,0" />
+        <polygon className="lit" points="160,0 163,-4 206,-4 206,0" />
+        <polygon className="shade" points="160,0 163,4 206,4 206,0" />
+      </svg>
     </div>
   );
 }
