@@ -270,3 +270,35 @@
 .baro-min-box.amber .baro-min-value {
   color: var(--instrument-yellow);
 }
+
+/* --- DME Tuning (Figure 4-13) --- */
+
+.dme-window {
+  width: 200px;
+}
+
+.dme-row {
+  display: grid;
+  grid-template-columns: 44px 46px auto;
+  align-items: center;
+  min-height: 21px;
+}
+
+.dme-row > :last-child {
+  justify-self: start;
+  padding: 0 3px;
+}
+
+/* The pop-up list of modes below the mode field while one is being selected. */
+.dme-list {
+  margin: 4px 0 2px 88px;
+  width: 52px;
+  padding: 2px 3px;
+  background: #2a2d32;
+  border: 2px solid #8a8f96;
+  border-radius: 3px;
+}
+
+.dme-list > div {
+  padding: 0 2px;
+}

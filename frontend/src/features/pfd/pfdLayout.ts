@@ -31,6 +31,11 @@ export const ALTIMETER = { left: 696, top: 26, width: 108, topBox: 31, tape: 330
  * G1000 NXi (`VerticalDeviation`): 24 px wide, dots 40 px apart.
  */
 export const GLIDESLOPE = { width: 24, label: 24, dotSpacing: 40, scale: 200 } as const;
+/**
+ * The marker beacon annunciation (Figure 2-31): a small box left of the altimeter, just below the
+ * selected altitude, above the Glideslope Indicator. 25 x 23 in the Working Title G1000 NXi.
+ */
+export const MARKER = { width: 24, height: 23, gap: 4 } as const;
 /** The vertical speed scale, just right of the altimeter, centred on the reference line. */
 export const VSI = { left: 804, width: 48, height: 296 } as const;
 
@@ -85,6 +90,10 @@ export const pfdLayoutStyle = {
   '--gs-width': px(GLIDESLOPE.width),
   '--gs-label': px(GLIDESLOPE.label),
   '--gs-scale': px(GLIDESLOPE.scale),
+  '--mkr-left': px(ALTIMETER.left - MARKER.width - 2),
+  '--mkr-top': px(ALTIMETER.top + ALTIMETER.topBox + MARKER.gap),
+  '--mkr-width': px(MARKER.width),
+  '--mkr-height': px(MARKER.height),
   '--vsi-left': px(VSI.left),
   '--vsi-top': px(REFERENCE.y - VSI.height / 2),
   '--vsi-width': px(VSI.width),

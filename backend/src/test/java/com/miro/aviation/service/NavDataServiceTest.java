@@ -2,6 +2,7 @@ package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.Localizer;
+import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -340,6 +341,24 @@ class NavDataServiceTest {
         assertEquals(111700, ro.frequencyKhz());
         assertEquals(217.1, ro.courseTrue(), 0.1);
         assertEquals(3.0, ro.glideslope().angleDeg(), 1e-9);
+        assertEquals(0.1, ro.dme().biasNm(), 1e-9);
         assertTrue(service.findNearbyLocalizers(0, 0, 10).isEmpty());
+    }
+
+    @Test
+    void testFindNearbyMarkers_FromTheBundledData() {
+        NavDataService service = new NavDataService();
+        service.init();
+
+        // Helsinki-Vantaa ILS 04R has an outer and a middle marker.
+        List<MarkerBeacon> nearby = service.findNearbyMarkers(60.3172, 24.9633, 10);
+
+        List<String> runway04R = nearby.stream()
+                .filter(m -> m.airport().equals("EFHK") && m.runway().equals("04R"))
+                .map(MarkerBeacon::type)
+                .sorted()
+                .toList();
+        assertEquals(List.of("MM", "OM"), runway04R);
+        assertTrue(service.findNearbyMarkers(0, 0, 10).isEmpty());
     }
 }

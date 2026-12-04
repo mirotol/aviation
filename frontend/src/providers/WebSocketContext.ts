@@ -93,6 +93,12 @@ export interface NavPoint {
   magneticVariation?: number;
   /** Navaids: HI, LO, BOTH, TERMINAL or RNAV. */
   usageType?: string;
+  /** Navaids with a DME: the VHF frequency it is paired with, kHz. */
+  dmeFrequencyKhz?: number | null;
+  /** Navaids whose DME antenna stands apart from it: its position and elevation (feet). */
+  dmeLatitude?: number | null;
+  dmeLongitude?: number | null;
+  dmeElevation?: number | null;
 }
 
 export interface WebSocketContextType {

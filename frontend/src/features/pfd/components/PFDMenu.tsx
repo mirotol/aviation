@@ -6,6 +6,7 @@ import { PlaceholderMenu } from '../pages/menus/PlaceholderMenu';
 import { DirectToWindow } from '../../navigation/components/DirectToWindow';
 import { ReferencesWindow } from './ReferencesWindow';
 import { NearestAirportsWindow } from './NearestAirportsWindow';
+import { DmeTuningWindow } from './DmeTuningWindow';
 import './PFDMenu.css';
 
 export const PFDMenu: React.FC = () => {
@@ -23,6 +24,7 @@ export const PFDMenu: React.FC = () => {
 
   if (pfdMenuMode === 'TMR_REF') return <ReferencesWindow />;
   if (pfdMenuMode === 'NEAREST') return <NearestAirportsWindow />;
+  if (pfdMenuMode === 'DME') return <DmeTuningWindow />;
 
   return (
     <div className="pfd-menu-overlay">

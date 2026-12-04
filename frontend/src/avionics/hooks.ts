@@ -8,6 +8,7 @@ import {
   bearingPointers,
   cdi,
   displaySettings,
+  dme,
   mfd,
   navRadios,
   navReceiver,
@@ -23,6 +24,8 @@ import { BearingIndication, bearingIndication, BearingNavSignal } from './bearin
 import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
 import { useFlightData } from './telemetry';
 import { TimerDirection, timerReading } from './pfd/references';
+import { DmeIndication, dmeIndication, dmeStations } from './dme';
+import { MarkerType } from './markerBeacons';
 
 /**
  * Puts `handler` on top of the display's input stack while the component is mounted. The latest
@@ -90,6 +93,33 @@ export function useGlideslopeIndication(): GlideslopeIndication | null {
         headingDeg: snapshot?.attitude.heading ?? 0,
       }),
     [source, navCourses, radios, receiver, snapshot]
+  );
+}
+
+/** The marker beacon received now, or null: for the annunciation left of the altimeter. */
+export const useMarkerBeacon = (): MarkerType | null =>
+  useStore(navReceiver.store, (s) => s.marker?.type ?? null);
+
+/** What the DME Information Window shows, or null while it is off. */
+export function useDmeIndication(): DmeIndication | null {
+  const snapshot = useFlightData();
+  const state = useStore(dme.store, (s) => s);
+  const radios = useStore(navRadios.store, (s) => s.radios);
+  const navaids = useStore(navReceiver.store, (s) => s.navaids);
+  const localizers = useStore(navReceiver.store, (s) => s.localizers);
+  const stations = useMemo(() => dmeStations(navaids, localizers), [navaids, localizers]);
+  return useMemo(
+    () =>
+      state.infoShown
+        ? dmeIndication(
+            state,
+            [radios[0].active, radios[1].active],
+            stations,
+            snapshot?.position ?? null,
+            snapshot?.altitude.altitude ?? 0
+          )
+        : null,
+    [state, radios, stations, snapshot]
   );
 }
 

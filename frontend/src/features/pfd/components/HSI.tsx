@@ -5,6 +5,7 @@ import { useStore } from '../../../avionics/core/store';
 import { useBearingIndications, useCdiIndication } from '../../../avionics/hooks';
 import { BearingIndex } from '../../../avionics/bearingPointers';
 import BearingInfoWindow from './BearingInfoWindow';
+import DmeInfoWindow from './DmeInfoWindow';
 import { TREND_SECONDS, turnRateDegPerSec } from '../../../avionics/airData';
 import { declutter, pfdMapRangeNM } from '../../../avionics/pfd/pfdMap';
 import MovingMap from '../../mfd/components/MovingMap';
@@ -293,6 +294,7 @@ export default function HSI() {
       {bearings.map(
         (b, i) => b && <BearingInfoWindow key={i} index={i as BearingIndex} indication={b} />
       )}
+      <DmeInfoWindow />
     </div>
   );
 }

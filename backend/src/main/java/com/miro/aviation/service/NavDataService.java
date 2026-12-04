@@ -2,6 +2,7 @@ package com.miro.aviation.service;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.Localizer;
+import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -32,6 +33,7 @@ public class NavDataService {
     private final List<NavPoint> navaids = new ArrayList<>();
     private final List<Runway> runways = new ArrayList<>();
     private final List<Localizer> localizers = new ArrayList<>();
+    private final List<MarkerBeacon> markers = new ArrayList<>();
 
     // Fast lookup indexes
     private final Map<Long, NavPoint> airportById = new HashMap<>();
@@ -56,10 +58,11 @@ public class NavDataService {
             loadRunways();
             loadNavaids();
             loadLocalizers();
+            loadMarkers();
 
             logger.info(
-                "NavData Engine initialized: airports={}, runways={}, navaids={}, localizers={}",
-                airports.size(), runways.size(), navaids.size(), localizers.size()
+                "NavData Engine initialized: airports={}, runways={}, navaids={}, localizers={}, markers={}",
+                airports.size(), runways.size(), navaids.size(), localizers.size(), markers.size()
             );
         } catch (Exception e) {
             logger.error("Failed to initialize NavData Engine: {}", e.getMessage(), e);
@@ -148,6 +151,14 @@ public class NavDataService {
             throw new RuntimeException("localizers.csv not found in resources");
         }
         localizers.addAll(CsvNavDataLoader.loadLocalizers(is));
+    }
+
+    private void loadMarkers() {
+        InputStream is = getClass().getResourceAsStream("/data/markers.csv");
+        if (is == null) {
+            throw new RuntimeException("markers.csv not found in resources");
+        }
+        markers.addAll(CsvNavDataLoader.loadMarkers(is));
     }
 
     /**
@@ -321,6 +332,20 @@ public class NavDataService {
     public List<Localizer> findNearbyLocalizers(double lat, double lon, double radiusNM) {
         return localizers.stream()
                 .filter(l -> calculateDistanceNM(lat, lon, l.latitude(), l.longitude()) <= radiusNM)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Finds ILS marker beacons within the specified radius of a given location.
+     *
+     * @param lat      Latitude of the reference point in decimal degrees
+     * @param lon      Longitude of the reference point in decimal degrees
+     * @param radiusNM Radius in nautical miles
+     * @return Marker beacons within the radius
+     */
+    public List<MarkerBeacon> findNearbyMarkers(double lat, double lon, double radiusNM) {
+        return markers.stream()
+                .filter(m -> calculateDistanceNM(lat, lon, m.latitude(), m.longitude()) <= radiusNM)
                 .collect(Collectors.toList());
     }
 

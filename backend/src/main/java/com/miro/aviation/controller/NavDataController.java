@@ -2,6 +2,7 @@ package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.Localizer;
+import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -108,6 +109,22 @@ public class NavDataController {
             @RequestParam double lon,
             @RequestParam(defaultValue = "200") double radius) {
         return navDataService.findNearbyLocalizers(lat, lon, radius);
+    }
+
+    /**
+     * Finds ILS marker beacons (outer, middle, inner) within a radius of a coordinate.
+     *
+     * @param lat Search center latitude
+     * @param lon Search center longitude
+     * @param radius Search radius in Nautical Miles (default 200)
+     * @return Marker beacons within the radius
+     */
+    @GetMapping("/markers/nearby")
+    public List<MarkerBeacon> getNearbyMarkers(
+            @RequestParam double lat,
+            @RequestParam double lon,
+            @RequestParam(defaultValue = "200") double radius) {
+        return navDataService.findNearbyMarkers(lat, lon, radius);
     }
 
     /**

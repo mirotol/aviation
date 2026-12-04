@@ -2,6 +2,7 @@ package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
 import com.miro.aviation.model.Localizer;
+import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -212,9 +213,10 @@ class NavDataControllerTest {
     @Test
     void testGetNearbyLocalizers() throws Exception {
         Localizer ro = new Localizer("EFRO", "21", "RO", "ILS-cat-II", 111700, 66.55, 25.81, 632,
-                217.135, 3.65, new Localizer.Glideslope(66.57, 25.85, 611, 3.0));
+                217.135, 3.65, new Localizer.Glideslope(66.57, 25.85, 611, 3.0),
+                new Localizer.Dme(66.57, 25.85, 673, 0.1));
         Localizer loc = new Localizer("EFKT", "16", "KTL", "LOC", 108900, 67.7, 24.8, 640,
-                155.0, 5.0, null);
+                155.0, 5.0, null, null);
         when(navDataService.findNearbyLocalizers(66.56, 25.83, 200.0)).thenReturn(List.of(ro, loc));
 
         mockMvc.perform(get("/api/nav/localizers/nearby")
@@ -226,6 +228,24 @@ class NavDataControllerTest {
                 .andExpect(jsonPath("$[0].frequencyKhz", is(111700)))
                 .andExpect(jsonPath("$[0].courseTrue", is(217.135)))
                 .andExpect(jsonPath("$[0].glideslope.angleDeg", is(3.0)))
-                .andExpect(jsonPath("$[1].glideslope").value(nullValue()));
+                .andExpect(jsonPath("$[0].dme.biasNm", is(0.1)))
+                .andExpect(jsonPath("$[1].glideslope").value(nullValue()))
+                .andExpect(jsonPath("$[1].dme").value(nullValue()));
+    }
+
+    @Test
+    void testGetNearbyMarkers() throws Exception {
+        MarkerBeacon om = new MarkerBeacon("OM", "EFHK", "04R", 60.268, 24.840, 179, 47.477);
+        when(navDataService.findNearbyMarkers(60.3, 24.9, 50.0)).thenReturn(List.of(om));
+
+        mockMvc.perform(get("/api/nav/markers/nearby")
+                        .param("lat", "60.3")
+                        .param("lon", "24.9")
+                        .param("radius", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].type", is("OM")))
+                .andExpect(jsonPath("$[0].runway", is("04R")))
+                .andExpect(jsonPath("$[0].elevationFt", is(179)));
     }
 }

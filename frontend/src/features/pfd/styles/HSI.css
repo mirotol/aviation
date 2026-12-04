@@ -246,3 +246,23 @@
 .hsi-map-range-unit {
   font-size: 10px;
 }
+
+/* DME Information Window (Pilot's Guide 2.1): above the Bearing 1 Information Window, lower
+   left of the HSI. Lines and colours follow the Working Title G1000 NXi. */
+.hsi-dme-window {
+  position: absolute;
+  bottom: 48px;
+  right: calc(100% - 80px);
+  min-width: 62px;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--text-bright);
+  font-size: 0.95rem;
+  font-weight: bold;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hsi-dme-cyan {
+  color: var(--universal-cyan);
+}
