@@ -1,10 +1,18 @@
+/* The attitude indicator fills the display behind the tapes, as on the real unit (Pilot's Guide
+   190-02177-00, Figure 5-1). Its centre, where everything below positioned at 50% sits, is the
+   reference line 226px down the content area (PFD_REFERENCE_Y), midway between the tapes
+   horizontally (480px across). To keep that centre and still reach the right edge past the
+   vertical speed scale, the box reaches 214px beyond the centre column on both sides (the part
+   off the left edge is clipped). To reach the bottom of the display it is 2 x (682 - 226) = 912px
+   tall, starting 456 - 226 = 230px above the content. */
 .attitude-container {
-  --roll-scale-top: 40%;
-  position: relative;
-  flex-grow: 1;
-  height: 768px;
+  position: absolute;
+  top: -230px;
+  left: -214px;
+  right: -214px;
+  height: 912px;
+  z-index: 0;
   background: var(--bg-black);
-  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 
@@ -176,14 +184,15 @@
   z-index: 30;
 }
 
-/* Center the roll scale and pointer around the absolute center of the display */
+/* The roll scale is centred on the aircraft symbol. The 600-unit SVG is drawn at 530px, so its
+   arc (radius 220 units, 194px) and zero index clear the top of the display. */
 .roll-scale {
   position: absolute;
-  top: var(--roll-scale-top);
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%); /* Crucial: center the container itself */
-  width: 600px;
-  height: 600px;
+  width: 530px;
+  height: 530px;
   z-index: 30;
   pointer-events: none;
 }

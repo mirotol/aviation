@@ -1,7 +1,12 @@
 .altimeter-tape-container {
   width: 150px; /* Widened from 125px */
-  height: 768px; /* Height increased from 600px */
+  /* The tapes end above the lower corners, which hold the Inset Map and the PFD windows
+     (Pilot's Guide 190-02177-00, Figure 5-1). See PFD_TAPE_HEIGHT in pfdLayout.ts. */
+  height: 452px;
+  box-sizing: border-box;
+  flex-shrink: 0;
   position: relative;
+  z-index: 1; /* over the attitude indicator, which spans the whole display behind the tapes */
   background: var(--bg-black);
 }
 
@@ -16,9 +21,9 @@
 
 .altimeter-tape-container .tape-scale {
   position: absolute;
-  /* Align the tape's reference line with the pointer at the container centre (384px):
-     768 / 2 - 20 (footer) = 364px, the same as the airspeed tape. */
-  bottom: 364px;
+  /* Align the tape's reference line with the pointer: 450 inside the border - 225 - 20 (footer)
+     = 205px, the same as the airspeed tape. */
+  bottom: 205px;
   left: 0;
   width: 100%;
   transition: transform 0.1s linear;
@@ -26,7 +31,7 @@
 
 .altimeter-tape-container .readout-pointer {
   position: absolute;
-  top: 384px; /* Exact center of the 768px container */
+  top: 225px; /* inside the 1px border: the reference line, PFD_REFERENCE_Y (226px) */
   transform: translateY(-50%);
   left: 0px;
   z-index: 30;

@@ -231,12 +231,12 @@
   border-radius: 9px;
 }
 
-/* --- BARO MIN box (Figure 2-34), bottom right of the attitude area, left of the altimeter --- */
+/* --- BARO MIN box (Figure 2-34), left of the bottom of the altimeter tape --- */
 
 .baro-min-box {
   position: absolute;
   right: 0;
-  bottom: 0;
+  top: 424px; /* its 28px bottom on the tapes' 452px bottom edge */
   height: 28px;
   display: flex;
   align-items: center;

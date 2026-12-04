@@ -7,13 +7,14 @@ import { TREND_SECONDS } from '../../../avionics/airData';
 import { AIRSPEED_BANDS, VNE_KT } from '../../../avionics/aircraft';
 import { vspeedTape } from '../../../avionics/pfd/references';
 import '../styles/AirSpeedTape.css';
+import { TAPE_POINTER_Y } from '../pfdLayout';
 
 /** Pixels per knot on the tape. */
 const PX_PER_KT = 6;
 /** Knots shown above and below the pointer. */
 const VISIBLE_KT = 60;
 /** Distance from the top of the tape window to the pointer's centre line. */
-const POINTER_Y = 339;
+const POINTER_Y = TAPE_POINTER_Y;
 /** The tape starts at 20 kt; nothing is drawn below it. */
 const TAPE_MIN_KT = 20;
 

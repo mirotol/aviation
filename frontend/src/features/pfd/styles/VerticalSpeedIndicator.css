@@ -1,7 +1,8 @@
 .vsi-container {
-  position: relative;
   width: 64px;
-  height: 768px;
+  height: 452px; /* as tall as the tapes, centred on the reference line */
+  position: relative;
+  z-index: 1;
   background: var(--bg-black);
   border-left: 1px solid var(--border-color);
   flex-shrink: 0;
@@ -80,7 +81,7 @@
 /* VS mode's Vertical Speed Reference (Pilot's Guide 7.3): cyan readout above the scale and a bug */
 .vsi-reference {
   position: absolute;
-  top: 150px;
+  top: 6px;
   left: 0;
   width: 100%;
   text-align: center;

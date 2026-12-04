@@ -4,13 +4,14 @@ import { airData, autopilot, references } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { indicatedAltitude, TREND_SECONDS } from '../../../avionics/airData';
 import '../styles/AltimeterTape.css';
+import { TAPE_POINTER_Y } from '../pfdLayout';
 
 /** Pixels per foot on the tape (100 ft = 60 px). */
 const PX_PER_FT = 0.6;
 /** Feet shown above and below the pointer. */
 const VISIBLE_FT = 560;
 /** Distance from the top of the tape window to the pointer's centre line. */
-const POINTER_Y = 339;
+const POINTER_Y = TAPE_POINTER_Y;
 
 /**
  * Altimeter tape: labels every 100 ft, ticks every 20 ft, the selected altitude box and bug,
