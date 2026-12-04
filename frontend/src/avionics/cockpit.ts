@@ -17,6 +17,7 @@ import {
   createAutopilot,
   FlightDirectorCommand,
   flightDirectorCommand,
+  glideslopeVerticalSpeed,
   targetsDiffer,
 } from './autopilot';
 import {
@@ -47,6 +48,9 @@ import {
   createNavReceiver,
   fetchNearbyLocalizers,
   fetchNearbyNavaids,
+  glideslopeGeometry,
+  isLocalizer,
+  Localizer,
   NavReceiverState,
 } from './navReceiver';
 import { bearingDeg } from './fms/geo';
@@ -181,8 +185,15 @@ export const autopilot = createAutopilot({
   aircraft: () => aircraftState(),
   navDeviation: () => {
     const indication = currentCdi();
-    return indication.dots === null ? null : { mode: navModeOf(indication), dots: indication.dots };
+    if (indication.dots === null) return null;
+    const loc = selectedLocalizer();
+    return {
+      mode: navModeOf(indication),
+      dots: indication.dots,
+      ...(loc && { localizer: { course: loc.courseTrue, hasGlideslope: loc.glideslope !== null } }),
+    };
   },
+  glideslope: () => currentGlideslope(),
 });
 export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
 
@@ -296,6 +307,34 @@ function currentCdi() {
   );
 }
 
+/** The localizer the CDI's NAV radio receives, or null (GPS, a VOR, or nothing received). */
+function selectedLocalizer(): Localizer | null {
+  const index = navIndexOf(cdi.store.get().source);
+  const station = index === null ? null : navReceiver.store.get().received[index];
+  return station && isLocalizer(station) ? station : null;
+}
+
+/**
+ * The aircraft against the selected localizer's glide path, or null without one. Like the
+ * Glideslope Indicator it uses the aircraft's altitude, not the altimeter's.
+ */
+function currentGlideslope() {
+  const snapshot = telemetryStore.get().snapshot;
+  const loc = selectedLocalizer();
+  return snapshot && loc
+    ? glideslopeGeometry(loc, snapshot.position, snapshot.altitude.altitude)
+    : null;
+}
+
+/** The vertical speed GS mode flies, or null without a glideslope. */
+function glideslopeVs(): number | null {
+  const snapshot = telemetryStore.get().snapshot;
+  const glideslope = currentGlideslope();
+  return snapshot && glideslope
+    ? glideslopeVerticalSpeed(glideslope, snapshot.groundTrack.groundSpeed)
+    : null;
+}
+
 /** The GPS course the CDI shows (the FMS leg, or the OBS course), or null without one. */
 function gpsGuidance() {
   const snapshot = telemetryStore.get().snapshot;
@@ -324,12 +363,19 @@ export function navHeading(): number | null {
 /** The Command Bars' attitude, or null with the flight director off or no telemetry. */
 export function flightDirectorCue(): FlightDirectorCommand | null {
   const aircraft = aircraftState();
-  return aircraft ? flightDirectorCommand(autopilot.store.get(), aircraft, navHeading()) : null;
+  return aircraft
+    ? flightDirectorCommand(autopilot.store.get(), aircraft, navHeading(), glideslopeVs())
+    : null;
 }
 
 function syncAutopilot() {
   if (!telemetryStore.get().snapshot) return;
-  const commanded = commandedTargets(autopilot.store.get(), navHeading(), aircraftState());
+  const commanded = commandedTargets(
+    autopilot.store.get(),
+    navHeading(),
+    aircraftState(),
+    glideslopeVs()
+  );
   // The selected altitude is what the altimeter should read; the aircraft flies pressure altitude.
   const targets = {
     ...commanded,
@@ -377,7 +423,7 @@ function onTelemetry() {
   // Past the final waypoint GPS keeps tracking the last leg's course: sequencing simply stops,
   // as in the Working Title NXi (LNavComputer suspends on the last leg).
 
-  autopilot.update(); // ALTS/ALT and GPS captures, flashing annunciations
+  autopilot.update(); // NAV, LOC, GS, ALTS and ALT captures, flashing annunciations
   syncAutopilot();
 }
 

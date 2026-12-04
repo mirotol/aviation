@@ -108,6 +108,15 @@ describe('glideslope deviation', () => {
     expect(glideslopeDots(ILS, approach(0, 6.5), onPath(5) + 500)).toBeLessThan(-2);
   });
 
+  it('stays valid close in with the antenna beside the runway, and ends past the antenna', () => {
+    // As at real airports: the antenna 400 ft east of the centre line, abeam the touchdown zone.
+    const beside = { ...ILS, glideslope: { ...ILS.glideslope!, ...offset(60, 25, 177.5, 1.5) } };
+    const shortFinal = approach(0, 1.9); // 0.4 NM before the antenna, on the centre line
+    const onPathFt = 100 + Math.tan((3 * Math.PI) / 180) * 0.4 * FT_PER_NM;
+    expect(glideslopeDots(beside, shortFinal, onPathFt)).toBeCloseTo(0, 0);
+    expect(glideslopeDots(beside, approach(0, 1.2), 60)).toBeNull(); // over the runway
+  });
+
   it('is invalid without a glideslope, beyond 10 NM, or off the centre line', () => {
     expect(glideslopeDots(LOC_ONLY, approach(0, 6.5), onPath(5))).toBeNull();
     expect(glideslopeDots(ILS, approach(0, 13), onPath(11.5))).toBeNull();

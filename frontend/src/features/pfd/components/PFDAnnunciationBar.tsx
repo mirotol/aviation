@@ -60,7 +60,10 @@ export const PFDAnnunciationBar: React.FC = () => {
           <div className="afcs-vertical">
             <span className={`active${flash(afcs.verticalFlashing)}`}>{afcs.verticalActive}</span>
             <span className="mode-reference">{afcs.verticalReference}</span>
-            <span className="armed">{afcs.verticalArmed}</span>
+            <span className="armed-group">
+              <span className="armed">{afcs.verticalArmed}</span>
+              <span className="armed">{afcs.verticalApproachArmed}</span>
+            </span>
           </div>
         </div>
       </div>

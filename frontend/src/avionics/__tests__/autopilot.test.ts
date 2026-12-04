@@ -7,6 +7,8 @@ import {
   commandedTargets,
   createAutopilot,
   flightDirectorCommand,
+  GlideslopeDeviation,
+  glideslopeVerticalSpeed,
   INITIAL_AUTOPILOT,
   rollHoldReference,
   targetsDiffer,
@@ -30,11 +32,22 @@ const LEVEL: AircraftState = {
  * deviation in dots (1 NM per dot on the en-route GPS scale), from the `navMode` source.
  */
 function setup(aircraft: AircraftState | null = { ...LEVEL }, crossTrack: number | null = null) {
-  const env = { aircraft, crossTrack, navMode: 'GPS' as NavMode, now: 1_000 };
+  const env = {
+    aircraft,
+    crossTrack,
+    navMode: 'GPS' as NavMode,
+    /** With LOC as the source: the localizer received. */
+    localizer: undefined as { course: number; hasGlideslope: boolean } | undefined,
+    glideslope: null as GlideslopeDeviation | null,
+    now: 1_000,
+  };
   const ap = createAutopilot({
     aircraft: () => env.aircraft,
     navDeviation: () =>
-      env.crossTrack === null ? null : { mode: env.navMode, dots: env.crossTrack },
+      env.crossTrack === null
+        ? null
+        : { mode: env.navMode, dots: env.crossTrack, localizer: env.localizer },
+    glideslope: () => env.glideslope,
     now: () => env.now,
   });
   const press = (key: KeyId, display: 'PFD' | 'MFD' = 'MFD') =>
@@ -270,7 +283,7 @@ describe('lateral modes', () => {
     expect(state()).toMatchObject({ lateralMode: 'ROL', rollReference: 0, lateralArmed: 'VOR' });
   });
 
-  it('APR only turns the flight director on: there is no approach to arm', () => {
+  it('APR on GPS only turns the flight director on: there is no approach to arm', () => {
     const { press, state, annunciation } = setup(LEVEL, 0);
     press('APR');
     expect(state()).toMatchObject({ fdActive: true, lateralMode: 'ROL', lateralArmed: null });
@@ -421,6 +434,160 @@ describe('vertical modes', () => {
     const { press, state } = setup();
     expect(press('VNV')).toBe(false);
     expect(state().fdActive).toBe(false);
+  });
+});
+
+describe('approach mode on a localizer (APR)', () => {
+  /** Heading 123.6 on the LOC 124 course: a glideslope `errorDeg` above the 3° path, 5 NM out. */
+  const gs = (errorDeg: number): GlideslopeDeviation => {
+    const distanceFt = 5 * 6076.12;
+    const heightFt = distanceFt * Math.tan(((3 + errorDeg) * Math.PI) / 180);
+    return { errorDeg, angleDeg: 3, distanceFt, heightFt };
+  };
+  const ils = (dots: number) => {
+    const t = setup(LEVEL, dots);
+    t.env.navMode = 'LOC';
+    t.env.localizer = { course: 124, hasGlideslope: true };
+    t.env.glideslope = gs(-0.5); // below the path, as when joining it from below
+    return t;
+  };
+
+  it('arms LOC and GS beyond one dot, and captures LOC within one dot', () => {
+    const { press, env, fly, state, annunciation } = ils(2);
+    press('AFCS_HDG');
+    press('APR');
+    expect(annunciation()).toMatchObject({
+      lateralArmed: 'LOC',
+      lateralActive: 'HDG',
+      verticalActive: 'PIT',
+      verticalArmed: 'ALTS',
+      verticalApproachArmed: 'GS',
+    });
+    env.crossTrack = 0.5;
+    fly({});
+    expect(state()).toMatchObject({ lateralMode: 'LOC', lateralArmed: null, approach: true });
+    expect(annunciation().lateralFlashing).toBe(true);
+  });
+
+  it('captures LOC at once within a dot, and arms no GS for a localizer without one', () => {
+    const { press, env, annunciation } = ils(0.4);
+    env.localizer = { course: 124, hasGlideslope: false };
+    press('APR');
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'LOC',
+      lateralArmed: null,
+      verticalApproachArmed: null,
+    });
+  });
+
+  it("doesn't capture LOC with the heading more than 105° off the localizer course", () => {
+    const { press, env, fly, state } = ils(0.4);
+    env.localizer = { course: 124 + 110, hasGlideslope: true };
+    press('APR');
+    expect(state()).toMatchObject({ lateralMode: 'ROL', lateralArmed: 'LOC' });
+    fly({ heading: 200 }); // turned to within 105°
+    expect(state().lateralMode).toBe('LOC');
+  });
+
+  it('captures GS within 0.1° of the path once LOC is active, from ALT, with ALTS off', () => {
+    const { press, env, fly, state, annunciation } = ils(2);
+    press('AFCS_ALT');
+    press('APR');
+    env.glideslope = gs(-0.05);
+    fly({});
+    expect(state().verticalMode).toBe('ALT'); // LOC is still only armed
+    env.crossTrack = 0;
+    fly({});
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'LOC',
+      verticalActive: 'GS',
+      verticalFlashing: true,
+      verticalArmed: null,
+      verticalApproachArmed: null,
+      verticalReference: null,
+    });
+  });
+
+  it('reverts GS to PIT when the glideslope is lost', () => {
+    const { press, env, fly, state, annunciation } = ils(0);
+    press('APR');
+    env.glideslope = gs(0);
+    fly({});
+    expect(state().verticalMode).toBe('GS');
+    env.glideslope = null;
+    fly({ pitch: -2.4 });
+    expect(state()).toMatchObject({ verticalMode: 'PIT', pitchReference: -2.5 });
+    expect(annunciation().verticalFlashing).toBe(true);
+  });
+
+  it('APR again, or NAV, cancels LOC and GS; HDG ends an active approach', () => {
+    const t = ils(0);
+    t.press('APR');
+    t.env.glideslope = gs(0);
+    t.fly({});
+    t.press('APR');
+    expect(t.state()).toMatchObject({
+      lateralMode: 'ROL',
+      verticalMode: 'PIT',
+      approach: false,
+      glideslopeArmed: false,
+    });
+
+    const armed = ils(2);
+    armed.press('APR');
+    armed.press('AFCS_NAV');
+    expect(armed.annunciation()).toMatchObject({ lateralArmed: null, verticalApproachArmed: null });
+
+    const hdg = ils(0);
+    hdg.press('APR');
+    hdg.env.glideslope = gs(0);
+    hdg.fly({});
+    hdg.press('AFCS_HDG');
+    expect(hdg.state()).toMatchObject({ lateralMode: 'HDG', verticalMode: 'PIT', approach: false });
+  });
+
+  it('switching the CDI source ends the approach', () => {
+    const { ap, press, env, fly, state } = ils(0);
+    press('APR');
+    env.glideslope = gs(0);
+    fly({});
+    ap.navSourceChanged();
+    expect(state()).toMatchObject({ lateralMode: 'ROL', verticalMode: 'PIT', approach: false });
+  });
+
+  it('GS flies the vertical speed of the glide path and the command bars pitch for it', () => {
+    const state = {
+      ...INITIAL_AUTOPILOT,
+      apEngaged: true,
+      fdActive: true,
+      lateralMode: 'LOC' as const,
+      verticalMode: 'GS' as const,
+    };
+    expect(commandedTargets(state, 124, LEVEL, -480)).toMatchObject({
+      heading: 124,
+      vertical: 'VERTICAL_SPEED',
+      verticalSpeed: -480,
+    });
+    expect(flightDirectorCommand(state, LEVEL, 124, -480)!.pitch).toBeLessThan(LEVEL.pitch - 2);
+  });
+});
+
+describe('glide path vertical speed', () => {
+  const at = (errorDeg: number, nm = 5) => {
+    const distanceFt = nm * 6076.12;
+    const heightFt = distanceFt * Math.tan(((3 + errorDeg) * Math.PI) / 180);
+    return { errorDeg, angleDeg: 3, distanceFt, heightFt };
+  };
+
+  it('on the path, descends at ground speed × tan 3° (about 5 × ground speed)', () => {
+    expect(glideslopeVerticalSpeed(at(0), 90)).toBeCloseTo(-480, -1);
+    expect(glideslopeVerticalSpeed(at(0), 120)).toBeCloseTo(-640, -1);
+  });
+
+  it('descends faster above the path and slower below it, within the VS limits', () => {
+    expect(glideslopeVerticalSpeed(at(0.35), 90)).toBeLessThan(-600);
+    expect(glideslopeVerticalSpeed(at(-0.35), 90)).toBeGreaterThan(-400);
+    expect(glideslopeVerticalSpeed(at(5, 0.2), 200)).toBe(-2000);
   });
 });
 
