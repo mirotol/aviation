@@ -319,3 +319,8 @@
   font-size: 15px;
   padding-left: 6px;
 }
+
+/* The COM the audio panel transmits on (COM1 MIC / COM2 MIC, or both with Split COM). */
+.com-info.selected {
+  color: var(--aviation-green);
+}

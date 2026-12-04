@@ -50,6 +50,40 @@ export type BezelEvent =
 export type KnobTurnEvent = Extract<BezelEvent, { type: 'knobTurn' }>;
 
 /**
+ * The keys of the GMA 1347 audio panel between the PFD and the MFD, top to bottom and left to
+ * right as in the Pilot's Guide (190-02177-00, Figure 4-2). COM3 MIC, COM3, TEL, PA and AUX are
+ * fitted but "not used in Cessna Nav III aircraft".
+ */
+export type AudioKeyId =
+  | 'COM1_MIC'
+  | 'COM1'
+  | 'COM2_MIC'
+  | 'COM2'
+  | 'COM3_MIC'
+  | 'COM3'
+  | 'COM_1_2'
+  | 'TEL'
+  | 'PA'
+  | 'SPKR'
+  | 'MKR_MUTE'
+  | 'HI_SENS'
+  | 'DME'
+  | 'NAV1'
+  | 'ADF'
+  | 'NAV2'
+  | 'AUX'
+  | 'MAN_SQ'
+  | 'PLAY'
+  | 'PILOT'
+  | 'COPLT';
+
+/**
+ * A key on the audio panel. The audio panel is its own unit, not part of either display's bezel,
+ * so its events go to the audio panel rather than through a display's input router.
+ */
+export type AudioPanelEvent = { type: 'audioKey'; key: AudioKeyId };
+
+/**
  * Convenience predicates used by input handlers. The predicate type is narrowed to the specific
  * knob, so a failed check doesn't rule out turns of other knobs in the `else` branch.
  */
