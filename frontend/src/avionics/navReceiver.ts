@@ -1,6 +1,7 @@
 import { createStore } from './core/store';
 import { bearingDeg, distanceNm, LatLon, normalize180 } from './fms/geo';
 import { isLocalizerFrequency } from './navRadios';
+import { MarkerBeacon, receivedMarker } from './markerBeacons';
 import { NavPoint } from '../providers/WebSocketContext';
 
 /**
@@ -26,7 +27,7 @@ const VOR_TYPES = new Set(['VOR', 'VOR-DME', 'VORTAC']);
 export const FETCH_RADIUS_NM = 200;
 export const REFETCH_DISTANCE_NM = 50;
 /** Never received beyond this, whatever the altitude: the fetched area. */
-const MAX_RANGE_NM = FETCH_RADIUS_NM - REFETCH_DISTANCE_NM;
+export const MAX_RANGE_NM = FETCH_RADIUS_NM - REFETCH_DISTANCE_NM;
 
 export const VOR_FULL_SCALE_DEG = 10;
 export const VOR_DEG_PER_DOT = VOR_FULL_SCALE_DEG / 2;
@@ -40,6 +41,15 @@ export interface Glideslope {
   elevationFt: number;
   /** Glide path angle, degrees. */
   angleDeg: number;
+}
+
+/** An ILS DME antenna, paired with its localizer's frequency. */
+export interface IlsDme {
+  latitude: number;
+  longitude: number;
+  elevationFt: number;
+  /** Subtracted from the slant range so the DME reads zero near the threshold, NM. */
+  biasNm: number;
 }
 
 /** A localizer (ILS, LOC, LDA, SDF), as `/api/nav/localizers/nearby` sends it. */
@@ -59,6 +69,8 @@ export interface Localizer {
   /** Full course width, degrees; full-scale deflection is half of it each way. */
   courseWidthDeg: number;
   glideslope: Glideslope | null;
+  /** The ILS DME; absent or null without one. */
+  dme?: IlsDme | null;
 }
 
 /** What a NAV radio receives: a VOR or a localizer. */
@@ -279,11 +291,18 @@ export interface NavReceiverState {
   localizers: readonly Localizer[];
   /** The station received by NAV1 and NAV2, or null. */
   received: readonly [NavStation | null, NavStation | null];
+  /** All navaids around the last fetch centre, NDBs and DMEs too (for `dme.ts`). */
+  navaids: readonly NavPoint[];
+  /** Marker beacons around the last fetch centre. */
+  markers: readonly MarkerBeacon[];
+  /** The marker beacon received now, or null (see `markerBeacons.ts`). */
+  marker: MarkerBeacon | null;
 }
 
 export interface NavReceiverDeps {
   fetchNavaids(position: LatLon, radiusNm: number): Promise<NavPoint[]>;
   fetchLocalizers(position: LatLon, radiusNm: number): Promise<Localizer[]>;
+  fetchMarkers?(position: LatLon, radiusNm: number): Promise<MarkerBeacon[]>;
 }
 
 export async function fetchNearbyNavaids(position: LatLon, radiusNm: number) {
@@ -303,11 +322,15 @@ export async function fetchNearbyLocalizers(position: LatLon, radiusNm: number) 
 }
 
 export function createNavReceiver(deps: NavReceiverDeps) {
-  const store = createStore<NavReceiverState>({
+  const empty: NavReceiverState = {
     stations: [],
     localizers: [],
     received: [null, null],
-  });
+    navaids: [],
+    markers: [],
+    marker: null,
+  };
+  const store = createStore<NavReceiverState>(empty);
   let centre: LatLon | null = null;
   let fetching = false;
   /** Bumped by `reset`, so a lookup still on its way for the old position is dropped. */
@@ -317,12 +340,14 @@ export function createNavReceiver(deps: NavReceiverDeps) {
   const refresh = () => {
     if (!last) return;
     const { position, altitude, frequencies } = last;
-    const { stations, localizers, received } = store.get();
+    const { stations, localizers, received, markers, marker } = store.get();
     const next = [0, 1].map((i) =>
       receivedOn(stations, localizers, frequencies[i], position, altitude)
     ) as [NavStation | null, NavStation | null];
     // Keep the same array while nothing changes, so subscribers stay quiet at 20 Hz.
     if (next[0] !== received[0] || next[1] !== received[1]) store.set({ received: next });
+    const nextMarker = receivedMarker(markers, position, altitude);
+    if (nextMarker !== marker) store.set({ marker: nextMarker });
   };
 
   const fetchAround = (position: LatLon) => {
@@ -330,13 +355,20 @@ export function createNavReceiver(deps: NavReceiverDeps) {
     const started = generation;
     Promise.all([
       deps.fetchNavaids(position, FETCH_RADIUS_NM),
-      // A failed localizer lookup leaves the VORs working; LOC frequencies just receive nothing.
+      // A failed localizer or marker lookup leaves the VORs working; LOC frequencies and markers
+      // just receive nothing.
       deps.fetchLocalizers(position, FETCH_RADIUS_NM).catch((): Localizer[] => []),
+      deps.fetchMarkers?.(position, FETCH_RADIUS_NM).catch((): MarkerBeacon[] => []) ?? [],
     ])
-      .then(([navaids, localizers]) => {
+      .then(([navaids, localizers, markers]) => {
         if (started !== generation) return;
         centre = position;
-        store.set({ stations: navaids.filter(isVor), localizers });
+        store.set({
+          stations: navaids.filter(isVor),
+          localizers,
+          navaids,
+          markers,
+        });
         refresh();
       })
       .catch(() => {
@@ -362,7 +394,7 @@ export function createNavReceiver(deps: NavReceiverDeps) {
     fetching = false;
     centre = null;
     last = null;
-    store.set({ stations: [], localizers: [], received: [null, null] });
+    store.set(empty);
   };
 
   return { store, update, reset };

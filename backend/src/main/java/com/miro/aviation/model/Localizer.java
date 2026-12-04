@@ -16,6 +16,7 @@ package com.miro.aviation.model;
  * @param courseTrue      front course, degrees true
  * @param courseWidthDeg  full course width, degrees: full-scale deflection is half of it each way
  * @param glideslope      the glideslope, or null for a localizer without one
+ * @param dme             the DME paired with the localizer frequency, or null without one
  */
 public record Localizer(
         String airport,
@@ -28,7 +29,8 @@ public record Localizer(
         int elevationFt,
         double courseTrue,
         double courseWidthDeg,
-        Glideslope glideslope) {
+        Glideslope glideslope,
+        Dme dme) {
 
     /**
      * A glideslope antenna.
@@ -39,5 +41,17 @@ public record Localizer(
      * @param angleDeg    glide path angle, degrees (usually 3.0)
      */
     public record Glideslope(double latitude, double longitude, int elevationFt, double angleDeg) {
+    }
+
+    /**
+     * An ILS DME antenna, tuned by pairing with the localizer frequency.
+     *
+     * @param latitude    antenna, degrees
+     * @param longitude   antenna, degrees
+     * @param elevationFt antenna elevation, feet
+     * @param biasNm      distance the DME subtracts so it reads zero at its reference point
+     *                    (usually the threshold), nautical miles
+     */
+    public record Dme(double latitude, double longitude, int elevationFt, double biasNm) {
     }
 }

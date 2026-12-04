@@ -2,6 +2,7 @@ package com.miro.aviation.utils;
 
 import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
+import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.Runway;
 import com.opencsv.CSVReaderHeaderAware;
@@ -180,6 +181,10 @@ public class CsvNavDataLoader {
                     navaid.setCountry(row.get("iso_country"));
                     navaid.setMagneticVariation(parseDouble(row.get("magnetic_variation_deg")));
                     navaid.setUsageType(row.get("usageType"));
+                    navaid.setDmeFrequencyKhz(parseInteger(row.get("dme_frequency_khz")));
+                    navaid.setDmeLatitude(parseDouble(row.get("dme_latitude_deg")));
+                    navaid.setDmeLongitude(parseDouble(row.get("dme_longitude_deg")));
+                    navaid.setDmeElevation(parseInteger(row.get("dme_elevation_ft")));
 
                     navaids.add(navaid);
 
@@ -199,7 +204,8 @@ public class CsvNavDataLoader {
 
     /**
      * Loads {@code localizers.csv} (see {@code backend/scripts/extract_localizers.py}). A row
-     * whose glideslope columns are empty is a localizer without a glideslope.
+     * whose glideslope columns are empty is a localizer without a glideslope, and one whose DME
+     * columns are empty has no DME.
      */
     public static List<Localizer> loadLocalizers(InputStream is) {
         List<Localizer> localizers = new ArrayList<>();
@@ -219,6 +225,14 @@ public class CsvNavDataLoader {
                         gsLat != null && gsLon != null && gsElevation != null && gsAngle != null
                             ? new Localizer.Glideslope(gsLat, gsLon, gsElevation, gsAngle)
                             : null;
+                    Double dmeLat = parseDouble(row.get("dme_latitude"));
+                    Double dmeLon = parseDouble(row.get("dme_longitude"));
+                    Integer dmeElevation = parseInteger(row.get("dme_elevation_ft"));
+                    Double dmeBias = parseDouble(row.get("dme_bias_nm"));
+                    Localizer.Dme dme =
+                        dmeLat != null && dmeLon != null && dmeElevation != null && dmeBias != null
+                            ? new Localizer.Dme(dmeLat, dmeLon, dmeElevation, dmeBias)
+                            : null;
 
                     localizers.add(new Localizer(
                         row.get("airport"),
@@ -231,7 +245,8 @@ public class CsvNavDataLoader {
                         Integer.parseInt(row.get("elevation_ft").trim()),
                         Double.parseDouble(row.get("course_true").trim()),
                         Double.parseDouble(row.get("course_width_deg").trim()),
-                        glideslope));
+                        glideslope,
+                        dme));
                 } catch (Exception e) {
                     logger.warn("Skipping malformed localizer row {}: {}", rowNum, e.getMessage());
                 }
@@ -244,6 +259,39 @@ public class CsvNavDataLoader {
         }
 
         return localizers;
+    }
+
+    /** Loads {@code markers.csv} (see {@code backend/scripts/extract_localizers.py}). */
+    public static List<MarkerBeacon> loadMarkers(InputStream is) {
+        List<MarkerBeacon> markers = new ArrayList<>();
+
+        try (CSVReaderHeaderAware reader = new CSVReaderHeaderAware(new InputStreamReader(is))) {
+            Map<String, String> row;
+            int rowNum = 0;
+
+            while ((row = reader.readMap()) != null) {
+                rowNum++;
+                try {
+                    markers.add(new MarkerBeacon(
+                        row.get("type"),
+                        row.get("airport"),
+                        row.get("runway"),
+                        Double.parseDouble(row.get("latitude").trim()),
+                        Double.parseDouble(row.get("longitude").trim()),
+                        Integer.parseInt(row.get("elevation_ft").trim()),
+                        Double.parseDouble(row.get("course_true").trim())));
+                } catch (Exception e) {
+                    logger.warn("Skipping malformed marker row {}: {}", rowNum, e.getMessage());
+                }
+            }
+
+            logger.info("Loaded {} marker beacons successfully.", markers.size());
+        } catch (Exception e) {
+            logger.error("Failed to load marker beacons database", e);
+            throw new RuntimeException("Failed to load marker beacons database", e);
+        }
+
+        return markers;
     }
 
     /**

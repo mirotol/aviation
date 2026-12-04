@@ -8,6 +8,7 @@ import { ProceduresWindow } from '../../navigation/components/ProceduresWindow';
 import { ApproachLoadingPanel } from '../../navigation/components/ApproachLoadingPanel';
 import { ReferencesWindow } from './ReferencesWindow';
 import { NearestAirportsWindow } from './NearestAirportsWindow';
+import { DmeTuningWindow } from './DmeTuningWindow';
 import './PFDMenu.css';
 
 export const PFDMenu: React.FC = () => {
@@ -37,6 +38,7 @@ export const PFDMenu: React.FC = () => {
 
   if (pfdMenuMode === 'TMR_REF') return <ReferencesWindow />;
   if (pfdMenuMode === 'NEAREST') return <NearestAirportsWindow />;
+  if (pfdMenuMode === 'DME') return <DmeTuningWindow />;
 
   return (
     <div className="pfd-menu-overlay">

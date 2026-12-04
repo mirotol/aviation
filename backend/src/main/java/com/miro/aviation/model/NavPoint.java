@@ -22,6 +22,10 @@ public class NavPoint {
     private String country; // ISO 3166-1 alpha-2 country code
     private Double magneticVariation; // For navaids - degrees, east positive
     private String usageType; // For navaids - HI, LO, BOTH, TERMINAL or RNAV
+    private Integer dmeFrequencyKhz; // For navaids with a DME - the paired VHF frequency
+    private Double dmeLatitude; // For navaids whose DME stands apart; null when co-located
+    private Double dmeLongitude;
+    private Integer dmeElevation; // Feet
 
     public NavPoint() {
     }
@@ -175,5 +179,37 @@ public class NavPoint {
 
     public void setUsageType(String usageType) {
         this.usageType = usageType;
+    }
+
+    public Integer getDmeFrequencyKhz() {
+        return dmeFrequencyKhz;
+    }
+
+    public void setDmeFrequencyKhz(Integer dmeFrequencyKhz) {
+        this.dmeFrequencyKhz = dmeFrequencyKhz;
+    }
+
+    public Double getDmeLatitude() {
+        return dmeLatitude;
+    }
+
+    public void setDmeLatitude(Double dmeLatitude) {
+        this.dmeLatitude = dmeLatitude;
+    }
+
+    public Double getDmeLongitude() {
+        return dmeLongitude;
+    }
+
+    public void setDmeLongitude(Double dmeLongitude) {
+        this.dmeLongitude = dmeLongitude;
+    }
+
+    public Integer getDmeElevation() {
+        return dmeElevation;
+    }
+
+    public void setDmeElevation(Integer dmeElevation) {
+        this.dmeElevation = dmeElevation;
     }
 }

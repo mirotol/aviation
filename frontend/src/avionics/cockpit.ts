@@ -66,6 +66,8 @@ import {
   NavReceiverState,
 } from './navReceiver';
 import { bearingDeg } from './fms/geo';
+import { fetchNearbyMarkers } from './markerBeacons';
+import { createDme } from './dme';
 import { createBearingPointers } from './bearingPointers';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
@@ -89,7 +91,9 @@ export const navRadios = createNavRadios();
 export const navReceiver = createNavReceiver({
   fetchNavaids: fetchNearbyNavaids,
   fetchLocalizers: fetchNearbyLocalizers,
+  fetchMarkers: fetchNearbyMarkers,
 });
+export const dme = createDme(navRadios.store.get().radios[0].active);
 export const cdi = createCdi({
   activeLeg: () => currentActiveLeg(),
   bearingToStation: (index) => {
@@ -117,11 +121,14 @@ export const pfd = createPfd(routers.PFD, {
   mapLayout: () => pfdMap.store.get().layout,
   cycleMapDetail: pfdMap.cycleDetail,
   mapDetail: () => pfdMap.store.get().detail,
+  toggleDmeInfo: dme.toggleInfo,
+  dmeInfoShown: () => dme.store.get().infoShown,
 });
 // The PFD map takes the PFD's RANGE knob while it is shown; its softkeys show its layout and
 // declutter level.
 routers.PFD.push(pfdMap.handle);
 pfdMap.store.subscribe(() => pfd.softkeys.refresh());
+dme.store.subscribe(() => pfd.softkeys.refresh());
 export const eis = createEis();
 export const windData = createWindData();
 const livePosition = () => telemetryStore.get().snapshot?.position ?? null;
