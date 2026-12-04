@@ -43,7 +43,12 @@ import {
   radioSteeringHeading,
 } from './cdi';
 import { createNavRadios, NavRadiosState } from './navRadios';
-import { createNavReceiver, fetchNearbyNavaids, NavReceiverState } from './navReceiver';
+import {
+  createNavReceiver,
+  fetchNearbyLocalizers,
+  fetchNearbyNavaids,
+  NavReceiverState,
+} from './navReceiver';
 import { bearingDeg } from './fms/geo';
 import { createBearingPointers } from './bearingPointers';
 import { createEis } from './eis';
@@ -65,7 +70,10 @@ export const routers: Record<DisplayId, InputRouter> = {
 export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
 export const navRadios = createNavRadios();
-export const navReceiver = createNavReceiver({ fetchNavaids: fetchNearbyNavaids });
+export const navReceiver = createNavReceiver({
+  fetchNavaids: fetchNearbyNavaids,
+  fetchLocalizers: fetchNearbyLocalizers,
+});
 export const cdi = createCdi({
   activeLeg: () => currentActiveLeg(),
   bearingToStation: (index) => {

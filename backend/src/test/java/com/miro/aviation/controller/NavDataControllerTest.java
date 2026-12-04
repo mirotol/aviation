@@ -1,6 +1,7 @@
 package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -206,5 +207,25 @@ class NavDataControllerTest {
                         .param("minRunwayFt", "0"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void testGetNearbyLocalizers() throws Exception {
+        Localizer ro = new Localizer("EFRO", "21", "RO", "ILS-cat-II", 111700, 66.55, 25.81, 632,
+                217.135, 3.65, new Localizer.Glideslope(66.57, 25.85, 611, 3.0));
+        Localizer loc = new Localizer("EFKT", "16", "KTL", "LOC", 108900, 67.7, 24.8, 640,
+                155.0, 5.0, null);
+        when(navDataService.findNearbyLocalizers(66.56, 25.83, 200.0)).thenReturn(List.of(ro, loc));
+
+        mockMvc.perform(get("/api/nav/localizers/nearby")
+                        .param("lat", "66.56")
+                        .param("lon", "25.83"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].ident", is("RO")))
+                .andExpect(jsonPath("$[0].frequencyKhz", is(111700)))
+                .andExpect(jsonPath("$[0].courseTrue", is(217.135)))
+                .andExpect(jsonPath("$[0].glideslope.angleDeg", is(3.0)))
+                .andExpect(jsonPath("$[1].glideslope").value(nullValue()));
     }
 }

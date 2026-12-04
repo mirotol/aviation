@@ -3,7 +3,7 @@ import { BezelEvent, isKnobPush, isKnobTurn } from './core/bezel';
 import { courseCrossTrackNm, LatLon, normalize180, normalize360 } from './fms/geo';
 import { ActiveLegInfo } from './fms/flightPlan';
 import { isLocalizerFrequency, NavIndex } from './navRadios';
-import { vorGuidance } from './navReceiver';
+import { isLocalizer, localizerGuidance, NavStation, vorGuidance } from './navReceiver';
 
 /**
  * The CDI: its navigation source, the pilot-selected course (CRS) and GPS OBS mode.
@@ -183,7 +183,7 @@ export interface CdiIndication {
 /** A NAV radio as the CDI needs it: the active frequency and the station received on it. */
 export interface NavSignal {
   frequency: number;
-  station: LatLon | null;
+  station: NavStation | null;
 }
 
 /** The CDI for the selected source. */
@@ -209,11 +209,24 @@ export function cdiIndication(
   const { frequency, station } = nav[index];
   const localizer = isLocalizerFrequency(frequency);
   const course = cdi.navCourses[index];
-  // No localizer data: a LOC frequency never has a station (navReceiver.ts).
+  const label = `${localizer ? 'LOC' : 'VOR'}${index + 1}` as CdiLabel;
+  if (station && position && isLocalizer(station)) {
+    // The localizer's deviation, whatever the selected course; no TO/FROM (navReceiver.ts).
+    const loc = localizerGuidance(station, position);
+    return {
+      source: cdi.source,
+      label,
+      course,
+      courseLabel: 'CRS',
+      dots: loc.dots,
+      toFrom: null,
+      crossTrack: loc.crossTrack,
+    };
+  }
   const vor = station && position && !localizer ? vorGuidance(station, position, course) : null;
   return {
     source: cdi.source,
-    label: `${localizer ? 'LOC' : 'VOR'}${index + 1}` as CdiLabel,
+    label,
     course,
     courseLabel: 'CRS',
     dots: vor?.dots ?? null,

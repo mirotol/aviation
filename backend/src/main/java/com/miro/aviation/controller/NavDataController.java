@@ -1,6 +1,7 @@
 package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.NavPoint;
 import com.miro.aviation.model.NearestAirportCriteria;
 import com.miro.aviation.model.Runway;
@@ -91,6 +92,22 @@ public class NavDataController {
             @RequestParam double lon,
             @RequestParam(defaultValue = "200") double radius) {
         return navDataService.findNearbyNavaids(lat, lon, radius);
+    }
+
+    /**
+     * Finds ILS localizers, with their glideslopes, within a radius of a coordinate.
+     *
+     * @param lat Search center latitude
+     * @param lon Search center longitude
+     * @param radius Search radius in Nautical Miles (default 200)
+     * @return Localizers whose antenna is within the radius
+     */
+    @GetMapping("/localizers/nearby")
+    public List<Localizer> getNearbyLocalizers(
+            @RequestParam double lat,
+            @RequestParam double lon,
+            @RequestParam(defaultValue = "200") double radius) {
+        return navDataService.findNearbyLocalizers(lat, lon, radius);
     }
 
     /**

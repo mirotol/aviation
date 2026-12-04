@@ -18,6 +18,7 @@ import {
   softkeySystems,
 } from './cockpit';
 import { CdiIndication, cdiIndication } from './cdi';
+import { GlideslopeIndication, glideslopeIndication } from './glideslope';
 import { BearingIndication, bearingIndication, BearingNavSignal } from './bearingPointers';
 import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
 import { useFlightData } from './telemetry';
@@ -69,6 +70,26 @@ export function useCdiIndication(): CdiIndication {
   return useMemo(
     () => cdiIndication(cdiState, leg, snapshot?.position ?? null, navSignals(radios, receiver)),
     [cdiState, leg, snapshot, radios, receiver]
+  );
+}
+
+/** What the Glideslope Indicator shows, or null while it isn't shown. */
+export function useGlideslopeIndication(): GlideslopeIndication | null {
+  const snapshot = useFlightData();
+  const { source, navCourses } = useStore(cdi.store, (s) => s);
+  const radios = useStore(navRadios.store, (s) => s);
+  const receiver = useStore(navReceiver.store, (s) => s);
+  return useMemo(
+    () =>
+      glideslopeIndication({
+        source,
+        navCourses,
+        nav: navSignals(radios, receiver),
+        position: snapshot?.position ?? null,
+        altitudeFt: snapshot?.altitude.altitude ?? 0,
+        headingDeg: snapshot?.attitude.heading ?? 0,
+      }),
+    [source, navCourses, radios, receiver, snapshot]
   );
 }
 

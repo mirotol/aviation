@@ -3,6 +3,7 @@ import AttitudeIndicator from './AttitudeIndicator';
 import AltimeterTape from './AltimeterTape';
 import AirSpeedTape from './AirSpeedTape';
 import VerticalSpeedIndicator from './VerticalSpeedIndicator';
+import GlideslopeIndicator from './GlideslopeIndicator';
 import HSI from './HSI';
 import WindDisplay from './WindDisplay';
 import MinimumsBox from './MinimumsBox';
@@ -28,6 +29,7 @@ const PFD: React.FC = () => {
           </div>
           <AirSpeedTape />
           <AltimeterTape />
+          <GlideslopeIndicator />
           <VerticalSpeedIndicator />
           <MinimumsBox />
           <InsetMap />
