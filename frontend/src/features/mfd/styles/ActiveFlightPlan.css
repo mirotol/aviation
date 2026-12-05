@@ -238,3 +238,8 @@
   font-size: 11px;
   opacity: 0.8;
 }
+
+/* Approach fix role after the identifier: iaf, faf, map, mahp (Fig. 5-77). */
+.fpl-role {
+  font-size: 0.8em;
+}

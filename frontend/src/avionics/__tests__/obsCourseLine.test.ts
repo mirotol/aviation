@@ -87,13 +87,16 @@ describe('OBS course line', () => {
     const plan: FlightPlanState = {
       waypoints: [ORIGIN, NORTH, EAST],
       activeIndex: 1,
+      approach: null,
       directTo: null,
     };
     expect(activeWaypoint(plan)).toBe(NORTH);
     expect(
       activeWaypoint({ ...plan, directTo: { target: EAST, origin: ORIGIN, onRoute: true } })
     ).toBe(EAST);
-    expect(activeWaypoint({ waypoints: null, activeIndex: 0, directTo: null })).toBeNull();
+    expect(
+      activeWaypoint({ waypoints: null, approach: null, activeIndex: 0, directTo: null })
+    ).toBeNull();
   });
 });
 

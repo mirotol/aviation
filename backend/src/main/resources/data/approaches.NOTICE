@@ -1,0 +1,32 @@
+approaches.csv: instrument approach procedures
+==============================================
+
+Source: AIP Finland (eAIP), Fintraffic ANS, effective 26 NOV 2026
+        https://www.ais.fi/eaip/currently_effective/index.html
+        (retrieved 2026-12-04)
+
+Hand-transcribed from these AD 2.24 chart pages:
+- EFRO: ILS Z CAT II or LOC Z RWY 21 (EF_AD_2_EFRO_21_ILSZ, 02 OCT 2025) and the aerodrome's
+  waypoint list (EF_AD_2_EFRO_WPT_LIST).
+- EFHK: ILS CAT II or LOC RWY 22L (EF_AD_2_EFHK_22L_ILS, 07 AUG 2025), ILS or LOC RWY 04R
+  (EF_AD_2_EFHK_04R_ILS, 07 AUG 2025) and the aerodrome's waypoint list (EF_AD_2_EFHK_WPT_LIST).
+
+The AIP is copyright Fintraffic ANS. Its GEN 0.1 section 5 allows the aeronautical data to be
+used for further refining and research without a separate fee or agreement, and forbids reselling
+the publications. This file is a small derived extract for a non-commercial flight simulator and
+is not for sale.
+
+What was transcribed: the fixes of each approach (initial and intermediate approach fixes, final
+approach fix, missed approach point and missed approach fix), their WGS-84 coordinates from the
+waypoint lists, the altitude at each fix from the charts, and the localizer identifier and
+frequency from the radio data. Coordinates are converted to decimal degrees.
+
+Simplifications:
+- The EFHK missed approaches turn onto a track and continue by radar vectors. Only their first
+  leg is kept, as a fix where the turn starts: HK2.5 and HG3.6, 2.5 and 3.6 NM from the ILS DME
+  along the localizer course (DME position and course from localizers.csv).
+- Holding patterns, speed limits, procedure turns, minimums and the LOC-only variants are left
+  out.
+
+This data is for simulation only. It is not maintained or updated with the AIRAC cycle, and it
+must never be used for real navigation.

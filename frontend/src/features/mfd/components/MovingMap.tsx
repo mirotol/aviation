@@ -3,11 +3,7 @@ import Map, { Layer, Source, type MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import { useFlightData } from '../../../avionics/telemetry';
-import {
-  useActiveWaypointIndex,
-  useDirectTo,
-  useFlightPlan,
-} from '../../../avionics/fms/flightPlan';
+import { useActiveWaypointIndex, useDirectTo, useRoute } from '../../../avionics/fms/flightPlan';
 import { useObsCourseLine } from '../../../avionics/hooks';
 import { useNearbyNavData } from '../../../hooks/useNearbyNavData';
 import { useDisplayScale } from '../../../hooks/useDisplayScale';
@@ -106,7 +102,8 @@ const MovingMap: React.FC<MovingMapProps> = ({
   children,
 }) => {
   const snapshot = useFlightData();
-  const flightPlan = useFlightPlan();
+  // The plan's waypoints, then its approach.
+  const flightPlan = useRoute();
   const activeIndex = useActiveWaypointIndex();
   const directTo = useDirectTo();
   const obsCourse = useObsCourseLine();
@@ -174,11 +171,9 @@ const MovingMap: React.FC<MovingMapProps> = ({
 
   // Compute flight plan GeoJSON
   const flightPlanGeoJSON = useMemo(() => {
-    if (!snapshot || (!directTo && !obsCourse && (!flightPlan || flightPlan.length < 2))) {
-      return null;
-    }
+    if (!snapshot || (!directTo && !obsCourse && flightPlan.length < 2)) return null;
     return flightPlanToGeoJSON(
-      { activeLegIndex: activeIndex, waypoints: flightPlan ?? [], directTo, obsCourse },
+      { activeLegIndex: activeIndex, waypoints: flightPlan, directTo, obsCourse },
       snapshot.position
     );
   }, [flightPlan, activeIndex, directTo, obsCourse, snapshot]);

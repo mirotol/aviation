@@ -90,7 +90,12 @@ describe('bearingIndication', () => {
   });
 
   it('points GPS at the active waypoint, and shows dashes without one', () => {
-    const plan: FlightPlanState = { waypoints: [AIRPORT], activeIndex: 0, directTo: null };
+    const plan: FlightPlanState = {
+      waypoints: [AIRPORT],
+      activeIndex: 0,
+      directTo: null,
+      approach: null,
+    };
     const leg = activeLegInfo(plan, HERE, 100);
     const gps = bearingIndication('GPS', HERE, leg, signals(null, null));
     expect(gps).toMatchObject({ source: 'GPS', ident: 'EFSO' });

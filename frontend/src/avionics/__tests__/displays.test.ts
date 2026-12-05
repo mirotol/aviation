@@ -277,16 +277,31 @@ describe('MFD', () => {
     expect(groupAndPage(mfd)).toBe('FPL Active Flight Plan');
   });
 
-  it('opens PROC pages only from the PROC key, where the FMS knob does not scroll them', () => {
+  it('opens the Procedures Window with the PROC key, and closes it with a second press', () => {
     const router = new InputRouter();
     const mfd = createMfd(router);
     router.dispatch(key('MFD', 'PROC'));
-    expect(groupAndPage(mfd)).toBe('PROC Departure Loading');
+    expect(mfd.store.get().window).toBe('PROC');
+    expect(mfd.activeKey()).toBe('PROC');
+    expect(groupAndPage(mfd)).toBe('MAP Navigation Map');
+
+    router.dispatch(key('MFD', 'PROC'));
+    expect(mfd.store.get().window).toBeNull();
+    expect(mfd.activeKey()).toBeNull();
+  });
+
+  it('opens PROC pages only from the Procedures Window, where the FMS knob does not scroll them', () => {
+    const router = new InputRouter();
+    const mfd = createMfd(router);
+    router.dispatch(key('MFD', 'PROC'));
+    mfd.openProcedurePage('PROC_APP'); // Select Approach
+    expect(groupAndPage(mfd)).toBe('PROC Approach Loading');
+    expect(mfd.store.get().window).toBeNull();
     expect(mfd.activeKey()).toBe('PROC');
 
     router.dispatch(fms('inner'));
     router.dispatch(fms('outer'));
-    expect(groupAndPage(mfd)).toBe('PROC Departure Loading');
+    expect(groupAndPage(mfd)).toBe('PROC Approach Loading');
 
     router.dispatch({ type: 'softkey', display: 'MFD', index: 10 }); // Go Back
     expect(groupAndPage(mfd)).toBe('MAP Navigation Map');

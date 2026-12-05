@@ -5,6 +5,17 @@ import { AirportInformationPage } from './AirportInformationPage';
 import { NearestAirportsPage } from './NearestAirportsPage';
 import { NearestVorPage } from './NearestVorPage';
 import { PageInfo } from '../../../avionics/mfd/pageCatalog';
+import { ApproachLoadingPanel } from '../../navigation/components/ApproachLoadingPanel';
+
+/** PROC – Approach Loading: the map with the approach boxes beside it (Fig. 5-77). */
+const ApproachLoadingPage: React.FC = () => (
+  <div className="proc-loading-page">
+    <div className="proc-map">
+      <NavigationMapPage />
+    </div>
+    <ApproachLoadingPanel display="MFD" />
+  </div>
+);
 
 /** The FPL page: the navigation map with the active flight plan beside it. */
 const ActiveFlightPlanPage: React.FC = () => (
@@ -29,6 +40,7 @@ const PAGE_COMPONENTS: Record<string, React.FC> = {
   WPT_AIRPORT: AirportInformationPage,
   NRST_APT: NearestAirportsPage,
   NRST_VOR: NearestVorPage,
+  PROC_APP: ApproachLoadingPage,
 };
 
 export const MfdPageView: React.FC<{ page: PageInfo }> = ({ page }) => {

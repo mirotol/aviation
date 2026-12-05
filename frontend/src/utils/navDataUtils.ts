@@ -24,7 +24,7 @@ export function pointsToGeoJSON(points: NavPoint[]): GeoJSON.FeatureCollection {
 
 export interface FlightPlan {
   activeLegIndex: number;
-  waypoints: NavPoint[];
+  waypoints: readonly NavPoint[];
   /** An active direct-to: its course line replaces the active leg. */
   directTo?: DirectTo | null;
   /** GPS OBS mode's course line through the active waypoint: it replaces the active leg. */

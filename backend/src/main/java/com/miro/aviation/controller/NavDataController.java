@@ -1,6 +1,7 @@
 package com.miro.aviation.controller;
 
 import com.miro.aviation.model.AirportDetails;
+import com.miro.aviation.model.ApproachProcedure;
 import com.miro.aviation.model.Localizer;
 import com.miro.aviation.model.MarkerBeacon;
 import com.miro.aviation.model.NavPoint;
@@ -77,6 +78,17 @@ public class NavDataController {
     @GetMapping("/airport/{code}/runways")
     public List<Runway> getRunways(@PathVariable String code) {
         return navDataService.getRunwaysForAirport(code);
+    }
+
+    /**
+     * Gets the instrument approach procedures of an airport, for the PROC pages.
+     *
+     * @param code Airport identifier
+     * @return Its approaches; empty if it has none
+     */
+    @GetMapping("/airport/{code}/approaches")
+    public List<ApproachProcedure> getApproaches(@PathVariable String code) {
+        return navDataService.getApproaches(code);
     }
 
     /**

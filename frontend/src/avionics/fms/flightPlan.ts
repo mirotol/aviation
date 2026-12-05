@@ -1,6 +1,7 @@
 import { createStore, useStore } from '../core/store';
 import { NavPoint } from '../../providers/WebSocketContext';
 import { bearingDeg, crossTrackNm, distanceNm, LatLon } from './geo';
+import { ApproachLeg, legIndexOf, LoadedApproach, missedIndexOf } from './approach';
 
 /**
  * A direct-to (Pilot's Guide 190-02177-00, 5.5 "Direct-to Navigation"): a course line from the
@@ -19,21 +20,78 @@ export interface DirectTo {
 }
 
 /**
- * The active flight plan: waypoints in order (origin first, destination last) and the index of
- * the waypoint currently being flown to (the "active waypoint"), plus an active direct-to. The
- * plan lives only in the cockpit; the aircraft follows it through the autopilot.
+ * The active flight plan: waypoints in order (origin first, destination last), a loaded approach,
+ * the index of the waypoint currently being flown to (the "active waypoint"), and an active
+ * direct-to. The plan lives only in the cockpit; the aircraft follows it through the autopilot.
+ *
+ * What is navigated is the plan's route (`routeOf`): the waypoints, then the approach's legs.
+ * Loading an approach "adds the approach to the end of the flight plan" (Pilot's Guide 5.8). When
+ * the plan ends at the approach's airport, the route leaves that airport out and goes from the
+ * last enroute waypoint to the approach (inferred: Fig. 5-77 lists the destination below the
+ * approach, not as a leg before it). `activeIndex` counts along the route.
  */
 export interface FlightPlanState {
   waypoints: NavPoint[] | null;
+  /** The loaded approach, or null (5.8 "Approaches": one at a time). */
+  approach: LoadedApproach | null;
   activeIndex: number;
   directTo: DirectTo | null;
 }
 
 export const flightPlanStore = createStore<FlightPlanState>({
   waypoints: null,
+  approach: null,
   activeIndex: 0,
   directTo: null,
 });
+
+const NO_ROUTE: readonly NavPoint[] = [];
+/** The last route built for each approach, with the waypoints it was built from. */
+const routeCache = new WeakMap<
+  LoadedApproach,
+  { waypoints: NavPoint[] | null; route: readonly NavPoint[] }
+>();
+
+/** The waypoints of the plan before the approach (see `FlightPlanState`). */
+function enrouteOf(waypoints: readonly NavPoint[], approach: LoadedApproach): readonly NavPoint[] {
+  const last = waypoints[waypoints.length - 1];
+  const endsAtAirport =
+    waypoints.length >= 2 &&
+    last.type.includes('airport') &&
+    [last.ident, last.icaoCode].includes(approach.procedure.airport);
+  return endsAtAirport ? waypoints.slice(0, -1) : waypoints;
+}
+
+/**
+ * The waypoints navigated in order: the plan's waypoints, then its approach. The same array is
+ * returned while the plan and approach are unchanged, so it can be read in a store selector.
+ */
+export function routeOf(
+  state: Pick<FlightPlanState, 'waypoints' | 'approach'>
+): readonly NavPoint[] {
+  const { waypoints, approach } = state;
+  if (!approach) return waypoints ?? NO_ROUTE;
+  const cached = routeCache.get(approach);
+  if (cached && cached.waypoints === waypoints) return cached.route;
+  const route = [...enrouteOf(waypoints ?? [], approach), ...approach.legs.map((leg) => leg.fix)];
+  routeCache.set(approach, { waypoints, route });
+  return route;
+}
+
+/** Route index of the approach's first leg, or -1 without an approach. */
+export function approachStartIndex(state: Pick<FlightPlanState, 'waypoints' | 'approach'>) {
+  return state.approach ? routeOf(state).length - state.approach.legs.length : -1;
+}
+
+/** The approach leg being flown to, or null outside the approach (or off route). */
+export function activeApproachLeg(state: FlightPlanState): ApproachLeg | null {
+  const { approach, activeIndex, directTo } = state;
+  if (!approach || (directTo && !directTo.onRoute)) return null;
+  return approach.legs[activeIndex - approachStartIndex(state)] ?? null;
+}
+
+/** Whether the loaded approach is active: its waypoints are being navigated (5.8). */
+export const approachActive = (state: FlightPlanState) => activeApproachLeg(state) !== null;
 
 /** Distance at which the active waypoint counts as reached and the next one becomes active. */
 export const WAYPOINT_ARRIVAL_NM = 0.5;
@@ -47,22 +105,85 @@ export function normalizeActiveIndex(previous: number, count: number): number {
   return previous >= 1 && previous < count ? previous : 1;
 }
 
-export function editFlightPlan(waypoints: NavPoint[]) {
-  flightPlanStore.set((s) => {
-    const activeIndex = normalizeActiveIndex(s.activeIndex, waypoints.length);
-    // An on-route direct-to ends if the edit removed or replaced its waypoint.
-    const directTo =
-      s.directTo?.onRoute && waypoints[activeIndex] !== s.directTo.target ? null : s.directTo;
-    return { waypoints, activeIndex, directTo };
-  });
+/**
+ * The store update for a new plan or approach: the active waypoint stays active where it is still
+ * in the route (it may have moved along it), otherwise the default applies. An on-route direct-to
+ * ends if the change removed or replaced its waypoint.
+ */
+function replaceRoute(
+  s: FlightPlanState,
+  change: Pick<FlightPlanState, 'waypoints' | 'approach'>
+): Partial<FlightPlanState> {
+  const previous = routeOf(s)[s.activeIndex];
+  const route = routeOf(change);
+  const kept = previous ? route.indexOf(previous) : -1;
+  const activeIndex = kept >= 0 ? kept : normalizeActiveIndex(s.activeIndex, route.length);
+  const directTo =
+    s.directTo?.onRoute && route[activeIndex] !== s.directTo.target ? null : s.directTo;
+  return { ...change, activeIndex, directTo };
 }
 
+export function editFlightPlan(waypoints: NavPoint[]) {
+  flightPlanStore.set((s) => replaceRoute(s, { waypoints, approach: s.approach }));
+}
+
+/** Deletes the flight plan, its approach with it. An off-route direct-to stays. */
 export function clearFlightPlan() {
   flightPlanStore.set((s) => ({
     waypoints: null,
+    approach: null,
     activeIndex: 0,
     directTo: s.directTo?.onRoute ? null : s.directTo,
   }));
+}
+
+/**
+ * Loads an approach at the end of the plan, replacing any loaded approach, without navigating
+ * it: guidance continues along the plan (5.8 "Approaches", "Load").
+ */
+export function loadApproach(approach: LoadedApproach) {
+  flightPlanStore.set((s) => replaceRoute(s, { waypoints: s.waypoints, approach }));
+}
+
+/** Removes the approach from the plan (5.8, "Removing an Approach"). */
+export function removeApproach() {
+  flightPlanStore.set((s) => replaceRoute(s, { waypoints: s.waypoints, approach: null }));
+}
+
+/**
+ * The store update that activates the loaded approach: guidance to its first waypoint begins at
+ * once (5.8, "Activate"). Inferred: from the present position, as an on-route direct-to.
+ */
+export function activateApproach(
+  state: FlightPlanState,
+  position: LatLon
+): Partial<FlightPlanState> {
+  const start = approachStartIndex(state);
+  if (start < 0) return {};
+  return {
+    activeIndex: start,
+    directTo: { target: routeOf(state)[start], origin: { ...position }, onRoute: true },
+  };
+}
+
+/**
+ * The store update for Activate Vector-to-Final: the inbound course to the FAF becomes the active
+ * leg (5.8, "Activating an Approach"), from the fix before it.
+ */
+export function activateVectorToFinal(state: FlightPlanState): Partial<FlightPlanState> {
+  const faf = state.approach ? legIndexOf(state.approach, 'FAF') : -1;
+  if (faf < 0) return {};
+  return { activeIndex: approachStartIndex(state) + faf, directTo: null };
+}
+
+/**
+ * The store update for Activate Missed Approach: the aircraft sequences to the missed approach
+ * (5.8 "Missed Approach"), along the leg from the missed approach point.
+ */
+export function activateMissedApproach(state: FlightPlanState): Partial<FlightPlanState> {
+  const missed = state.approach ? missedIndexOf(state.approach) : -1;
+  if (missed < 0 || !approachActive(state)) return {};
+  return { activeIndex: approachStartIndex(state) + missed, directTo: null };
 }
 
 const sameWaypoint = (a: NavPoint, b: NavPoint) =>
@@ -73,7 +194,7 @@ const sameWaypoint = (a: NavPoint, b: NavPoint) =>
  * earlier one, so a plan that visits a waypoint twice goes to the next visit.
  */
 export function planIndexOf(state: FlightPlanState, target: NavPoint): number {
-  const waypoints = state.waypoints ?? [];
+  const waypoints = routeOf(state);
   const ahead = waypoints.findIndex((wp, i) => i >= state.activeIndex && sameWaypoint(wp, target));
   return ahead >= 0 ? ahead : waypoints.findIndex((wp) => sameWaypoint(wp, target));
 }
@@ -92,7 +213,7 @@ export function activateDirectTo(
   return planIndex >= 0
     ? {
         activeIndex: planIndex,
-        directTo: { target: state.waypoints![planIndex], origin, onRoute: true },
+        directTo: { target: routeOf(state)[planIndex], origin, onRoute: true },
       }
     : { directTo: { target, origin, onRoute: false } };
 }
@@ -109,13 +230,19 @@ export function cancelDirectTo() {
 /**
  * Advances to the next waypoint when the aircraft is within the arrival distance of the active
  * one. Returns the (possibly unchanged) active index.
+ *
+ * Sequencing stops at the missed approach point: the missed approach is flown only once it is
+ * activated (5.8 "Missed Approach": the PROC key, SUSP or the go-around button). Until then GPS
+ * keeps the final approach course, as past the last waypoint of a plan.
  */
 export function sequenceActiveWaypoint(state: FlightPlanState, position: LatLon): number {
-  const { waypoints, activeIndex, directTo } = state;
+  const { activeIndex, directTo } = state;
+  const waypoints = routeOf(state);
   // An off-route direct-to holds the plan where it was.
-  if (!waypoints || waypoints.length === 0 || (directTo && !directTo.onRoute)) return activeIndex;
+  if (waypoints.length === 0 || (directTo && !directTo.onRoute)) return activeIndex;
   const active = waypoints[activeIndex];
   const isLast = activeIndex >= waypoints.length - 1;
+  if (activeApproachLeg(state)?.role === 'MAP') return activeIndex;
   if (active && !isLast && distanceNm(position, active) < WAYPOINT_ARRIVAL_NM) {
     return activeIndex + 1;
   }
@@ -141,9 +268,12 @@ export interface ActiveLegInfo {
   crossTrack: number;
 }
 
-/** The waypoint being flown to: a direct-to's destination, else the plan's active waypoint. */
+/**
+ * The waypoint being flown to: a direct-to's destination, else the active waypoint of the route
+ * (`routeOf`, approach legs included).
+ */
 export function activeWaypoint(state: FlightPlanState): NavPoint | null {
-  return state.directTo?.target ?? state.waypoints?.[state.activeIndex] ?? null;
+  return state.directTo?.target ?? routeOf(state)[state.activeIndex] ?? null;
 }
 
 export function activeLegInfo(
@@ -151,10 +281,11 @@ export function activeLegInfo(
   position: LatLon,
   groundSpeedKt: number
 ): ActiveLegInfo | null {
-  const { waypoints, activeIndex, directTo } = state;
+  const { activeIndex, directTo } = state;
+  const waypoints = routeOf(state);
   const to = activeWaypoint(state);
   if (!to) return null;
-  const from = !directTo && activeIndex > 0 ? waypoints![activeIndex - 1] : null;
+  const from = !directTo && activeIndex > 0 ? waypoints[activeIndex - 1] : null;
   // The course line starts at the previous waypoint, or where the direct-to was activated.
   const lineStart: LatLon | null = directTo?.origin ?? from;
   const distance = distanceNm(position, to);
@@ -179,5 +310,8 @@ export function legData(waypoints: readonly NavPoint[] | null) {
 }
 
 export const useFlightPlan = () => useStore(flightPlanStore, (s) => s.waypoints);
+/** The waypoints navigated: the plan, then its approach (`routeOf`). */
+export const useRoute = () => useStore(flightPlanStore, routeOf);
+export const useLoadedApproach = () => useStore(flightPlanStore, (s) => s.approach);
 export const useActiveWaypointIndex = () => useStore(flightPlanStore, (s) => s.activeIndex);
 export const useDirectTo = () => useStore(flightPlanStore, (s) => s.directTo);

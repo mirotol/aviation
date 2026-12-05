@@ -95,6 +95,19 @@ export function createCdi(deps: CdiDeps) {
 
   const cancelObs = () => store.set({ obsActive: false });
 
+  /**
+   * The automatic GPS→LOC switch (see `locSwitchRadio`): the CDI changes to the NAV radio and its
+   * course to the localizer's. Inferred: the guide only says the CDI rescales (2.1). It warns with
+   * CHECK CRS when the selected course is more than 10° off the published localizer course
+   * (Appendix A), so the database course is known; setting it here keeps LOC steering, which
+   * flies the selected course, on the localizer.
+   */
+  const switchToLocalizer = (index: NavIndex, courseTrue: number) => {
+    const navCourses = [...store.get().navCourses] as [number, number];
+    navCourses[index] = toCourse(courseTrue);
+    store.set({ source: index === 0 ? 'NAV1' : 'NAV2', obsActive: false, navCourses });
+  };
+
   /** Small ring of the CRS/BARO knob (course), and its push. */
   const handle = (e: BezelEvent): boolean => {
     const nav = navIndexOf(store.get().source);
@@ -122,7 +135,7 @@ export function createCdi(deps: CdiDeps) {
     return false;
   };
 
-  return { store, handle, toggleObs, cancelObs, cycleSource };
+  return { store, handle, toggleObs, cancelObs, cycleSource, switchToLocalizer };
 }
 
 export type Cdi = ReturnType<typeof createCdi>;

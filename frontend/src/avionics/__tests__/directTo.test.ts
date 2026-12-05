@@ -26,6 +26,7 @@ const EAST = wp('EAST', 61.3172, 26.9633);
 const OTHER = wp('EFTU', 60.5141, 22.2628); // Turku, not in the plan
 const plan = (): FlightPlanState => ({
   waypoints: [EFHK, NORTH, EAST],
+  approach: null,
   activeIndex: 1,
   directTo: null,
 });
