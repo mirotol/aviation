@@ -1,5 +1,6 @@
 import { NavPoint } from '../providers/WebSocketContext';
 import type { DirectTo } from '../avionics/fms/flightPlan';
+import type { ObsCourseLine } from '../avionics/fms/obsCourseLine';
 
 /**
  * Converts NavPoints to a GeoJSON FeatureCollection for MapLibre.
@@ -26,6 +27,8 @@ export interface FlightPlan {
   waypoints: readonly NavPoint[];
   /** An active direct-to: its course line replaces the active leg. */
   directTo?: DirectTo | null;
+  /** GPS OBS mode's course line through the active waypoint: it replaces the active leg. */
+  obsCourse?: ObsCourseLine | null;
 }
 
 export type FlightPlanSegmentRole =
@@ -35,7 +38,9 @@ export type FlightPlanSegmentRole =
   | 'futureLeg'
   | 'directTo'
   | 'discontinuity'
-  | 'missedApproach';
+  | 'missedApproach'
+  | 'obsInbound'
+  | 'obsOutbound';
 
 /**
  * Converts a FlightPlan and current aircraft position into a GeoJSON FeatureCollection
@@ -45,11 +50,24 @@ export function flightPlanToGeoJSON(
   fpl: FlightPlan,
   aircraftPos: { latitude: number; longitude: number } | null
 ): GeoJSON.FeatureCollection {
-  const { waypoints, directTo } = fpl;
+  const { waypoints, directTo, obsCourse } = fpl;
   const features: GeoJSON.Feature[] = [];
 
+  // The OBS course line through the active waypoint (avionics/fms/obsCourseLine.ts): magenta
+  // into it, white beyond it. It is drawn instead of the active leg or direct-to line.
+  if (obsCourse) {
+    const line = (points: { latitude: number; longitude: number }[], role: FlightPlanSegmentRole) =>
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: points.map((p) => [p.longitude, p.latitude]) },
+        properties: { role },
+      });
+    line(obsCourse.inbound, 'obsInbound');
+    line(obsCourse.outbound, 'obsOutbound');
+  }
+
   // The direct-to course line, magenta like an active leg (Pilot's Guide Fig. 5-44).
-  if (directTo) {
+  if (directTo && !obsCourse) {
     features.push({
       type: 'Feature',
       geometry: {
@@ -86,7 +104,13 @@ export function flightPlanToGeoJSON(
   }
 
   // Active Leg: Aircraft position → WP(active), unless a direct-to line replaces it
-  if (!directTo && aircraftPos && activeLegIndex > 0 && activeLegIndex < waypoints.length) {
+  if (
+    !directTo &&
+    !obsCourse &&
+    aircraftPos &&
+    activeLegIndex > 0 &&
+    activeLegIndex < waypoints.length
+  ) {
     const nextWP = waypoints[activeLegIndex];
     features.push({
       type: 'Feature',

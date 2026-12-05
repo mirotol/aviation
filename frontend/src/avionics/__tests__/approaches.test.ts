@@ -13,6 +13,7 @@ import {
   activateVectorToFinal,
   activeApproachLeg,
   activeLegInfo,
+  activeWaypoint,
   approachActive,
   approachStartIndex,
   clearFlightPlan,
@@ -89,6 +90,12 @@ const plan = (patch: Partial<FlightPlanState> = {}): FlightPlanState => ({
 });
 
 describe('a loaded approach', () => {
+  it('makes an approach fix the active waypoint, for the OBS course line too', () => {
+    const approach = buildApproach(EFRO_ILS, 1);
+    const start = approachStartIndex(plan({ approach }));
+    expect(activeWaypoint(plan({ approach, activeIndex: start + 2 }))?.ident).toBe('INSAR');
+  });
+
   it('lists the transition, the final approach and the missed approach, each fix once', () => {
     const vekip = buildApproach(EFRO_ILS, 1);
     expect(vekip.transition).toBe('VEKIP');
