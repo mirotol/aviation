@@ -5,11 +5,13 @@ import { SoftkeyMenu } from './core/softkeys';
 import { useStore } from './core/store';
 import { DisplayBrightness } from './displaySettings';
 import {
+  audioPanel,
   bearingPointers,
   cdi,
   displaySettings,
   dme,
   mfd,
+  navAudio,
   navRadios,
   navReceiver,
   navSignals,
@@ -26,6 +28,7 @@ import { useFlightData } from './telemetry';
 import { TimerDirection, timerReading } from './pfd/references';
 import { DmeIndication, dmeIndication, dmeStations } from './dme';
 import { MarkerType } from './markerBeacons';
+import { AudioPanelState } from './audioPanel';
 
 /**
  * Puts `handler` on top of the display's input stack while the component is mounted. The latest
@@ -158,3 +161,9 @@ export function useTimerReading(): { seconds: number; direction: TimerDirection 
   // Just started: no tick yet, so nothing has elapsed.
   return timerReading(timer, Math.max(now, timer.startedAt ?? 0));
 }
+
+/** The audio panel's selections, for its annunciators and the COM Frequency Box. */
+export const useAudioPanel = (): AudioPanelState => useStore(audioPanel.store, (s) => s);
+
+/** Whether the simulator plays the marker tones and idents. */
+export const useNavAudioEnabled = (): boolean => useStore(navAudio.store, (s) => s.enabled);

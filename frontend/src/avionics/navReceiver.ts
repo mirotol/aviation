@@ -1,7 +1,7 @@
 import { createStore } from './core/store';
 import { bearingDeg, distanceNm, LatLon, normalize180 } from './fms/geo';
 import { isLocalizerFrequency } from './navRadios';
-import { MarkerBeacon, receivedMarker } from './markerBeacons';
+import { MarkerBeacon, MarkerSensitivity, receivedMarker } from './markerBeacons';
 import { NavPoint } from '../providers/WebSocketContext';
 
 /**
@@ -303,6 +303,8 @@ export interface NavReceiverDeps {
   fetchNavaids(position: LatLon, radiusNm: number): Promise<NavPoint[]>;
   fetchLocalizers(position: LatLon, radiusNm: number): Promise<Localizer[]>;
   fetchMarkers?(position: LatLon, radiusNm: number): Promise<MarkerBeacon[]>;
+  /** The marker receiver's sensitivity, from the audio panel's HI SENS key; low without one. */
+  markerSensitivity?(): MarkerSensitivity;
 }
 
 export async function fetchNearbyNavaids(position: LatLon, radiusNm: number) {
@@ -346,7 +348,8 @@ export function createNavReceiver(deps: NavReceiverDeps) {
     ) as [NavStation | null, NavStation | null];
     // Keep the same array while nothing changes, so subscribers stay quiet at 20 Hz.
     if (next[0] !== received[0] || next[1] !== received[1]) store.set({ received: next });
-    const nextMarker = receivedMarker(markers, position, altitude);
+    const sensitivity = deps.markerSensitivity?.() ?? 'LO';
+    const nextMarker = receivedMarker(markers, position, altitude, sensitivity);
     if (nextMarker !== marker) store.set({ marker: nextMarker });
   };
 

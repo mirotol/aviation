@@ -16,9 +16,10 @@ import { distanceNm, LatLon } from './fms/geo';
  *
  * Inferred: the guide doesn't describe the beam. A marker is received inside a cone above it,
  * widest for the middle and inner markers: the half-angles give ICAO Annex 10's coverage on a 3°
- * glide path (outer about 600 m at 1,300 ft, middle 300 m at 200 ft, inner 150 m at 100 ft). The
- * audio panel's HI/LO SENS isn't modelled (no audio panel), so the sensitivity is fixed. With two
- * markers in reach the nearer one shows.
+ * glide path (outer about 600 m at 1,300 ft, middle 300 m at 200 ft, inner 150 m at 100 ft). That
+ * is the audio panel's low sensitivity. High sensitivity (the HI SENS key, 4.3 "Marker Beacon
+ * Receiver") gives "an earlier indication": the cone's radius doubles. With two markers in reach
+ * the nearer one shows.
  */
 
 export type MarkerType = 'OM' | 'MM' | 'IM';
@@ -38,22 +39,34 @@ export interface MarkerBeacon {
 /** The annunciation's letter for each marker. */
 export const MARKER_LETTER: Record<MarkerType, 'O' | 'M' | 'I'> = { OM: 'O', MM: 'M', IM: 'I' };
 
-/** Half-angle of each marker's reception cone, degrees from the vertical. */
+/** The receiver's sensitivity, set by the audio panel's HI SENS key. */
+export type MarkerSensitivity = 'HI' | 'LO';
+
+/** Half-angle of each marker's reception cone at low sensitivity, degrees from the vertical. */
 export const MARKER_HALF_ANGLE_DEG: Record<MarkerType, number> = { OM: 40, MM: 65, IM: 65 };
+
+/** How much wider high sensitivity makes the reception cone (inferred). */
+export const HI_SENS_RADIUS_FACTOR = 2;
 
 const FT_PER_NM = 6076.12;
 
 /** How far from the marker, horizontally, it is received at a height above it, NM. */
-export function markerRadiusNm(type: MarkerType, heightFt: number): number {
+export function markerRadiusNm(
+  type: MarkerType,
+  heightFt: number,
+  sensitivity: MarkerSensitivity = 'LO'
+): number {
   if (heightFt <= 0) return 0;
-  return (heightFt * Math.tan((MARKER_HALF_ANGLE_DEG[type] * Math.PI) / 180)) / FT_PER_NM;
+  const factor = sensitivity === 'HI' ? HI_SENS_RADIUS_FACTOR : 1;
+  return (factor * heightFt * Math.tan((MARKER_HALF_ANGLE_DEG[type] * Math.PI) / 180)) / FT_PER_NM;
 }
 
 /** The marker the receiver picks up, or null: the nearest one whose cone the aircraft is in. */
 export function receivedMarker(
   markers: readonly MarkerBeacon[],
   position: LatLon,
-  altitudeFt: number
+  altitudeFt: number,
+  sensitivity: MarkerSensitivity = 'LO'
 ): MarkerBeacon | null {
   let best: MarkerBeacon | null = null;
   let bestDistance = Infinity;
@@ -61,7 +74,7 @@ export function receivedMarker(
     const height = altitudeFt - marker.elevationFt;
     if (height <= 0) continue;
     const distance = distanceNm(marker, position);
-    if (distance < bestDistance && distance <= markerRadiusNm(marker.type, height)) {
+    if (distance < bestDistance && distance <= markerRadiusNm(marker.type, height, sensitivity)) {
       best = marker;
       bestDistance = distance;
     }
