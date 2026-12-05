@@ -22,6 +22,13 @@ export interface PfdMenuActions {
   cycleBearing?: (index: BearingIndex) => void;
   /** Whether OBS mode is on, for the OBS softkey's annunciator. */
   obsActive?: () => boolean;
+  /**
+   * Whether sequencing is suspended at the missed approach point: the OBS softkey becomes SUSP,
+   * annunciator lit (2.1 "OBS Mode", Fig. 2-27).
+   */
+  suspendedAtMap?: () => boolean;
+  /** SUSP: ends the suspension and sequences into the missed approach (5.8 "Missed Approach"). */
+  resumeSequencing?: () => void;
   /** PFD Opt > SVT > Terrain: toggle synthetic terrain. */
   toggleSvtTerrain?: () => void;
   /** Whether synthetic terrain is selected, for the Terrain softkey's annunciator. */
@@ -177,13 +184,19 @@ export function createPfdMenus(
     11: alerts,
   });
 
+  // OBS mode keeps its own key; past the MAP without it, the key is SUSP (2.1 "OBS Mode").
+  const obsOrSusp = (): Softkey =>
+    !actions.obsActive?.() && actions.suspendedAtMap?.()
+      ? { label: 'SUSP', action: actions.resumeSequencing, on: true }
+      : { label: 'OBS', action: actions.toggleObs, on: actions.obsActive?.() ?? false };
+
   // Slot 0 is unlabelled on the NXi PFD.
   return () =>
     menu({
       1: sub('Map/HSI', mapHsiMenu),
       2: { label: 'TFC Map' },
       3: sub('PFD Opt', pfdOptMenu),
-      4: { label: 'OBS', action: actions.toggleObs, on: actions.obsActive?.() ?? false },
+      4: obsOrSusp(),
       5: { label: 'CDI', action: actions.cycleCdi },
       6: { label: 'ADF/DME', action: actions.toggleDmeTuning },
       7: sub('XPDR', xpdrMenu),

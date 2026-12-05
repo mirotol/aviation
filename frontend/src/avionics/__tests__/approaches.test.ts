@@ -24,6 +24,7 @@ import {
   removeApproach,
   routeOf,
   sequenceActiveWaypoint,
+  suspendedAtMissedApproachPoint,
 } from '../fms/flightPlan';
 import { createNavRadios } from '../navRadios';
 import { approachLocalizerRadio, LocSwitchInput, locSwitchRadio } from '../locSwitch';
@@ -175,6 +176,26 @@ describe('a loaded approach', () => {
     // The FAF still sequences to the MAP.
     const atFaf = plan({ approach, activeIndex: 3 });
     expect(sequenceActiveWaypoint(atFaf, { latitude: 66.647681, longitude: 25.988994 })).toBe(4);
+  });
+
+  it('suspends sequencing (SUSP) once the aircraft crosses the missed approach point', () => {
+    const approach = buildApproach(EFRO_ILS, 0);
+    const atMap = plan({ approach, activeIndex: 4 });
+    // On final between INSAR and RO361, then a little past RO361 on the final course.
+    const onFinal = { latitude: 66.612, longitude: 25.9207 };
+    const pastMap = { latitude: 66.56204, longitude: 25.82499 };
+    expect(suspendedAtMissedApproachPoint(atMap, onFinal)).toBe(false);
+    expect(suspendedAtMissedApproachPoint(atMap, pastMap)).toBe(true);
+    // Only with the MAP the active waypoint: not on the way to the FAF, nor in the missed approach.
+    expect(suspendedAtMissedApproachPoint(plan({ approach, activeIndex: 3 }), pastMap)).toBe(false);
+    const missed = { ...atMap, ...activateMissedApproach(atMap) };
+    expect(suspendedAtMissedApproachPoint(missed, pastMap)).toBe(false);
+    // A direct-to the MAP has its own course line, from where it was activated.
+    const direct = {
+      ...atMap,
+      directTo: { target: routeOf(atMap)[4], origin: onFinal, onRoute: true },
+    };
+    expect(suspendedAtMissedApproachPoint(direct, pastMap)).toBe(true);
   });
 });
 

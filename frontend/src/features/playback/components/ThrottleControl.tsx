@@ -1,12 +1,14 @@
 import React, { useEffect } from 'react';
-import { throttle } from '../../../avionics/cockpit';
+import { goAround, throttle } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useFlightData } from '../../../avionics/telemetry';
 import { isTypingTarget } from '../../cockpit/hooks/useCockpitViewPreference';
 
 /**
- * The power lever, in the docked control bar. Only the simulated aircraft has one; a recorded
- * flight shows nothing here. Keyboard: F1 idle, F2/F3 (or -/=) down/up, F4 full.
+ * The power lever, in the docked control bar, and the GA switch that sits above it on the
+ * instrument panel (Pilot's Guide 190-02177-00, 7.1 "AFCS Controls"). Only the simulated aircraft
+ * has them; a recorded flight shows nothing here. Keyboard: F1 idle, F2/F3 (or -/=) down/up,
+ * F4 full, G go around.
  */
 export const ThrottleControl: React.FC = () => {
   const reported = useFlightData()?.engine?.throttle ?? null;
@@ -17,6 +19,10 @@ export const ThrottleControl: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) return;
       if (throttle.handleKey(e.key)) e.preventDefault();
+      else if (e.key === 'g' || e.key === 'G') {
+        e.preventDefault();
+        goAround();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -48,6 +54,14 @@ export const ThrottleControl: React.FC = () => {
         />
         <span className="throttle-readout">{percent}%</span>
       </label>
+      <button
+        className="speed-btn ga-switch"
+        aria-label="Go around"
+        title="GA switch (G): Go Around on the flight director, autopilot off, and the missed approach activated"
+        onClick={goAround}
+      >
+        GA
+      </button>
     </>
   );
 };

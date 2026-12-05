@@ -1,6 +1,6 @@
 import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
-import { autopilot, cdi, pfdMap } from '../../../avionics/cockpit';
+import { autopilot, cdi, pfdMap, sequencingStore } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useBearingIndications, useCdiIndication, useGpsCdiScale } from '../../../avionics/hooks';
 import { BearingIndex } from '../../../avionics/bearingPointers';
@@ -72,7 +72,8 @@ const polar = (deg: number, r: number) => {
  * L/VNAV, LNAV+V, LNAV) is annunciated in magenta to the right of the course pointer, level with
  * the source label (2.1 "GPS CDI Scaling", Table 2-2; 5.8, Table 5-11, whose example shows "GPS"
  * and "LPV" either side of the pointer). OBS is annunciated to the lower right of the aircraft
- * symbol (2.1 "OBS Mode"). The phase and the scale come from avionics/gpsApproach.ts.
+ * symbol (2.1 "OBS Mode"), and in its place SUSP once the aircraft has crossed the missed approach
+ * point and sequencing is suspended (same section, Fig. 2-27). The phase and the scale come from avionics/gpsApproach.ts.
  *
  * The two bearing pointers (cyan, BRG1 single-line, BRG2 double-line) sit outside a white ring
  * that keeps them apart from the CDI, and are drawn under it, so they never hide it (2.1 "Bearing
@@ -90,6 +91,7 @@ export default function HSI() {
   const snapshot = useFlightData();
   const selectedHeading = useStore(autopilot.store, (s) => s.selectedHeading);
   const obsActive = useStore(cdi.store, (s) => s.obsActive);
+  const suspendedAtMap = useStore(sequencingStore, (s) => s.suspendedAtMap);
   const indication = useCdiIndication();
   const gpsScale = useGpsCdiScale();
   const bearings = useBearingIndications();
@@ -287,9 +289,9 @@ export default function HSI() {
             {gpsScale.phase}
           </text>
         )}
-        {gps && indication.course !== null && obsActive && (
-          <text x={30} y={38} className="hsi-source hsi-obs">
-            OBS
+        {gps && indication.course !== null && (obsActive || suspendedAtMap) && (
+          <text x={30} y={38} className="hsi-source hsi-obs" data-testid="hsi-obs-susp">
+            {obsActive ? 'OBS' : 'SUSP'}
           </text>
         )}
       </svg>
