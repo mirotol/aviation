@@ -4,7 +4,7 @@ import { useStore } from '../../../avionics/core/store';
 import { useInputLayer } from '../../../avionics/hooks';
 import { approachLoadingDeps } from '../../../avionics/cockpit';
 import { createApproachLoading } from '../../../avionics/fms/approachLoading';
-import { formatLegAltitude, roleSuffix } from '../../../avionics/fms/approach';
+import { approachListName, formatLegAltitude, roleSuffix } from '../../../avionics/fms/approach';
 import { legData } from '../../../avionics/fms/flightPlan';
 import { formatNavFrequency } from '../../../avionics/navRadios';
 import { toCourse } from '../../../avionics/cdi';
@@ -43,7 +43,7 @@ export const ApproachLoadingPanel: React.FC<{ display: DisplayId }> = ({ display
 
   const list =
     s.list === 'approach'
-      ? s.approaches.map((a) => a.name)
+      ? s.approaches.map(approachListName)
       : s.list === 'transition'
         ? (procedure?.transitions.map((t) => t.name) ?? [])
         : [];
@@ -59,7 +59,13 @@ export const ApproachLoadingPanel: React.FC<{ display: DisplayId }> = ({ display
       <fieldset className="proc-group proc-has-list">
         <legend>Approach</legend>
         <span className={`proc-field ${field('approach')}`}>
-          {procedure?.name ?? (s.fetching ? '' : s.airport ? 'No Approaches' : '')}
+          {procedure
+            ? approachListName(procedure)
+            : s.fetching
+              ? ''
+              : s.airport
+                ? 'No Approaches'
+                : ''}
         </span>
         {s.list === 'approach' && <ProcList items={list} index={s.listIndex} />}
       </fieldset>
@@ -75,8 +81,11 @@ export const ApproachLoadingPanel: React.FC<{ display: DisplayId }> = ({ display
       <fieldset className="proc-group">
         <legend>Primary Frequency</legend>
         <span className="proc-frequency">
+          {/* A GPS approach has no primary frequency (inferred: the field is left blank). */}
           {procedure
-            ? `${formatNavFrequency(procedure.frequencyKhz)}  ${procedure.localizerIdent}`
+            ? procedure.frequencyKhz !== null
+              ? `${formatNavFrequency(procedure.frequencyKhz)}  ${procedure.localizerIdent ?? ''}`
+              : ''
             : '___.__'}
         </span>
       </fieldset>

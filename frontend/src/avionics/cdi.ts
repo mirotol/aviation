@@ -168,8 +168,11 @@ export function courseGuidance(
   };
 }
 
-/** One GPS CDI dot in the en-route scale: full scale is two dots, 2 NM. */
-export const GPS_NM_PER_DOT = 1;
+/**
+ * GPS full-scale deflection (two dots) en route, nautical miles. The scale narrows by flight phase
+ * (gpsApproach.ts, Table 2-2); this is the default without one.
+ */
+export const GPS_ENROUTE_FULL_SCALE_NM = 2;
 
 export type CdiLabel = 'GPS' | 'VOR1' | 'LOC1' | 'VOR2' | 'LOC2';
 
@@ -199,12 +202,16 @@ export interface NavSignal {
   station: NavStation | null;
 }
 
-/** The CDI for the selected source. */
+/**
+ * The CDI for the selected source. A GPS deviation is in dots of the current GPS scale:
+ * `gpsFullScaleNm` is two dots (see `gpsCdiScale` in gpsApproach.ts).
+ */
 export function cdiIndication(
   cdi: CdiState,
   leg: ActiveLegInfo | null,
   position: LatLon | null,
-  nav: readonly [NavSignal, NavSignal]
+  nav: readonly [NavSignal, NavSignal],
+  gpsFullScaleNm: number = GPS_ENROUTE_FULL_SCALE_NM
 ): CdiIndication {
   const index = navIndexOf(cdi.source);
   if (index === null) {
@@ -214,7 +221,7 @@ export function cdiIndication(
       label: 'GPS',
       course: guidance?.course ?? null,
       courseLabel: cdi.obsActive ? 'CRS' : 'DTK',
-      dots: guidance ? guidance.crossTrack / GPS_NM_PER_DOT : null,
+      dots: guidance ? (2 * guidance.crossTrack) / gpsFullScaleNm : null,
       toFrom: guidance?.toFrom ?? null,
       crossTrack: guidance?.crossTrack ?? null,
     };
@@ -348,15 +355,16 @@ export function radioSteeringHeading(course: number, crossTrack: number, driftDe
 }
 
 /**
- * The heading GPS mode flies: a track straight to the active waypoint, or in OBS mode a track
- * that joins and holds the selected course through it, corrected for the drift.
+ * The heading GPS mode flies, corrected for the drift: a track straight to the active waypoint,
+ * or with `trackCourse` one that joins and holds the guidance course (the OBS course in OBS mode,
+ * otherwise the leg's), as in OBS mode and on a GPS approach.
  */
 export function gpsSteeringHeading(
   leg: ActiveLegInfo,
   guidance: CourseGuidance,
-  obsActive: boolean,
+  trackCourse: boolean,
   driftDeg: number
 ): number {
-  const track = obsActive ? interceptTrack(guidance.course, guidance.crossTrack) : leg.bearing;
+  const track = trackCourse ? interceptTrack(guidance.course, guidance.crossTrack) : leg.bearing;
   return headingForTrack(track, driftDeg);
 }

@@ -351,9 +351,19 @@ class NavDataServiceTest {
         NavDataService service = new NavDataService();
         service.init();
 
-        // Rovaniemi ILS Z 21: three transitions into NIPAK, FAF INSAR, MAPt RO361, then ROPOV.
+        // Rovaniemi: ILS Z 21 (three transitions into NIPAK, FAF INSAR, MAPt RO361, then ROPOV),
+        // then the RNP approaches to runways 03 and 21.
         List<ApproachProcedure> efro = service.getApproaches("efro");
-        assertEquals(1, efro.size());
+        assertEquals(List.of("ILS Z 21", "RNP 03", "RNP 21"),
+                efro.stream().map(ApproachProcedure::name).toList());
+        ApproachProcedure rnp = efro.get(2);
+        assertEquals("RNAV", rnp.type());
+        assertEquals("LPV", rnp.serviceLevel());
+        assertNull(rnp.frequencyKhz());
+        assertEquals(52, rnp.finalApproachPath().tchFt());
+        assertEquals(610, rnp.finalApproachPath().ltpElevationFt());
+        assertEquals(List.of("INSAR", "RW21"),
+                rnp.finalLegs().stream().map(ApproachProcedure.Leg::fix).toList());
         ApproachProcedure ils = efro.get(0);
         assertEquals("ILS Z 21", ils.name());
         assertEquals("RO", ils.localizerIdent());
@@ -373,7 +383,7 @@ class NavDataServiceTest {
                 .filter(l -> l.ident().equals(ils.localizerIdent())).findFirst().orElseThrow();
         assertEquals(ils.frequencyKhz(), ro.frequencyKhz());
 
-        assertEquals(List.of("ILS 04R", "ILS 22L"),
+        assertEquals(List.of("ILS 04R", "ILS 22L", "RNP 04R", "RNP 22L"),
                 service.getApproaches("EFHK").stream().map(ApproachProcedure::name).toList());
         assertTrue(service.getApproaches("KJFK").isEmpty());
         assertTrue(service.getApproaches("").isEmpty());
@@ -381,7 +391,7 @@ class NavDataServiceTest {
 
     @Test
     void testGetApproaches_ByAnotherAirportCode() {
-        ApproachProcedure ils = new ApproachProcedure("EFHK", "ILS 22L", "22L", "ILS", "HK", 110300,
+        ApproachProcedure ils = new ApproachProcedure("EFHK", "ILS 22L", "22L", "ILS", "HK", 110300, null, null,
                 List.of(), List.of(), List.of());
         ReflectionTestUtils.setField(navDataService, "approachesByAirport",
                 new HashMap<>(Map.of("EFHK", List.of(ils))));

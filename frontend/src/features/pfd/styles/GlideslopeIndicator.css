@@ -61,3 +61,19 @@
 .gs-no-bottom {
   top: calc(var(--gs-label) + var(--gs-scale) / 2 + 12px);
 }
+
+/* Glidepath Indicator (Figure 2-13): grey source letter, magenta diamond, and a hollow grey
+   diamond as the preview before the FAF is active. */
+.gs-indicator.gp .gs-source {
+  color: #b4b4b4;
+}
+
+.gs-diamond.gp {
+  fill: var(--universal-magenta);
+}
+
+.gs-diamond.gp-preview {
+  fill: none;
+  stroke: #b4b4b4;
+  stroke-width: 2;
+}

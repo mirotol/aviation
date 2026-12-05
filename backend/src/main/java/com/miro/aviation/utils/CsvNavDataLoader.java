@@ -297,7 +297,9 @@ public class CsvNavDataLoader {
     /**
      * Loads {@code approaches.csv}: one row per leg, grouped into procedures by airport and
      * approach name. A row's segment is a transition's name, FINAL or MISSED; rows keep their
-     * order within each segment. Procedures come out in file order.
+     * order within each segment. Procedures come out in file order. The procedure's columns
+     * (type, localizer, service level, FAS data) are read from its first row; the localizer
+     * columns are empty for RNAV, and the FAS columns are empty except for SBAS approaches.
      */
     public static List<ApproachProcedure> loadApproaches(InputStream is) {
         record Key(String airport, String name) {}
@@ -305,7 +307,9 @@ public class CsvNavDataLoader {
             String runway;
             String type;
             String localizerIdent;
-            int frequencyKhz;
+            Integer frequencyKhz;
+            String serviceLevel;
+            ApproachProcedure.FinalApproachPath finalApproachPath;
             final Map<String, List<ApproachProcedure.Leg>> transitions = new LinkedHashMap<>();
             final List<ApproachProcedure.Leg> finalLegs = new ArrayList<>();
             final List<ApproachProcedure.Leg> missedLegs = new ArrayList<>();
@@ -335,8 +339,10 @@ public class CsvNavDataLoader {
                         b = new Builder();
                         b.runway = row.get("runway").trim();
                         b.type = row.get("type").trim();
-                        b.localizerIdent = row.get("localizer_ident").trim();
-                        b.frequencyKhz = Integer.parseInt(row.get("frequency_khz").trim());
+                        b.localizerIdent = emptyToNull(row.get("localizer_ident"));
+                        b.frequencyKhz = parseInteger(row.get("frequency_khz"));
+                        b.serviceLevel = emptyToNull(row.get("service_level"));
+                        b.finalApproachPath = finalApproachPath(row);
                         builders.put(key, b);
                     }
                     String segment = row.get("segment").trim();
@@ -357,6 +363,7 @@ public class CsvNavDataLoader {
         List<ApproachProcedure> approaches = new ArrayList<>();
         builders.forEach((key, b) -> approaches.add(new ApproachProcedure(
             key.airport(), key.name(), b.runway, b.type, b.localizerIdent, b.frequencyKhz,
+            b.serviceLevel, b.finalApproachPath,
             b.transitions.entrySet().stream()
                 .map(t -> new ApproachProcedure.Transition(t.getKey(), List.copyOf(t.getValue())))
                 .toList(),
@@ -364,6 +371,25 @@ public class CsvNavDataLoader {
             List.copyOf(b.missedLegs))));
         logger.info("Loaded {} approaches successfully.", approaches.size());
         return approaches;
+    }
+
+    /** The FAS data columns of an approach row, or null when its glide path angle is empty. */
+    private static ApproachProcedure.FinalApproachPath finalApproachPath(Map<String, String> row) {
+        Double angle = parseDouble(row.get("glidepath_angle_deg"));
+        if (angle == null) return null;
+        return new ApproachProcedure.FinalApproachPath(
+            Double.parseDouble(row.get("ltp_latitude").trim()),
+            Double.parseDouble(row.get("ltp_longitude").trim()),
+            Double.parseDouble(row.get("ltp_elevation_ft").trim()),
+            Double.parseDouble(row.get("fpap_latitude").trim()),
+            Double.parseDouble(row.get("fpap_longitude").trim()),
+            angle,
+            Double.parseDouble(row.get("tch_ft").trim()),
+            Double.parseDouble(row.get("course_width_m").trim()));
+    }
+
+    private static String emptyToNull(String value) {
+        return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 
     // Helper parsing methods

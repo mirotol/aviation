@@ -337,4 +337,41 @@ class CsvNavDataLoaderTest {
         assertNull(efhk.missedLegs().get(0).role());
         assertTrue(efhk.finalLegs().isEmpty());
     }
+
+    @Test
+    void testLoadApproaches_ReadsRnavServiceLevelAndFasData() {
+        String csv = "airport,approach,runway,type,localizer_ident,frequency_khz,segment,fix,role,"
+                + "latitude,longitude,altitude_ft,altitude_rule,service_level,glidepath_angle_deg,"
+                + "tch_ft,ltp_latitude,ltp_longitude,ltp_elevation_ft,fpap_latitude,fpap_longitude,"
+                + "course_width_m\n"
+                + "EFRO,RNP 21,21,RNAV,,,NIPAK,NIPAK,IAF,66.70,26.10,2500,AT_OR_ABOVE,"
+                + "LPV,3.00,52,66.5755,25.8509,610,66.5537,25.8093,105\n"
+                + "EFRO,RNP 21,21,RNAV,,,FINAL,INSAR,FAF,66.64,25.98,2400,AT_OR_ABOVE,"
+                + "LPV,3.00,52,66.5755,25.8509,610,66.5537,25.8093,105\n"
+                + "EFRO,ILS Z 21,21,ILS,RO,111700,FINAL,INSAR,FAF,66.64,25.98,2400,AT_OR_ABOVE,"
+                + ",,,,,,,,\n";
+        InputStream is = new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8));
+
+        List<ApproachProcedure> approaches = CsvNavDataLoader.loadApproaches(is);
+
+        assertEquals(2, approaches.size());
+        ApproachProcedure rnav = approaches.get(0);
+        assertEquals("RNAV", rnav.type());
+        assertNull(rnav.localizerIdent());
+        assertNull(rnav.frequencyKhz());
+        assertEquals("LPV", rnav.serviceLevel());
+        ApproachProcedure.FinalApproachPath path = rnav.finalApproachPath();
+        assertEquals(66.5755, path.ltpLatitude());
+        assertEquals(25.8093, path.fpapLongitude());
+        assertEquals(610, path.ltpElevationFt());
+        assertEquals(3.0, path.glidepathAngleDeg());
+        assertEquals(52, path.tchFt());
+        assertEquals(105, path.courseWidthM());
+        assertEquals(1, rnav.finalLegs().size());
+
+        ApproachProcedure ils = approaches.get(1);
+        assertNull(ils.serviceLevel());
+        assertNull(ils.finalApproachPath());
+        assertEquals(111700, ils.frequencyKhz());
+    }
 }

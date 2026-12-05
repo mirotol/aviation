@@ -256,7 +256,7 @@ class NavDataControllerTest {
                 66.64, 25.98, 2400, ApproachProcedure.AltitudeRule.AT_OR_ABOVE);
         ApproachProcedure.Leg map = new ApproachProcedure.Leg("RO361", ApproachProcedure.FixRole.MAP,
                 66.57, 25.85, null, null);
-        ApproachProcedure ils = new ApproachProcedure("EFRO", "ILS Z 21", "21", "ILS", "RO", 111700,
+        ApproachProcedure ils = new ApproachProcedure("EFRO", "ILS Z 21", "21", "ILS", "RO", 111700, null, null,
                 List.of(new ApproachProcedure.Transition("NIPAK", List.of())),
                 List.of(faf, map), List.of());
         when(navDataService.getApproaches("EFRO")).thenReturn(List.of(ils));
