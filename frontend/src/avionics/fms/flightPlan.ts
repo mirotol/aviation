@@ -268,6 +268,14 @@ export interface ActiveLegInfo {
   crossTrack: number;
 }
 
+/**
+ * The waypoint being flown to: a direct-to's destination, else the active waypoint of the route
+ * (`routeOf`, approach legs included).
+ */
+export function activeWaypoint(state: FlightPlanState): NavPoint | null {
+  return state.directTo?.target ?? routeOf(state)[state.activeIndex] ?? null;
+}
+
 export function activeLegInfo(
   state: FlightPlanState,
   position: LatLon,
@@ -275,7 +283,7 @@ export function activeLegInfo(
 ): ActiveLegInfo | null {
   const { activeIndex, directTo } = state;
   const waypoints = routeOf(state);
-  const to = directTo?.target ?? waypoints[activeIndex];
+  const to = activeWaypoint(state);
   if (!to) return null;
   const from = !directTo && activeIndex > 0 ? waypoints[activeIndex - 1] : null;
   // The course line starts at the previous waypoint, or where the direct-to was activated.

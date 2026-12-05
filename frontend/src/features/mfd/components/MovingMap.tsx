@@ -4,6 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import { useFlightData } from '../../../avionics/telemetry';
 import { useActiveWaypointIndex, useDirectTo, useRoute } from '../../../avionics/fms/flightPlan';
+import { useObsCourseLine } from '../../../avionics/hooks';
 import { useNearbyNavData } from '../../../hooks/useNearbyNavData';
 import { useDisplayScale } from '../../../hooks/useDisplayScale';
 import { flightPlanToGeoJSON } from '../../../utils/navDataUtils';
@@ -105,6 +106,7 @@ const MovingMap: React.FC<MovingMapProps> = ({
   const flightPlan = useRoute();
   const activeIndex = useActiveWaypointIndex();
   const directTo = useDirectTo();
+  const obsCourse = useObsCourseLine();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapRef>(null);
@@ -148,6 +150,8 @@ const MovingMap: React.FC<MovingMapProps> = ({
       strokeColor: getCssVar('--waypoint-stroke-color'),
       labelColor: getCssVar('--waypoint-label-color'),
       labelHalo: getCssVar('--waypoint-label-halo'),
+      /** The OBS course line beyond the waypoint (Pilot's Guide Fig. 2-26). */
+      obsExtension: '#ffffff',
     }),
     []
   );
@@ -167,12 +171,12 @@ const MovingMap: React.FC<MovingMapProps> = ({
 
   // Compute flight plan GeoJSON
   const flightPlanGeoJSON = useMemo(() => {
-    if (!snapshot || (!directTo && flightPlan.length < 2)) return null;
+    if (!snapshot || (!directTo && !obsCourse && flightPlan.length < 2)) return null;
     return flightPlanToGeoJSON(
-      { activeLegIndex: activeIndex, waypoints: flightPlan, directTo },
+      { activeLegIndex: activeIndex, waypoints: flightPlan, directTo, obsCourse },
       snapshot.position
     );
-  }, [flightPlan, activeIndex, directTo, snapshot]);
+  }, [flightPlan, activeIndex, directTo, obsCourse, snapshot]);
 
   const latitude = snapshot?.position?.latitude ?? 0;
   const longitude = snapshot?.position?.longitude ?? 0;
@@ -281,6 +285,22 @@ const MovingMap: React.FC<MovingMapProps> = ({
                   filter={['==', ['get', 'role'], 'activeLeg']}
                   layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                   paint={{ 'line-color': colors.universalMagenta, 'line-width': 5 }}
+                />
+
+                {/* GPS OBS course line: magenta into the active waypoint, white beyond it */}
+                <Layer
+                  id="fpl-obs-inbound"
+                  type="line"
+                  filter={['==', ['get', 'role'], 'obsInbound']}
+                  layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                  paint={{ 'line-color': colors.universalMagenta, 'line-width': 5 }}
+                />
+                <Layer
+                  id="fpl-obs-outbound"
+                  type="line"
+                  filter={['==', ['get', 'role'], 'obsOutbound']}
+                  layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                  paint={{ 'line-color': colors.obsExtension, 'line-width': 5 }}
                 />
 
                 {/* Future Legs */}

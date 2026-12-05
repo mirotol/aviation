@@ -24,7 +24,8 @@ import { CdiIndication, cdiIndication } from './cdi';
 import { GlideslopeIndication, glideslopeIndication } from './glideslope';
 import { GlidepathIndication, glidepathIndication, GpsCdiScale, gpsCdiScale } from './gpsApproach';
 import { BearingIndication, bearingIndication, BearingNavSignal } from './bearingPointers';
-import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
+import { activeLegInfo, ActiveLegInfo, activeWaypoint, flightPlanStore } from './fms/flightPlan';
+import { obsCourseLine, ObsCourseLine } from './fms/obsCourseLine';
 import { useFlightData } from './telemetry';
 import { TimerDirection, timerReading } from './pfd/references';
 import { DmeIndication, dmeIndication, dmeStations } from './dme';
@@ -74,6 +75,17 @@ export function useGpsCdiScale(): GpsCdiScale | null {
   return useMemo(
     () => (snapshot ? gpsCdiScale(plan, snapshot.position, snapshot.groundTrack.track) : null),
     [snapshot, plan]
+  );
+}
+
+/** The GPS OBS course line through the active waypoint, or null outside OBS mode. */
+export function useObsCourseLine(): ObsCourseLine | null {
+  const obsActive = useStore(cdi.store, (s) => s.obsActive);
+  const selectedCourse = useStore(cdi.store, (s) => s.selectedCourse);
+  const waypoint = useStore(flightPlanStore, activeWaypoint);
+  return useMemo(
+    () => obsCourseLine({ obsActive, selectedCourse }, waypoint),
+    [obsActive, selectedCourse, waypoint]
   );
 }
 
