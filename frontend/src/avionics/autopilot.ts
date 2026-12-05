@@ -59,11 +59,22 @@ import { normalize180, normalize360 } from './fms/geo';
  * - Otherwise APR does nothing more on GPS (no approach loaded) or on a VOR (VOR Approach Mode
  *   isn't modelled); like the Working Title NXi it still turns the flight director on.
  *
- * VNV, CWS, GA, BC and the yaw damper are not modelled (no VNV profiles; the Cessna NXi has no BC
+ * Go Around (GA switch, 7.2 "Go Around (GA) Modes", Table 7-1, Table 7-5, 7.4 "Disengagement"):
+ * - In the air the GA switch turns the flight director on in GA for both axes: wings level and a
+ *   constant 7° nose-up pitch. It disengages the autopilot as a manual disengagement does (the
+ *   flashing yellow AP), arms ALTS, and the autopilot may be engaged again afterwards to fly GA.
+ * - NOSE UP/DN revert to Pitch and Roll Hold, synchronised to the present attitude (the guide's
+ *   "attempts to modify the aircraft attitude"); inferred: without flashing, the pilot asked.
+ * - Inferred: GA ends Approach Mode (armed and active GS/GP with it) and cancels armed lateral
+ *   modes. Each axis leaves GA when the pilot selects another mode for it; pressing GA again
+ *   re-selects GA. The aircraft is always airborne here, so Takeoff Mode (TO) isn't modelled.
+ * - With an approach loaded, the GA switch also activates the missed approach (cockpit.ts).
+ *
+ * VNV, CWS, BC and the yaw damper are not modelled (no VNV profiles; the Cessna NXi has no BC
  * key; the 172S has no yaw damper).
  */
 export type NavMode = 'GPS' | 'VOR' | 'LOC';
-export type LateralMode = 'ROL' | 'HDG' | NavMode;
+export type LateralMode = 'ROL' | 'HDG' | NavMode | 'GA';
 
 export const isNavMode = (mode: LateralMode | null): mode is NavMode =>
   mode === 'GPS' || mode === 'VOR' || mode === 'LOC';
@@ -101,7 +112,7 @@ export interface GlidepathDeviation {
   capturable: boolean;
 }
 
-export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT' | 'GS' | 'GP';
+export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT' | 'GS' | 'GP' | 'GA';
 
 export interface AutopilotState {
   selectedHeading: number;
@@ -172,6 +183,8 @@ export const VS_STEP_FPM = 100;
 export const FLC_LIMITS = { min: 60, max: 163 } as const;
 export const FLC_STEP_KT = 1;
 export const MAX_ROLL_DEG = 22;
+/** Go Around's constant pitch, degrees nose up (Table 7-5, Reference Range). */
+export const GA_PITCH_DEG = 7;
 /** Below this bank, ROL rolls the wings level (Table 7-4). */
 export const ROL_WINGS_LEVEL_BELOW_DEG = 6;
 /** ALTS hands over to ALT within this many feet of the selected altitude (Working Title). */
@@ -270,9 +283,13 @@ export const airspeedReference = (ias: number) =>
 
 export const altitudeReference = (altitude: number) => Math.round(altitude / 10) * 10;
 
-/** Whether ALTS (selected altitude capture) is armed: with PIT, VS or FLC active. */
+/** Whether ALTS (selected altitude capture) is armed: with PIT, VS, FLC or GA active. */
 export const altsArmed = (s: AutopilotState) =>
-  s.fdActive && (s.verticalMode === 'PIT' || s.verticalMode === 'VS' || s.verticalMode === 'FLC');
+  s.fdActive &&
+  (s.verticalMode === 'PIT' ||
+    s.verticalMode === 'VS' ||
+    s.verticalMode === 'FLC' ||
+    s.verticalMode === 'GA');
 
 const VERTICAL_KEYS: Partial<Record<KeyId, 'ALT' | 'VS' | 'FLC'>> = {
   AFCS_ALT: 'ALT',
@@ -309,19 +326,42 @@ export function createAutopilot(deps: AutopilotDeps) {
     });
   };
 
+  /** A manual disengagement (AP key, GA switch): the AP flashes yellow for 5 s (7.4). */
+  const disengage = (): Partial<AutopilotState> => ({
+    apEngaged: false,
+    apDisconnectUntil: now() + AP_DISCONNECT_FLASH_MS,
+    manualPitch: deps.aircraft()?.pitch ?? null,
+    manualBank: 0,
+  });
+
   const pressAp = () => {
     const s = store.get();
     if (s.apEngaged) {
-      store.set({
-        apEngaged: false,
-        apDisconnectUntil: now() + AP_DISCONNECT_FLASH_MS,
-        manualPitch: deps.aircraft()?.pitch ?? null,
-        manualBank: 0,
-      });
+      store.set(disengage());
       return;
     }
     ensureFlightDirector();
     store.set({ apEngaged: true, apDisconnectUntil: 0 });
+  };
+
+  /**
+   * The GA switch: the flight director in Go Around, wings level at 7° nose up, with ALTS armed
+   * and the autopilot disengaged (7.2 "Go Around (GA) Modes").
+   */
+  const goAround = () => {
+    const s = store.get();
+    store.set({
+      ...(s.apEngaged ? disengage() : {}),
+      fdActive: true,
+      lateralMode: 'GA',
+      lateralArmed: null,
+      rollReference: 0,
+      verticalMode: 'GA',
+      pitchReference: GA_PITCH_DEG,
+      ...noApproach,
+      lateralFlashUntil: 0,
+      verticalFlashUntil: 0,
+    });
   };
 
   const pressFd = () => {
@@ -499,6 +539,16 @@ export function createAutopilot(deps: AutopilotDeps) {
   const pressNose = (dir: 1 | -1) => {
     const s = store.get();
     if (!s.fdActive) return;
+    if (s.verticalMode === 'GA' || s.lateralMode === 'GA') {
+      // Changing the attitude in Go Around reverts to Pitch and Roll Hold (7.2).
+      const a = deps.aircraft();
+      store.set({
+        ...defaultVertical(a),
+        ...(s.lateralMode === 'GA' ? defaultLateral(a) : {}),
+        verticalFlashUntil: 0,
+      });
+      return;
+    }
     switch (s.verticalMode) {
       case 'PIT':
         store.set({
@@ -694,6 +744,7 @@ export function createAutopilot(deps: AutopilotDeps) {
     handle,
     update,
     nudgeManualAttitude,
+    goAround,
     navSourceChanged,
     navStationChanged,
     revertToRollHold,
@@ -829,7 +880,7 @@ export function commandedTargets(
   }
 
   const lateral: Partial<AutopilotTargets> =
-    state.lateralMode === 'ROL'
+    state.lateralMode === 'ROL' || state.lateralMode === 'GA'
       ? { bank: state.rollReference }
       : isNavMode(state.lateralMode) && navHeading !== null
         ? { heading: navHeading }
@@ -838,6 +889,7 @@ export function commandedTargets(
   const vertical: Partial<AutopilotTargets> = (() => {
     switch (state.verticalMode) {
       case 'PIT':
+      case 'GA':
         return { vertical: 'PITCH', pitch: state.pitchReference };
       case 'VS':
         return { vertical: 'VERTICAL_SPEED', verticalSpeed: state.verticalSpeedReference };
@@ -932,6 +984,7 @@ function verticalReferenceText(s: AutopilotState): string | null {
     case 'PIT':
     case 'GS':
     case 'GP':
+    case 'GA':
       return null;
   }
 }
@@ -973,7 +1026,7 @@ export function flightDirectorCommand(
   const headingTarget =
     isNavMode(s.lateralMode) && navHeading !== null ? navHeading : s.selectedHeading;
   const roll =
-    s.lateralMode === 'ROL'
+    s.lateralMode === 'ROL' || s.lateralMode === 'GA'
       ? s.rollReference
       : clamp(
           normalize180(headingTarget - a.heading) * FD_BANK_PER_DEG,
@@ -990,6 +1043,7 @@ export function flightDirectorCommand(
   const pitch = (() => {
     switch (s.verticalMode) {
       case 'PIT':
+      case 'GA':
         return s.pitchReference;
       case 'VS':
         return pitchFor(s.verticalSpeedReference);

@@ -7,6 +7,7 @@ import {
   commandedTargets,
   createAutopilot,
   flightDirectorCommand,
+  GA_PITCH_DEG,
   GlideslopeDeviation,
   glideslopeVerticalSpeed,
   GlidepathDeviation,
@@ -783,5 +784,89 @@ describe('GPS Approach Mode and Glidepath Mode (APR, 7.3)', () => {
       vertical: 'VERTICAL_SPEED',
       verticalSpeed: -480,
     });
+  });
+});
+
+describe('Go Around (GA switch, 7.2)', () => {
+  it('disengages the autopilot and flies wings level at 7° nose up with ALTS armed', () => {
+    const { ap, env, press, state, annunciation } = setup({ ...LEVEL, pitch: -3, roll: 4 }, 0);
+    env.gpsApproach = { hasGlidepath: true };
+    press('APR');
+    press('AP');
+    ap.store.set({ verticalMode: 'GP', glidepathArmed: false });
+    expect(state()).toMatchObject({ apEngaged: true, approach: true, lateralMode: 'GPS' });
+
+    ap.goAround();
+    expect(state()).toMatchObject({
+      apEngaged: false,
+      apDisconnectUntil: env.now + AP_DISCONNECT_FLASH_MS,
+      fdActive: true,
+      lateralMode: 'GA',
+      verticalMode: 'GA',
+      pitchReference: GA_PITCH_DEG,
+      rollReference: 0,
+      approach: false,
+      glidepathArmed: false,
+      lateralArmed: null,
+    });
+    // The hand-flown aircraft holds its attitude until the pilot follows the Command Bars.
+    expect(state().manualPitch).toBe(-3);
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'GA',
+      verticalActive: 'GA',
+      verticalArmed: 'ALTS',
+      verticalReference: null,
+      autopilot: 'disconnected',
+      lateralFlashing: false,
+      verticalFlashing: false,
+    });
+    const aircraft = env.aircraft ?? LEVEL;
+    expect(flightDirectorCommand(state(), aircraft, null)).toEqual({
+      pitch: GA_PITCH_DEG,
+      roll: 0,
+    });
+  });
+
+  it('turns the flight director on, and the autopilot may fly GA once engaged again', () => {
+    const { ap, press, state } = setup();
+    ap.goAround();
+    expect(state()).toMatchObject({ fdActive: true, apEngaged: false, apDisconnectUntil: 0 });
+    press('AP');
+    expect(state()).toMatchObject({ apEngaged: true, lateralMode: 'GA', verticalMode: 'GA' });
+    expect(commandedTargets(state(), null, LEVEL)).toMatchObject({
+      bank: 0,
+      vertical: 'PITCH',
+      pitch: GA_PITCH_DEG,
+    });
+  });
+
+  it('reverts to Pitch and Roll Hold on NOSE UP or NOSE DN', () => {
+    const { ap, fly, press, state } = setup();
+    ap.goAround();
+    fly({ pitch: 6.2, roll: 8 });
+    press('NOSE_UP');
+    expect(state()).toMatchObject({
+      lateralMode: 'ROL',
+      rollReference: 8,
+      verticalMode: 'PIT',
+      pitchReference: 6,
+    });
+  });
+
+  it('leaves GA one axis at a time as the pilot selects other modes', () => {
+    const { ap, press, state } = setup();
+    ap.goAround();
+    press('AFCS_HDG');
+    expect(state()).toMatchObject({ lateralMode: 'HDG', verticalMode: 'GA' });
+    press('VS');
+    expect(state()).toMatchObject({ lateralMode: 'HDG', verticalMode: 'VS' });
+  });
+
+  it('captures the selected altitude from the climb', () => {
+    const { ap, fly, state } = setup({ ...LEVEL, altitude: 1500 });
+    ap.store.set({ selectedAltitude: 3000 });
+    ap.goAround();
+    fly({ altitude: 2900, verticalSpeed: 700 });
+    expect(state().verticalMode).toBe('ALTS');
   });
 });

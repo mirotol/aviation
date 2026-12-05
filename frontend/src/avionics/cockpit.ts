@@ -34,7 +34,9 @@ import {
   loadApproach,
   routeOf,
   sequenceActiveWaypoint,
+  suspendedAtMissedApproachPoint,
 } from './fms/flightPlan';
+import { createStore } from './core/store';
 import { isLocalizerApproach, legIndexOf, LoadedApproach } from './fms/approach';
 import {
   glidepathDeviation,
@@ -126,12 +128,19 @@ export const references = createReferences();
 export const pfdMap = createPfdMap();
 /** Wind drift as GPS measures it, so GPS mode can hold a ground track. */
 const drift = createDriftFilter();
+/**
+ * Automatic sequencing suspended at the missed approach point (SUSP on the HSI and the softkey,
+ * 2.1 "OBS Mode"), updated with each snapshot.
+ */
+export const sequencingStore = createStore({ suspendedAtMap: false });
 export const pfd = createPfd(routers.PFD, {
   standardBaro: airData.setStandardBaro,
   toggleObs: cdi.toggleObs,
   cycleCdi: () => cycleCdiSource(),
   cycleBearing: bearingPointers.cycle,
   obsActive: () => cdi.store.get().obsActive,
+  suspendedAtMap: () => sequencingStore.get().suspendedAtMap,
+  resumeSequencing: () => procedures.activateMissedApproach(),
   toggleSvtTerrain: svt.toggleTerrain,
   svtTerrainOn: () => svt.store.get().terrain,
   setMapLayout: pfdMap.setLayout,
@@ -266,6 +275,20 @@ function cycleCdiSource() {
   autopilot.navSourceChanged();
 }
 
+/**
+ * The GA switch above the throttle (7.1 "AFCS Controls"): Go Around on the flight director, the
+ * autopilot disengaged. With an approach in the flight plan it also activates the missed approach,
+ * when the selected navigation source is GPS, or a NAV radio with a valid frequency tuned.
+ * Inferred: valid means the radio receives a station, and the approach must be active, as for
+ * Activate Missed Approach on the PROC key.
+ */
+export function goAround() {
+  autopilot.goAround();
+  const index = navIndexOf(cdi.store.get().source);
+  const validSource = index === null || navReceiver.store.get().received[index] !== null;
+  if (validSource) procedures.activateMissedApproach();
+}
+
 export const softkeySystems = { PFD: pfd.softkeys, MFD: mfd.softkeys } as const;
 
 /** Entry point for every bezel knob, key and softkey, and the audio panel's keys. */
@@ -372,7 +395,13 @@ export const procedures = {
     }
     locSwitchDoneFor = approach;
   },
+  /**
+   * Activate Missed Approach (PROC, the SUSP softkey or the GA switch): sequences to the missed
+   * approach (5.8). Inferred: OBS mode ends, as with the other activations.
+   */
   activateMissedApproach() {
+    if (!approachActive(flightPlanStore.get())) return;
+    cdi.cancelObs();
     flightPlanStore.set(activateMissedApproach);
   },
   approachLoaded: () => flightPlanStore.get().approach !== null,
@@ -557,7 +586,8 @@ function currentGlidepath() {
     position: snapshot.position,
     altitudeFt: snapshot.altitude.altitude,
     cdiDots: currentCdi().dots,
-    suspended: obsActive, // OBS suspends sequencing (SUSP)
+    // OBS, or crossing the MAP, suspends sequencing
+    suspended: obsActive || sequencingStore.get().suspendedAtMap,
   });
 }
 
@@ -707,6 +737,12 @@ function onTelemetry() {
     }
   }
   checkLocSwitch();
+  const suspendedAtMap =
+    !cdi.store.get().obsActive &&
+    suspendedAtMissedApproachPoint(flightPlanStore.get(), snapshot.position);
+  if (suspendedAtMap !== sequencingStore.get().suspendedAtMap) {
+    sequencingStore.set({ suspendedAtMap });
+  }
 
   // Past the final waypoint GPS keeps tracking the last leg's course: sequencing simply stops,
   // as in the Working Title NXi (LNavComputer suspends on the last leg).
@@ -725,6 +761,7 @@ airData.store.subscribe(() => {
   }
 });
 svt.store.subscribe(() => pfd.softkeys.refresh()); // Terrain softkey annunciator
+sequencingStore.subscribe(() => pfd.softkeys.refresh()); // OBS ↔ SUSP softkey
 cdi.store.subscribe(() => {
   pfd.softkeys.refresh(); // OBS softkey annunciator
   syncAutopilot();

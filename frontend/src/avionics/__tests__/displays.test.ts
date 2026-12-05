@@ -142,6 +142,36 @@ describe('PFD', () => {
     expect(obsKey()).toMatchObject({ label: 'OBS', on: true });
   });
 
+  it('OBS becomes SUSP, lit, past the missed approach point, and SUSP resumes sequencing', () => {
+    const router = new InputRouter();
+    let suspended = true;
+    let obs = false;
+    const resumeSequencing = jest.fn(() => {
+      suspended = false;
+    });
+    const toggleObs = jest.fn();
+    const pfd = createPfd(router, {
+      toggleObs,
+      obsActive: () => obs,
+      suspendedAtMap: () => suspended,
+      resumeSequencing,
+    });
+    const slot4 = () => pfd.softkeys.store.get().visible[4];
+
+    expect(slot4()).toMatchObject({ label: 'SUSP', on: true });
+    router.dispatch({ type: 'softkey', display: 'PFD', index: 4 });
+    expect(resumeSequencing).toHaveBeenCalledTimes(1);
+    expect(toggleObs).not.toHaveBeenCalled();
+    pfd.softkeys.refresh();
+    expect(slot4()).toMatchObject({ label: 'OBS', on: false });
+
+    // OBS mode keeps its own key, even past the MAP.
+    suspended = true;
+    obs = true;
+    pfd.softkeys.refresh();
+    expect(slot4()).toMatchObject({ label: 'OBS', on: true });
+  });
+
   it('CDI (slot 5) cycles the navigation source', () => {
     const router = new InputRouter();
     const cycleCdi = jest.fn();

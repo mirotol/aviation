@@ -1,6 +1,6 @@
 import { createStore, useStore } from '../core/store';
 import { NavPoint } from '../../providers/WebSocketContext';
-import { bearingDeg, crossTrackNm, distanceNm, LatLon } from './geo';
+import { bearingDeg, crossTrackNm, distanceNm, LatLon, normalize180 } from './geo';
 import { ApproachLeg, legIndexOf, LoadedApproach, missedIndexOf } from './approach';
 
 /**
@@ -232,8 +232,9 @@ export function cancelDirectTo() {
  * one. Returns the (possibly unchanged) active index.
  *
  * Sequencing stops at the missed approach point: the missed approach is flown only once it is
- * activated (5.8 "Missed Approach": the PROC key, SUSP or the go-around button). Until then GPS
- * keeps the final approach course, as past the last waypoint of a plan.
+ * activated (5.8 "Missed Approach": the PROC key, the SUSP softkey or the GA switch). Until then
+ * GPS keeps the final approach course, as past the last waypoint of a plan; once the MAP is
+ * crossed, SUSP is annunciated (`suspendedAtMissedApproachPoint`).
  */
 export function sequenceActiveWaypoint(state: FlightPlanState, position: LatLon): number {
   const { activeIndex, directTo } = state;
@@ -247,6 +248,20 @@ export function sequenceActiveWaypoint(state: FlightPlanState, position: LatLon)
     return activeIndex + 1;
   }
   return activeIndex;
+}
+
+/**
+ * Whether automatic sequencing is suspended at the missed approach point: the MAP is the active
+ * waypoint and the aircraft has crossed it (2.1 "OBS Mode": as the aircraft crosses the MAP,
+ * approach sequencing is suspended and SUSP is annunciated). Crossed means past the line through
+ * the MAP square to the final course, the GPS TO/FROM boundary (inferred: the guide doesn't define
+ * the crossing). The missed approach resumes it (5.8 "Missed Approach").
+ */
+export function suspendedAtMissedApproachPoint(state: FlightPlanState, position: LatLon): boolean {
+  if (activeApproachLeg(state)?.role !== 'MAP') return false;
+  const leg = activeLegInfo(state, position, 0);
+  if (!leg || (!leg.from && !leg.direct)) return false;
+  return Math.abs(normalize180(leg.bearing - leg.dtk)) > 90;
 }
 
 /** Navigation data for the leg to the active waypoint. */
