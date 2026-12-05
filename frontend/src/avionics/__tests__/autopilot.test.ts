@@ -9,6 +9,8 @@ import {
   flightDirectorCommand,
   GlideslopeDeviation,
   glideslopeVerticalSpeed,
+  GlidepathDeviation,
+  glidepathVerticalSpeed,
   INITIAL_AUTOPILOT,
   rollHoldReference,
   targetsDiffer,
@@ -39,6 +41,9 @@ function setup(aircraft: AircraftState | null = { ...LEVEL }, crossTrack: number
     /** With LOC as the source: the localizer received. */
     localizer: undefined as { course: number; hasGlideslope: boolean } | undefined,
     glideslope: null as GlideslopeDeviation | null,
+    /** A GPS approach loaded in the active flight plan, for APR with GPS the source. */
+    gpsApproach: null as { hasGlidepath: boolean } | null,
+    glidepath: null as GlidepathDeviation | null,
     now: 1_000,
   };
   const ap = createAutopilot({
@@ -48,6 +53,8 @@ function setup(aircraft: AircraftState | null = { ...LEVEL }, crossTrack: number
         ? null
         : { mode: env.navMode, dots: env.crossTrack, localizer: env.localizer },
     glideslope: () => env.glideslope,
+    gpsApproach: () => env.gpsApproach,
+    glidepath: () => env.glidepath,
     now: () => env.now,
   });
   const press = (key: KeyId, display: 'PFD' | 'MFD' = 'MFD') =>
@@ -675,5 +682,106 @@ describe('command bars', () => {
     expect(flightDirectorCommand(flc, LEVEL, null)!.pitch).toBeGreaterThan(LEVEL.pitch);
     const fast = { ...flc, airspeedReference: 120 };
     expect(flightDirectorCommand(fast, LEVEL, null)!.pitch).toBeLessThan(LEVEL.pitch);
+  });
+});
+
+describe('GPS Approach Mode and Glidepath Mode (APR, 7.3)', () => {
+  const onPath = (deviationFt: number, capturable = true): GlidepathDeviation => ({
+    deviationFt,
+    angleDeg: 3,
+    capturable,
+  });
+
+  it('arms GPS and GP beyond one dot, and captures GPS within one dot', () => {
+    const { env, press, fly, state, annunciation } = setup({ ...LEVEL }, 1.5);
+    env.gpsApproach = { hasGlidepath: true };
+    press('APR');
+    expect(state()).toMatchObject({ lateralArmed: 'GPS', approach: true, glidepathArmed: true });
+    expect(annunciation()).toMatchObject({ lateralArmed: 'GPS', verticalApproachArmed: 'GP' });
+    env.crossTrack = 0.5;
+    fly({});
+    expect(state()).toMatchObject({ lateralMode: 'GPS', lateralArmed: null, approach: true });
+  });
+
+  it('captures GPS at once within a dot, and arms no GP without a glidepath', () => {
+    const { env, press, state } = setup({ ...LEVEL }, 0.2);
+    env.gpsApproach = { hasGlidepath: false };
+    press('APR');
+    expect(state()).toMatchObject({ lateralMode: 'GPS', approach: true, glidepathArmed: false });
+  });
+
+  it('only turns the flight director on without a GPS approach loaded', () => {
+    const { press, state } = setup({ ...LEVEL }, 0.2);
+    press('APR');
+    expect(state()).toMatchObject({ fdActive: true, approach: false, lateralMode: 'ROL' });
+  });
+
+  it('captures GP between 15 ft above and 100 ft below the path, once capturable', () => {
+    const { env, press, fly, state } = setup({ ...LEVEL }, 0.1);
+    env.gpsApproach = { hasGlidepath: true };
+    press('APR');
+    env.glidepath = onPath(50, false); // before the FAF
+    fly({});
+    expect(state().verticalMode).not.toBe('GP');
+    env.glidepath = onPath(150); // path too far above
+    fly({});
+    expect(state().verticalMode).not.toBe('GP');
+    env.glidepath = onPath(-20); // aircraft too far above the path
+    fly({});
+    expect(state().verticalMode).not.toBe('GP');
+    env.glidepath = onPath(80);
+    fly({});
+    expect(state()).toMatchObject({ verticalMode: 'GP', glidepathArmed: false });
+    expect(state().verticalFlashUntil).toBe(env.now + TRANSITION_FLASH_MS);
+  });
+
+  it('reverts GP to PIT when the glidepath goes invalid, and arms no ALTS in GP', () => {
+    const { env, press, fly, state, annunciation } = setup({ ...LEVEL, altitude: 2500 }, 0.1);
+    env.gpsApproach = { hasGlidepath: true };
+    press('APR');
+    env.glidepath = onPath(0);
+    fly({});
+    expect(state().verticalMode).toBe('GP');
+    expect(annunciation().verticalArmed).toBeNull();
+    env.glidepath = null;
+    fly({});
+    expect(state().verticalMode).toBe('PIT');
+  });
+
+  it('ends the GPS approach with HDG, and APR again deselects it to ROL', () => {
+    const { env, press, fly, state } = setup({ ...LEVEL }, 0.1);
+    env.gpsApproach = { hasGlidepath: true };
+    press('APR');
+    env.glidepath = onPath(0);
+    fly({});
+    press('AFCS_HDG');
+    expect(state()).toMatchObject({ lateralMode: 'HDG', approach: false });
+    expect(state().verticalMode).not.toBe('GP');
+
+    press('APR');
+    expect(state()).toMatchObject({ lateralMode: 'GPS', approach: true });
+    press('APR');
+    expect(state()).toMatchObject({ lateralMode: 'ROL', approach: false, glidepathArmed: false });
+  });
+
+  it('flies the path angle on the path, level 100 ft below it, steeper above it', () => {
+    // 90 kt over the ground on a 3° path: about 480 fpm down.
+    expect(glidepathVerticalSpeed(onPath(0), 90)).toBe(-480);
+    expect(glidepathVerticalSpeed(onPath(100), 90)).toBe(0);
+    expect(glidepathVerticalSpeed(onPath(150), 90)).toBe(0); // never climbs to the path
+    expect(glidepathVerticalSpeed(onPath(-50), 90)).toBeLessThan(-480);
+  });
+
+  it('commands the approach vertical speed in GP', () => {
+    const s = {
+      ...INITIAL_AUTOPILOT,
+      apEngaged: true,
+      fdActive: true,
+      verticalMode: 'GP' as const,
+    };
+    expect(commandedTargets(s, null, LEVEL, -480)).toMatchObject({
+      vertical: 'VERTICAL_SPEED',
+      verticalSpeed: -480,
+    });
   });
 });

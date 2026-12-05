@@ -22,6 +22,7 @@ import {
 } from './cockpit';
 import { CdiIndication, cdiIndication } from './cdi';
 import { GlideslopeIndication, glideslopeIndication } from './glideslope';
+import { GlidepathIndication, glidepathIndication, GpsCdiScale, gpsCdiScale } from './gpsApproach';
 import { BearingIndication, bearingIndication, BearingNavSignal } from './bearingPointers';
 import { activeLegInfo, ActiveLegInfo, flightPlanStore } from './fms/flightPlan';
 import { useFlightData } from './telemetry';
@@ -66,16 +67,51 @@ export function useActiveLeg(): ActiveLegInfo | null {
   );
 }
 
+/** The flight phase and GPS CDI scale (gpsApproach.ts), for the HSI's annunciation. */
+export function useGpsCdiScale(): GpsCdiScale | null {
+  const snapshot = useFlightData();
+  const plan = useStore(flightPlanStore, (s) => s);
+  return useMemo(
+    () => (snapshot ? gpsCdiScale(plan, snapshot.position, snapshot.groundTrack.track) : null),
+    [snapshot, plan]
+  );
+}
+
 /** What the HSI's CDI shows, from the source the CDI softkey selected. */
 export function useCdiIndication(): CdiIndication {
   const snapshot = useFlightData();
   const leg = useActiveLeg();
+  const scale = useGpsCdiScale();
   const cdiState = useStore(cdi.store, (s) => s);
   const radios = useStore(navRadios.store, (s) => s);
   const receiver = useStore(navReceiver.store, (s) => s);
   return useMemo(
-    () => cdiIndication(cdiState, leg, snapshot?.position ?? null, navSignals(radios, receiver)),
-    [cdiState, leg, snapshot, radios, receiver]
+    () =>
+      cdiIndication(
+        cdiState,
+        leg,
+        snapshot?.position ?? null,
+        navSignals(radios, receiver),
+        scale?.fullScaleNm
+      ),
+    [cdiState, leg, snapshot, radios, receiver, scale]
+  );
+}
+
+/** What the Glidepath Indicator shows, or null while it isn't shown. */
+export function useGlidepathIndication(): GlidepathIndication | null {
+  const snapshot = useFlightData();
+  const plan = useStore(flightPlanStore, (s) => s);
+  const gpsSource = useStore(cdi.store, (s) => s.source === 'GPS');
+  return useMemo(
+    () =>
+      glidepathIndication({
+        plan,
+        gpsSource,
+        position: snapshot?.position ?? null,
+        altitudeFt: snapshot?.altitude.altitude ?? 0,
+      }),
+    [plan, gpsSource, snapshot]
   );
 }
 

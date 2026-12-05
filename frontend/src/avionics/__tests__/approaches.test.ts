@@ -56,6 +56,8 @@ const EFRO_ILS: ApproachProcedure = {
   type: 'ILS',
   localizerIdent: 'RO',
   frequencyKhz: 111_700,
+  serviceLevel: null,
+  finalApproachPath: null,
   transitions: [
     { name: 'NIPAK', legs: [NIPAK] },
     {

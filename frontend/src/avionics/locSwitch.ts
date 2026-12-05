@@ -21,8 +21,8 @@ import { CdiSource, NavSignal } from './cdi';
  * - "Moving toward" the FAF is a ground track within 90° of the bearing to it.
  * - The valid localizer is the approach's own frequency, active on a NAV radio that receives it;
  *   NAV1 first if both do.
- * - Full scale is the GPS CDI's current two dots. CDI scaling by flight phase (terminal 1.0 NM,
- *   approach 0.3 NM) isn't modelled, so it is the en-route 2 NM.
+ * - Full scale is the GPS CDI's current two dots, at its flight-phase scale (gpsApproach.ts): on a
+ *   LOC/ILS approach that is the terminal 1.0 NM, since its final course is flown on LOC.
  * - It switches once per approach activation, so a pilot who selects GPS again keeps it.
  */
 export const LOC_SWITCH_MAX_FAF_NM = 15;

@@ -42,7 +42,21 @@ import { normalize180, normalize360 } from './fms/geo';
  * - GPS Navigation Mode reverts to ROL when the FAF is crossed after the automatic GPS→LOC
  *   switch, and Approach Mode when Vector-to-Final is activated (`revertToRollHold`, called from
  *   cockpit.ts).
- * - Otherwise APR does nothing more on GPS (no GPS approaches) or on a VOR (VOR Approach Mode
+ * - GPS Approach Mode ("Selecting GPS Approach Mode"): with GPS the selected source and a GPS
+ *   approach loaded in the active flight plan (the active waypoint on the plan, not an off-route
+ *   direct-to), APR arms GPS beyond one dot and captures it within one dot, like NAV; it is
+ *   annunciated GPS, as GPS Navigation Mode is. Glidepath Mode is armed with it (white GP) when the
+ *   approach has vertical guidance (LPV, L/VNAV, LNAV+V).
+ * - GP captures once the active waypoint is the FAF or later, the vertical deviation is valid, the
+ *   CDI is within full scale and sequencing isn't suspended (7.3 "Glidepath Mode"), with the
+ *   aircraft between 15 ft above and 100 ft below the glidepath (Working Title's APGPDirector).
+ *   It flies the path angle, flattening towards level flight as the path rises above the
+ *   aircraft and steepening as it falls below, so it never climbs to meet it (see
+ *   `glidepathVerticalSpeed`). It ends, reverting to PIT, when GPS is no longer the active lateral
+ *   mode or the deviation is invalid (missed approach, past the threshold).
+ * - Like GS, GP doesn't arm ALTS: an LNAV approach flown in GP doesn't level off at the MDA
+ *   (7.3, warning).
+ * - Otherwise APR does nothing more on GPS (no approach loaded) or on a VOR (VOR Approach Mode
  *   isn't modelled); like the Working Title NXi it still turns the flight director on.
  *
  * VNV, CWS, GA, BC and the yaw damper are not modelled (no VNV profiles; the Cessna NXi has no BC
@@ -71,7 +85,23 @@ export interface GlideslopeDeviation {
   heightFt: number;
 }
 
-export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT' | 'GS';
+/**
+ * The aircraft against the glidepath of a GPS approach (see `glidepathGeometry` in
+ * gpsApproach.ts), as GP mode needs it.
+ */
+export interface GlidepathDeviation {
+  /** Height of the glidepath above the aircraft, feet: + below the path. */
+  deviationFt: number;
+  /** The glidepath angle, degrees. */
+  angleDeg: number;
+  /**
+   * Whether GP may capture now: the active waypoint is the FAF or later, the CDI is within full
+   * scale and sequencing isn't suspended (7.3 "Glidepath Mode").
+   */
+  capturable: boolean;
+}
+
+export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT' | 'GS' | 'GP';
 
 export interface AutopilotState {
   selectedHeading: number;
@@ -83,11 +113,13 @@ export interface AutopilotState {
   lateralMode: LateralMode;
   /** NAV armed (white): NAV was pressed with the CDI more than a dot off course. */
   lateralArmed: NavMode | null;
-  /** Approach Mode: the armed or active LOC came from the APR key. */
+  /** Approach Mode: the armed or active LOC, or GPS on a GPS approach, came from the APR key. */
   approach: boolean;
   verticalMode: VerticalMode;
   /** Glideslope Mode armed (white GS), with LOC Approach Mode. */
   glideslopeArmed: boolean;
+  /** Glidepath Mode armed (white GP), with GPS Approach Mode. */
+  glidepathArmed: boolean;
 
   /** ROL: bank held, degrees right positive. */
   rollReference: number;
@@ -150,6 +182,12 @@ export const NAV_CAPTURE_DOTS = 1;
 export const LOC_CAPTURE_MAX_HEADING_DEG = 105;
 /** GS captures within this angle of the glide path (Working Title's APGSDirector). */
 export const GS_CAPTURE_DEG = 0.1;
+/**
+ * GP captures with the glidepath between this far below (deviation +) and above (-) the aircraft,
+ * feet (Working Title's APGPDirector).
+ */
+export const GP_CAPTURE_BELOW_FT = 100;
+export const GP_CAPTURE_ABOVE_FT = -15;
 /** GS closes the angle error at this rate at full scale, less in proportion nearer the path. */
 const GS_CLOSURE_DEG_S = 0.1;
 const GS_FULL_SCALE_DEG = 0.7;
@@ -172,6 +210,7 @@ export const INITIAL_AUTOPILOT: AutopilotState = {
   approach: false,
   verticalMode: 'PIT',
   glideslopeArmed: false,
+  glidepathArmed: false,
   rollReference: 0,
   pitchReference: 0,
   altitudeReference: 3000,
@@ -200,6 +239,14 @@ export interface AutopilotDeps {
    * received; null otherwise. With GPS the source, APR arms LOC and GS for it.
    */
   approachLocalizer?(): { course: number; hasGlideslope: boolean } | null;
+  /**
+   * The GPS approach in the active flight plan, when the active waypoint is on the plan; null
+   * otherwise. With GPS the source, APR arms GPS Approach Mode for it, and GP if it has a
+   * glidepath.
+   */
+  gpsApproach?(): { hasGlidepath: boolean } | null;
+  /** The aircraft against the GPS approach's glidepath, or null while it isn't valid. */
+  glidepath?(): GlidepathDeviation | null;
   /** Clock for the flashing annunciations; defaults to Date.now. */
   now?(): number;
 }
@@ -254,8 +301,7 @@ export function createAutopilot(deps: AutopilotDeps) {
     store.set({
       fdActive: true,
       lateralArmed: null,
-      approach: false,
-      glideslopeArmed: false,
+      ...noApproach,
       lateralFlashUntil: 0,
       verticalFlashUntil: 0,
       ...defaultLateral(a),
@@ -293,11 +339,11 @@ export function createAutopilot(deps: AutopilotDeps) {
     }
     ensureFlightDirector();
     // An armed NAV mode stays armed: HDG is how the pilot sets up the intercept. An active LOC
-    // approach ends, and an active GS with it.
-    const endsApproach = s.approach && s.lateralMode === 'LOC';
+    // or GPS approach ends, and an active GS or GP with it.
+    const endsApproach = s.approach && approachLateralActive(s);
     store.set({
       lateralMode: 'HDG',
-      ...(endsApproach ? { ...noApproach, ...glideslopeEnded(s) } : {}),
+      ...(endsApproach ? { ...noApproach, ...verticalApproachEnded(s) } : {}),
     });
   };
 
@@ -330,26 +376,27 @@ export function createAutopilot(deps: AutopilotDeps) {
     }
   };
 
-  /** GS ends: active it reverts to PIT, armed it is cancelled. */
-  const glideslopeEnded = (s: AutopilotState): Partial<AutopilotState> =>
-    s.verticalMode === 'GS'
-      ? { ...defaultVertical(deps.aircraft()), glideslopeArmed: false }
-      : { glideslopeArmed: false };
+  /** GS or GP ends: active it reverts to PIT, armed it is cancelled. */
+  const verticalApproachEnded = (s: AutopilotState): Partial<AutopilotState> =>
+    s.verticalMode === 'GS' || s.verticalMode === 'GP'
+      ? { ...defaultVertical(deps.aircraft()), ...noApproach }
+      : { glideslopeArmed: false, glidepathArmed: false };
 
-  /** APR or NAV deselects the approach: LOC and GS, armed or active. */
+  /** APR or NAV deselects the approach: LOC and GS, or GPS and GP, armed or active. */
   const cancelApproach = () => {
     const s = store.get();
     store.set({
       ...noApproach,
-      ...glideslopeEnded(s),
-      ...(s.lateralMode === 'LOC' ? defaultLateral(deps.aircraft()) : {}),
+      ...verticalApproachEnded(s),
+      ...(approachLateralActive(s) ? defaultLateral(deps.aircraft()) : {}),
       lateralArmed: null,
     });
   };
 
   /**
-   * APR key: arms or captures LOC Approach Mode with Glideslope Mode armed (7.3), or deselects
-   * the approach. On GPS or a VOR it only turns the flight director on.
+   * APR key: arms or captures LOC Approach Mode with Glideslope Mode armed, or GPS Approach Mode
+   * with Glidepath Mode armed (7.3), or deselects the approach. With nothing to fly (GPS without
+   * an approach, or a VOR) it only turns the flight director on.
    */
   const pressApr = () => {
     const s = store.get();
@@ -359,6 +406,16 @@ export function createAutopilot(deps: AutopilotDeps) {
     }
     ensureFlightDirector();
     const deviation = deps.navDeviation();
+    const gpsApproach = deviation?.mode === 'GPS' ? deps.gpsApproach?.() : null;
+    if (deviation && gpsApproach) {
+      const glidepathArmed = gpsApproach.hasGlidepath;
+      if (store.get().lateralMode === 'GPS' || capturable(deviation, deps.aircraft())) {
+        store.set({ lateralMode: 'GPS', lateralArmed: null, approach: true, glidepathArmed });
+      } else {
+        store.set({ lateralArmed: 'GPS', approach: true, glidepathArmed });
+      }
+      return;
+    }
     const approachLocalizer = deviation?.mode === 'GPS' ? deps.approachLocalizer?.() : null;
     if (approachLocalizer) {
       // GPS steers on; LOC and GS wait for the CDI to switch to LOC.
@@ -394,8 +451,8 @@ export function createAutopilot(deps: AutopilotDeps) {
     // An armed mode belonged to the old source (inferred: the guide lists only the active case).
     if (isNavMode(s.lateralMode)) revertToRoll(null);
     else if (s.lateralArmed) store.set({ lateralArmed: null });
-    // "Approach Mode is active and Navigation source is manually switched": GS goes with it.
-    if (s.approach) store.set({ ...noApproach, ...glideslopeEnded(s) });
+    // "Approach Mode is active and Navigation source is manually switched": GS or GP goes with it.
+    if (s.approach) store.set({ ...noApproach, ...verticalApproachEnded(s) });
   };
 
   /**
@@ -472,10 +529,11 @@ export function createAutopilot(deps: AutopilotDeps) {
         break;
       }
       // Table 7-2 lists NOSE UP/DN for PIT, VS and FLC only, and Working Title's ALT mode takes
-      // no input: they do nothing in ALT, ALTS and GS.
+      // no input: they do nothing in ALT, ALTS, GS and GP.
       case 'ALT':
       case 'ALTS':
       case 'GS':
+      case 'GP':
         break;
     }
   };
@@ -560,15 +618,32 @@ export function createAutopilot(deps: AutopilotDeps) {
         patch.lateralFlashUntil = t + TRANSITION_FLASH_MS;
       }
 
-      // The approach lasts while its LOC is armed or active; GS needs LOC active.
+      // The approach lasts while its LOC, or GPS, is armed or active; GS needs LOC active and GP
+      // needs GPS active.
       const lateralMode = patch.lateralMode ?? s.lateralMode;
       const lateralArmed = patch.lateralArmed !== undefined ? patch.lateralArmed : s.lateralArmed;
       const glideslope = deps.glideslope?.() ?? null;
+      const glidepath = deps.glidepath?.() ?? null;
       let glideslopeCaptured = false;
-      if (s.approach && lateralMode !== 'LOC' && lateralArmed !== 'LOC') {
+      const approachMode = (m: LateralMode | null) => m === 'LOC' || m === 'GPS';
+      if (s.approach && !approachMode(lateralMode) && !approachMode(lateralArmed)) {
         Object.assign(patch, noApproach);
       }
-      if (s.verticalMode === 'GS' && (lateralMode !== 'LOC' || glideslope === null)) {
+      if (s.verticalMode === 'GP' && (lateralMode !== 'GPS' || glidepath === null)) {
+        Object.assign(patch, defaultVertical(a));
+        patch.verticalFlashUntil = t + TRANSITION_FLASH_MS;
+      } else if (
+        s.glidepathArmed &&
+        patch.approach !== false &&
+        lateralMode === 'GPS' &&
+        glidepath?.capturable &&
+        glidepath.deviationFt >= GP_CAPTURE_ABOVE_FT &&
+        glidepath.deviationFt <= GP_CAPTURE_BELOW_FT
+      ) {
+        Object.assign(patch, { verticalMode: 'GP', glidepathArmed: false });
+        patch.verticalFlashUntil = t + TRANSITION_FLASH_MS;
+        glideslopeCaptured = true;
+      } else if (s.verticalMode === 'GS' && (lateralMode !== 'LOC' || glideslope === null)) {
         Object.assign(patch, defaultVertical(a));
         patch.verticalFlashUntil = t + TRANSITION_FLASH_MS;
       } else if (
@@ -625,7 +700,18 @@ export function createAutopilot(deps: AutopilotDeps) {
   };
 }
 
-const noApproach: Partial<AutopilotState> = { approach: false, glideslopeArmed: false };
+const noApproach: Partial<AutopilotState> = {
+  approach: false,
+  glideslopeArmed: false,
+  glidepathArmed: false,
+};
+
+/**
+ * Whether the approach's own lateral mode is active: LOC, or GPS on a GPS approach. On a LOC/ILS
+ * approach flown from GPS, GPS steers with LOC armed, and that GPS isn't the approach's.
+ */
+const approachLateralActive = (s: AutopilotState) =>
+  s.lateralMode === 'LOC' || (s.lateralMode === 'GPS' && s.lateralArmed !== 'LOC');
 
 /**
  * Whether NAV or APR captures now rather than arming: within one dot, and for a localizer with
@@ -655,6 +741,20 @@ export function glideslopeVerticalSpeed(g: GlideslopeDeviation, groundSpeedKt: n
 }
 
 const FT_PER_NM = 6076.12;
+
+/**
+ * The vertical speed GP mode flies: the glidepath angle at the ground speed, scaled by how far the
+ * path is from the aircraft (Working Title's APGPDirector scales the path angle the same way).
+ * With the path 100 ft or more above the aircraft it holds level flight until the path comes down
+ * to it; below the path it descends more steeply, at most twice the path angle. Inferred: the
+ * 100 ft scale, matching the capture window. Feet per minute, within the VS limits, to 10 fpm.
+ */
+export function glidepathVerticalSpeed(g: GlidepathDeviation, groundSpeedKt: number): number {
+  const factor = clamp(1 - g.deviationFt / GP_CAPTURE_BELOW_FT, 0, 2);
+  const angle = (g.angleDeg * factor * Math.PI) / 180;
+  const fpm = -((groundSpeedKt * FT_PER_NM) / 60) * Math.tan(angle);
+  return Math.round(clamp(fpm, VS_LIMITS.min, VS_LIMITS.max) / 10) * 10 || 0; // no -0
+}
 
 /** How far the pilot can pitch and bank the hand-flown aircraft, degrees. */
 export const MANUAL_LIMITS = { minPitch: -15, maxPitch: 20, maxBank: 60 } as const;
@@ -696,8 +796,9 @@ export interface AutopilotTargets {
  * The commands for the aircraft. With the autopilot engaged, they come from the flight
  * director's active modes; in a NAV mode the heading comes from the navigation source: a heading
  * that makes good the ground track to the active waypoint, or along the OBS or VOR course,
- * corrected for wind drift (`gpsSteeringHeading`, `radioSteeringHeading` in cdi.ts). In GS the
- * vertical speed that follows the glide path (`glideslopeVerticalSpeed`). With the autopilot off, the
+ * corrected for wind drift (`gpsSteeringHeading`, `radioSteeringHeading` in cdi.ts). In GS and GP
+ * the vertical speed that follows the glide path or glidepath (`glideslopeVerticalSpeed`,
+ * `glidepathVerticalSpeed`), passed in as `approachVs`. With the autopilot off, the
  * aircraft holds the pilot's attitude: wings level and the pitch it had when the autopilot came
  * off, until the flight controls move them.
  */
@@ -705,7 +806,7 @@ export function commandedTargets(
   state: AutopilotState,
   navHeading: number | null,
   aircraft: AircraftState | null,
-  glideslopeVs: number | null = null
+  approachVs: number | null = null
 ): AutopilotTargets {
   const base: AutopilotTargets = {
     heading: state.selectedHeading,
@@ -747,9 +848,10 @@ export function commandedTargets(
       case 'ALT':
         return { vertical: 'ALTITUDE', altitude: state.altitudeReference };
       case 'GS':
-        return glideslopeVs === null
+      case 'GP':
+        return approachVs === null
           ? { vertical: 'PITCH', pitch: aircraft?.pitch ?? 0 }
-          : { vertical: 'VERTICAL_SPEED', verticalSpeed: glideslopeVs };
+          : { vertical: 'VERTICAL_SPEED', verticalSpeed: approachVs };
     }
   })();
 
@@ -783,7 +885,7 @@ export interface AfcsAnnunciation {
   verticalFlashing: boolean;
   /** The altitude capture mode armed: ALTS, or ALT during ALTS. */
   verticalArmed: string | null;
-  /** The approach's vertical mode armed: GS (Working Title's second armed field). */
+  /** The approach's vertical mode armed: GS or GP (Working Title's second armed field). */
   verticalApproachArmed: string | null;
 }
 
@@ -811,7 +913,7 @@ export function afcsAnnunciation(s: AutopilotState): AfcsAnnunciation {
     verticalReference: verticalReferenceText(s),
     verticalFlashing: s.verticalFlashUntil > 0,
     verticalArmed: altsArmed(s) ? 'ALTS' : s.verticalMode === 'ALTS' ? 'ALT' : null,
-    verticalApproachArmed: s.glideslopeArmed ? 'GS' : null,
+    verticalApproachArmed: s.glideslopeArmed ? 'GS' : s.glidepathArmed ? 'GP' : null,
   };
 }
 
@@ -829,6 +931,7 @@ function verticalReferenceText(s: AutopilotState): string | null {
       return `${s.selectedAltitude}FT`;
     case 'PIT':
     case 'GS':
+    case 'GP':
       return null;
   }
 }
@@ -863,7 +966,7 @@ export function flightDirectorCommand(
   s: AutopilotState,
   a: AircraftState,
   navHeading: number | null,
-  glideslopeVs: number | null = null
+  approachVs: number | null = null
 ): FlightDirectorCommand | null {
   if (!s.fdActive) return null;
 
@@ -898,7 +1001,8 @@ export function flightDirectorCommand(
         return pitchFor(clamp((target - a.altitude) * 3, -800, 700));
       }
       case 'GS':
-        return glideslopeVs === null ? a.pitch : pitchFor(glideslopeVs);
+      case 'GP':
+        return approachVs === null ? a.pitch : pitchFor(approachVs);
     }
   })();
 

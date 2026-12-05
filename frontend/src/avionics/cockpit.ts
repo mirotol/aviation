@@ -18,6 +18,7 @@ import {
   FlightDirectorCommand,
   flightDirectorCommand,
   glideslopeVerticalSpeed,
+  glidepathVerticalSpeed,
   targetsDiffer,
 } from './autopilot';
 import {
@@ -34,7 +35,14 @@ import {
   routeOf,
   sequenceActiveWaypoint,
 } from './fms/flightPlan';
-import { legIndexOf, LoadedApproach } from './fms/approach';
+import { isLocalizerApproach, legIndexOf, LoadedApproach } from './fms/approach';
+import {
+  glidepathDeviation,
+  gpsCdiScale,
+  GpsCdiScale,
+  ENROUTE_SCALE_NM,
+  loadedGpsApproach,
+} from './gpsApproach';
 import { approachLocalizerRadio, locSwitchRadio } from './locSwitch';
 import { NavPoint } from '../providers/WebSocketContext';
 import { DirectToWindowDeps } from './fms/directToWindow';
@@ -233,6 +241,8 @@ export const autopilot = createAutopilot({
       ? { course: found.localizer.courseTrue, hasGlideslope: found.localizer.glideslope !== null }
       : null;
   },
+  gpsApproach: () => loadedGpsApproach(flightPlanStore.get()),
+  glidepath: () => currentGlidepath(),
 });
 export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
 
@@ -304,10 +314,14 @@ export function directToWindowDeps(close: () => void): DirectToWindowDeps {
 /** The approach the GPS→LOC switch has already happened for (it switches once per activation). */
 let locSwitchDoneFor: LoadedApproach | null = null;
 
-/** Auto-tunes the approach frequency on loading or activation (4.3; see navRadios.ts). */
+/**
+ * Auto-tunes the approach frequency on loading or activation (4.3; see navRadios.ts). A GPS
+ * approach has no frequency to tune.
+ */
 function autoTuneApproach(approach: LoadedApproach | null) {
-  if (!approach) return;
-  navRadios.autoTuneApproach(approach.procedure.frequencyKhz, navIndexOf(cdi.store.get().source));
+  const frequency = approach?.procedure.frequencyKhz ?? null;
+  if (frequency === null) return;
+  navRadios.autoTuneApproach(frequency, navIndexOf(cdi.store.get().source));
 }
 
 /** The actions of the PROC key's window and the Approach Loading page (5.8). */
@@ -338,8 +352,11 @@ export const procedures = {
     cdi.cancelObs();
     flightPlanStore.set(activateVectorToFinal);
     autoTuneApproach(approach);
+    // On a GPS approach GPS steering goes on along the final course; only Approach Mode reverts.
     const ap = autopilot.store.get();
-    if (ap.approach || ap.lateralMode === 'GPS') autopilot.revertToRollHold();
+    const localizerFinal = isLocalizerApproach(approach.procedure);
+    if (ap.approach || (ap.lateralMode === 'GPS' && localizerFinal)) autopilot.revertToRollHold();
+    if (!localizerFinal) return;
     const signals = navSignals(navRadios.store.get(), navReceiver.store.get());
     const tuned = ([0, 1] as const).find(
       (i) => signals[i].frequency === approach.procedure.frequencyKhz
@@ -509,6 +526,14 @@ function currentToneSpecs() {
   return toneSpecs(audible, [radios[0].volume, radios[1].volume]);
 }
 
+/** The flight phase and GPS CDI scale now (gpsApproach.ts). */
+function currentGpsScale(): GpsCdiScale {
+  const snapshot = telemetryStore.get().snapshot;
+  return snapshot
+    ? gpsCdiScale(flightPlanStore.get(), snapshot.position, snapshot.groundTrack.track)
+    : { phase: 'ENR', fullScaleNm: ENROUTE_SCALE_NM };
+}
+
 /** What the CDI shows now, from the selected source. */
 function currentCdi() {
   const snapshot = telemetryStore.get().snapshot;
@@ -516,8 +541,40 @@ function currentCdi() {
     cdi.store.get(),
     currentActiveLeg(),
     snapshot?.position ?? null,
-    navSignals(navRadios.store.get(), navReceiver.store.get())
+    navSignals(navRadios.store.get(), navReceiver.store.get()),
+    currentGpsScale().fullScaleNm
   );
+}
+
+/** The aircraft against the GPS approach's glidepath, for GP mode, or null while invalid. */
+function currentGlidepath() {
+  const snapshot = telemetryStore.get().snapshot;
+  if (!snapshot) return null;
+  const { source, obsActive } = cdi.store.get();
+  return glidepathDeviation({
+    plan: flightPlanStore.get(),
+    gpsSource: source === 'GPS',
+    position: snapshot.position,
+    altitudeFt: snapshot.altitude.altitude,
+    cdiDots: currentCdi().dots,
+    suspended: obsActive, // OBS suspends sequencing (SUSP)
+  });
+}
+
+/** The vertical speed the active GS or GP mode flies, or null outside them or without a path. */
+function approachVs(): number | null {
+  const snapshot = telemetryStore.get().snapshot;
+  if (!snapshot) return null;
+  switch (autopilot.store.get().verticalMode) {
+    case 'GS':
+      return glideslopeVs();
+    case 'GP': {
+      const glidepath = currentGlidepath();
+      return glidepath ? glidepathVerticalSpeed(glidepath, snapshot.groundTrack.groundSpeed) : null;
+    }
+    default:
+      return null;
+  }
 }
 
 /** The localizer the CDI's NAV radio receives, or null (GPS, a VOR, or nothing received). */
@@ -558,8 +615,10 @@ function gpsGuidance() {
 
 /**
  * The heading GPS mode flies: a track to the active waypoint, or in OBS mode one that joins and
- * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`). After
- * the automatic GPS→LOC switch GPS mode goes on steering until LOC captures (2.1).
+ * holds the selected course through it, corrected for wind drift (`gpsSteeringHeading`). On a
+ * GPS approach's legs it joins and holds each leg's course, as the narrow approach CDI needs
+ * (inferred: GPS Approach Mode "acquires and tracks" the course, 7.3). After the automatic
+ * GPS→LOC switch GPS mode goes on steering until LOC captures (2.1).
  */
 export function navHeading(): number | null {
   const gpsSteering = autopilot.store.get().lateralMode === 'GPS';
@@ -572,14 +631,16 @@ export function navHeading(): number | null {
   const leg = currentActiveLeg();
   const guidance = gpsGuidance();
   if (!leg || !guidance) return null;
-  return gpsSteeringHeading(leg, guidance, cdi.store.get().obsActive, drift.get());
+  const plan = flightPlanStore.get();
+  const onGpsApproach = activeApproachLeg(plan) !== null && loadedGpsApproach(plan) !== null;
+  return gpsSteeringHeading(leg, guidance, cdi.store.get().obsActive || onGpsApproach, drift.get());
 }
 
 /** The Command Bars' attitude, or null with the flight director off or no telemetry. */
 export function flightDirectorCue(): FlightDirectorCommand | null {
   const aircraft = aircraftState();
   return aircraft
-    ? flightDirectorCommand(autopilot.store.get(), aircraft, navHeading(), glideslopeVs())
+    ? flightDirectorCommand(autopilot.store.get(), aircraft, navHeading(), approachVs())
     : null;
 }
 
@@ -589,7 +650,7 @@ function syncAutopilot() {
     autopilot.store.get(),
     navHeading(),
     aircraftState(),
-    glideslopeVs()
+    approachVs()
   );
   // The selected altitude is what the altimeter should read; the aircraft flies pressure altitude.
   const targets = {

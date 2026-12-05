@@ -10,6 +10,11 @@ Hand-transcribed from these AD 2.24 chart pages:
   waypoint list (EF_AD_2_EFRO_WPT_LIST).
 - EFHK: ILS CAT II or LOC RWY 22L (EF_AD_2_EFHK_22L_ILS, 07 AUG 2025), ILS or LOC RWY 04R
   (EF_AD_2_EFHK_04R_ILS, 07 AUG 2025) and the aerodrome's waypoint list (EF_AD_2_EFHK_WPT_LIST).
+- RNP approaches (retrieved 2026-12-05): EFRO RNP RWY 03 (EF_AD_2_EFRO_03_RNP, 28 NOV 2024) and
+  RNP RWY 21 (EF_AD_2_EFRO_21_RNP, 02 OCT 2025); EFHK RNP RWY 22L (EF_AD_2_EFHK_22L_RNP) and
+  RNP RWY 04R (EF_AD_2_EFHK_04R_RNP), both 07 AUG 2025. Their legs come from each chart's RNAV
+  procedure coding table, and their final approach segments from the aerodromes' FAS data block
+  pages (EF_AD_2_EFRO_FAS_DB, EF_AD_2_EFHK_FAS_DB).
 
 The AIP is copyright Fintraffic ANS. Its GEN 0.1 section 5 allows the aeronautical data to be
 used for further refining and research without a separate fee or agreement, and forbids reselling
@@ -21,12 +26,19 @@ approach fix, missed approach point and missed approach fix), their WGS-84 coord
 waypoint lists, the altitude at each fix from the charts, and the localizer identifier and
 frequency from the radio data. Coordinates are converted to decimal degrees.
 
+For the RNP approaches: the best service level the chart publishes minima for (all four publish
+LPV, LNAV/VNAV and LNAV, so LPV), and from the FAS data block the landing threshold point and
+flight path alignment point, the glide path angle, the threshold crossing height and the course
+width. The threshold elevation is the LTP's orthometric height, converted from metres to feet.
+
 Simplifications:
 - The EFHK missed approaches turn onto a track and continue by radar vectors. Only their first
   leg is kept, as a fix where the turn starts: HK2.5 and HG3.6, 2.5 and 3.6 NM from the ILS DME
   along the localizer course (DME position and course from localizers.csv).
-- Holding patterns, speed limits, procedure turns, minimums and the LOC-only variants are left
-  out.
+- The EFHK RNP missed approaches end with a climb on a course to 2000 ft; only their first fix
+  (HK864, HK866) is kept, with that altitude.
+- Holding patterns, speed limits, procedure turns, minimums, step-down fixes, SBAS channel
+  numbers and the LOC-only variants are left out.
 
 This data is for simulation only. It is not maintained or updated with the AIRAC cycle, and it
 must never be used for real navigation.

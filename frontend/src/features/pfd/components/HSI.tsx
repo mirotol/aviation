@@ -2,7 +2,7 @@ import React from 'react';
 import { useFlightData } from '../../../avionics/telemetry';
 import { autopilot, cdi, pfdMap } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
-import { useBearingIndications, useCdiIndication } from '../../../avionics/hooks';
+import { useBearingIndications, useCdiIndication, useGpsCdiScale } from '../../../avionics/hooks';
 import { BearingIndex } from '../../../avionics/bearingPointers';
 import BearingInfoWindow from './BearingInfoWindow';
 import DmeInfoWindow from './DmeInfoWindow';
@@ -68,6 +68,12 @@ const polar = (deg: number, r: number) => {
  * leg, no station received) the deviation bar isn't drawn, and the TO/FROM arrow shows only with
  * a NAVAID received.
  *
+ * With GPS the source, the flight phase (ENR, TERM, MAPR) or the approach service level (LPV,
+ * L/VNAV, LNAV+V, LNAV) is annunciated in magenta to the right of the course pointer, level with
+ * the source label (2.1 "GPS CDI Scaling", Table 2-2; 5.8, Table 5-11, whose example shows "GPS"
+ * and "LPV" either side of the pointer). OBS is annunciated to the lower right of the aircraft
+ * symbol (2.1 "OBS Mode"). The phase and the scale come from avionics/gpsApproach.ts.
+ *
  * The two bearing pointers (cyan, BRG1 single-line, BRG2 double-line) sit outside a white ring
  * that keeps them apart from the CDI, and are drawn under it, so they never hide it (2.1 "Bearing
  * Pointers and Information Windows", Figure 2-18). A pointer without a bearing (no station
@@ -85,6 +91,7 @@ export default function HSI() {
   const selectedHeading = useStore(autopilot.store, (s) => s.selectedHeading);
   const obsActive = useStore(cdi.store, (s) => s.obsActive);
   const indication = useCdiIndication();
+  const gpsScale = useGpsCdiScale();
   const bearings = useBearingIndications();
   const hsiMap = useStore(pfdMap.store, (s) => s.layout === 'HSI');
   const mapRangeNM = useStore(pfdMap.store, pfdMapRangeNM);
@@ -275,8 +282,13 @@ export default function HSI() {
         <text x={-46} y={14} className={`hsi-source ${sourceClass}`}>
           {indication.label}
         </text>
+        {gps && indication.course !== null && gpsScale && (
+          <text x={46} y={14} className="hsi-source hsi-phase" data-testid="hsi-flight-phase">
+            {gpsScale.phase}
+          </text>
+        )}
         {gps && indication.course !== null && obsActive && (
-          <text x={46} y={14} className="hsi-source hsi-obs">
+          <text x={30} y={38} className="hsi-source hsi-obs">
             OBS
           </text>
         )}

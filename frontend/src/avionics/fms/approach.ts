@@ -30,16 +30,48 @@ export interface ApproachTransition {
   legs: ApproachLegData[];
 }
 
+/**
+ * The approach service levels an RNAV (GPS) approach can be flown to, as the HSI annunciates them
+ * (Pilot's Guide 190-02177-00, 5.8 "Approaches", Table 5-11). L/VNAV and LPV need SBAS; LNAV+V
+ * is LNAV with advisory vertical guidance.
+ */
+export type ServiceLevel = 'LPV' | 'L/VNAV' | 'LNAV+V' | 'LNAV';
+
+/**
+ * The final approach segment of an SBAS approach, from its FAS data block: the glide path crosses
+ * the landing threshold point (LTP) at the threshold crossing height and rises at the glide path
+ * angle; the final course runs from the LTP towards the flight path alignment point (FPAP).
+ */
+export interface FinalApproachPath {
+  ltpLatitude: number;
+  ltpLongitude: number;
+  /** Threshold elevation, feet. */
+  ltpElevationFt: number;
+  fpapLatitude: number;
+  fpapLongitude: number;
+  glidepathAngleDeg: number;
+  /** Threshold crossing height, feet. */
+  tchFt: number;
+  /** Lateral full-scale deflection at the threshold, metres. */
+  courseWidthM: number;
+}
+
 /** An approach procedure as the backend sends it. */
 export interface ApproachProcedure {
   airport: string;
-  /** "ILS Z 21". */
+  /** "ILS Z 21", "RNP 21". */
   name: string;
   runway: string;
-  type: 'ILS' | 'LOC';
-  localizerIdent: string;
-  /** The approach's primary (localizer) frequency, kHz. */
-  frequencyKhz: number;
+  /** RNAV is an RNP APCH, flown on GPS. */
+  type: 'ILS' | 'LOC' | 'RNAV';
+  /** The localizer's identifier; null for RNAV. */
+  localizerIdent: string | null;
+  /** The approach's primary (localizer) frequency, kHz; null for RNAV. */
+  frequencyKhz: number | null;
+  /** For RNAV, the best service level the chart publishes minima for; null otherwise. */
+  serviceLevel: ServiceLevel | null;
+  /** For an RNAV approach with a glidepath, its final approach segment; null otherwise. */
+  finalApproachPath: FinalApproachPath | null;
   transitions: ApproachTransition[];
   finalLegs: ApproachLegData[];
   missedLegs: ApproachLegData[];
@@ -107,6 +139,13 @@ export function buildApproach(
   return { procedure, transition: transition?.name ?? '', legs };
 }
 
+/**
+ * The approach as the Approach Loading list names it: "GPS" to the right of a procedure GPS can
+ * fly (5.8 "Approaches").
+ */
+export const approachListName = (procedure: ApproachProcedure) =>
+  isGpsApproach(procedure) ? `${procedure.name} GPS` : procedure.name;
+
 /** "EFRO-ILS Z 21": the approach header in the flight plan (Pilot's Guide Fig. 5-77). */
 export const approachTitle = (approach: Pick<LoadedApproach, 'procedure'>) =>
   `${approach.procedure.airport}-${approach.procedure.name}`;
@@ -142,3 +181,24 @@ export const missedIndexOf = (approach: LoadedApproach) =>
 /** Whether the approach is flown on a localizer (ILS or LOC): the GPS→LOC switch applies. */
 export const isLocalizerApproach = (procedure: ApproachProcedure) =>
   procedure.type === 'ILS' || procedure.type === 'LOC';
+
+/**
+ * Whether GPS flies the whole approach, final course included: the approach list marks it "GPS"
+ * (5.8 "Approaches").
+ */
+export const isGpsApproach = (procedure: ApproachProcedure) => procedure.type === 'RNAV';
+
+/**
+ * The glidepath of an RNAV approach, or null without one. Every service level here but LNAV has
+ * vertical guidance (LPV and L/VNAV from SBAS, LNAV+V advisory); the Glidepath Indicator and GP
+ * mode need it (2.1, 7.3 "Glidepath Mode").
+ */
+export function approachGlidepath(
+  procedure: ApproachProcedure
+): { path: FinalApproachPath; level: ServiceLevel } | null {
+  const level = procedure.serviceLevel;
+  if (!isGpsApproach(procedure) || !procedure.finalApproachPath || !level || level === 'LNAV') {
+    return null;
+  }
+  return { path: procedure.finalApproachPath, level };
+}
