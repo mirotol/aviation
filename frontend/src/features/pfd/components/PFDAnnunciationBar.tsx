@@ -3,7 +3,8 @@ import '../styles/PFDAnnunciationBar.css';
 import { autopilot } from '../../../avionics/cockpit';
 import { afcsAnnunciation } from '../../../avionics/autopilot';
 import { useStore } from '../../../avionics/core/store';
-import { useActiveLeg } from '../../../avionics/hooks';
+import { useActiveLeg, useAudioPanel } from '../../../avionics/hooks';
+import { comTransmitting } from '../../../avionics/audioPanel';
 import { NavFrequencyBox } from './NavFrequencyBox';
 
 const pad3 = (degrees: number) => String(Math.round(degrees) % 360).padStart(3, '0');
@@ -12,6 +13,9 @@ export const PFDAnnunciationBar: React.FC = () => {
   const leg = useActiveLeg();
   const afcs = afcsAnnunciation(useStore(autopilot.store, (s) => s));
   const flash = (flashing: boolean) => (flashing ? ' flashing' : '');
+  // The COM the audio panel transmits on is green (4.2); the frequencies aren't tunable yet.
+  const audio = useAudioPanel();
+  const comClass = (index: 0 | 1) => `com-info${comTransmitting(audio, index) ? ' selected' : ''}`;
 
   return (
     <div className="pfd-annunciation-bar">
@@ -71,10 +75,10 @@ export const PFDAnnunciationBar: React.FC = () => {
       {/* RIGHT: COM */}
       <div className="annunciation-section right">
         <div className="annunciation-row top">
-          <div className="com-info">COM1 118.30</div>
+          <div className={comClass(0)}>COM1 118.30</div>
         </div>
         <div className="annunciation-row bottom">
-          <div className="com-info">COM2 121.90</div>
+          <div className={comClass(1)}>COM2 121.90</div>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import PFD from '../../pfd/components/PFD';
 import MFD from '../../mfd/components/MFD';
 import { EFISUnit } from '../../../components/common/EFISUnit';
+import { AudioPanel } from '../../../components/common/AudioPanel';
 import { useCockpitCamera } from '../hooks/useCockpitCamera';
 import { useCockpitViewPreference } from '../hooks/useCockpitViewPreference';
 import { useFlightControlInput } from '../hooks/useFlightControlInput';
@@ -69,6 +70,11 @@ export default function Cockpit() {
             <PFD />
           </EFISUnit>
           {peek('pfd')}
+        </div>
+
+        {/* The GMA 1347 audio panel sits between the displays in the 172S (Figure 4-2). */}
+        <div className="cockpit-unit cockpit-audio">
+          <AudioPanel />
         </div>
 
         <div className="cockpit-unit" ref={mfdRef}>

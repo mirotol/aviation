@@ -1,4 +1,4 @@
-import { BezelEvent, DisplayId } from './core/bezel';
+import { AudioPanelEvent, BezelEvent, DisplayId } from './core/bezel';
 import { InputRouter } from './core/inputRouter';
 import { createDisplaySettings } from './displaySettings';
 import { createPfd } from './pfd/pfd';
@@ -67,7 +67,9 @@ import {
 } from './navReceiver';
 import { bearingDeg } from './fms/geo';
 import { fetchNearbyMarkers } from './markerBeacons';
-import { createDme } from './dme';
+import { createDme, dmeStations, pairedFrequency, receivedDme } from './dme';
+import { audibleNavAudio, createAudioPanel } from './audioPanel';
+import { createNavAudio, toneSpecs } from './navAudio';
 import { createBearingPointers } from './bearingPointers';
 import { createEis } from './eis';
 import { createThrottle } from './throttle';
@@ -88,12 +90,19 @@ export const routers: Record<DisplayId, InputRouter> = {
 export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
 export const navRadios = createNavRadios();
+/** The GMA 1347 audio panel between the displays. */
+export const audioPanel = createAudioPanel();
 export const navReceiver = createNavReceiver({
   fetchNavaids: fetchNearbyNavaids,
   fetchLocalizers: fetchNearbyLocalizers,
   fetchMarkers: fetchNearbyMarkers,
+  markerSensitivity: () => audioPanel.store.get().markerSensitivity,
 });
+// A muted marker tone comes back with the next marker (4.3).
+navReceiver.store.subscribe(() => audioPanel.markerReceived(navReceiver.store.get().marker));
 export const dme = createDme(navRadios.store.get().radios[0].active);
+/** The marker tones and Morse idents the audio panel lets through; silent until switched on. */
+export const navAudio = createNavAudio({ specs: () => currentToneSpecs() });
 export const cdi = createCdi({
   activeLeg: () => currentActiveLeg(),
   bearingToStation: (index) => {
@@ -249,9 +258,10 @@ function cycleCdiSource() {
 
 export const softkeySystems = { PFD: pfd.softkeys, MFD: mfd.softkeys } as const;
 
-/** Entry point for every bezel knob, key and softkey. */
-export function dispatchBezelEvent(event: BezelEvent) {
-  routers[event.display].dispatch(event);
+/** Entry point for every bezel knob, key and softkey, and the audio panel's keys. */
+export function dispatchBezelEvent(event: BezelEvent | AudioPanelEvent) {
+  if (event.type === 'audioKey') audioPanel.handle(event);
+  else routers[event.display].dispatch(event);
 }
 
 /** Direct-to from the Direct-to Window of either display (Pilot's Guide 5.5). */
@@ -474,6 +484,29 @@ export function navSignals(
     frequency: radios.radios[i].active,
     station: receiver.received[i],
   })) as [NavSignal, NavSignal];
+}
+
+/** The tones the pilot should hear now, from what the receivers pick up and the audio panel. */
+function currentToneSpecs() {
+  const snapshot = telemetryStore.get().snapshot;
+  const { radios } = navRadios.store.get();
+  const receiver = navReceiver.store.get();
+  const active = [radios[0].active, radios[1].active] as const;
+  const dmeStation = snapshot
+    ? receivedDme(
+        dmeStations(receiver.navaids, receiver.localizers),
+        pairedFrequency(dme.store.get(), active),
+        snapshot.position,
+        snapshot.altitude.altitude
+      )
+    : null;
+  const audible = audibleNavAudio(audioPanel.store.get(), {
+    marker: receiver.marker?.type ?? null,
+    nav: [receiver.received[0]?.ident ?? null, receiver.received[1]?.ident ?? null],
+    navId: [radios[0].idOn, radios[1].idOn],
+    dme: dmeStation?.ident ?? null,
+  });
+  return toneSpecs(audible, [radios[0].volume, radios[1].volume]);
 }
 
 /** What the CDI shows now, from the selected source. */
