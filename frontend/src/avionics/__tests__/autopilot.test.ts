@@ -16,6 +16,7 @@ import {
   rollHoldReference,
   targetsDiffer,
   NavMode,
+  TO_PITCH_DEG,
   TRANSITION_FLASH_MS,
 } from '../autopilot';
 import { BezelEvent, KeyId } from '../core/bezel';
@@ -868,5 +869,122 @@ describe('Go Around (GA switch, 7.2)', () => {
     ap.goAround();
     fly({ altitude: 2900, verticalSpeed: 700 });
     expect(state().verticalMode).toBe('ALTS');
+  });
+});
+
+describe('Takeoff (GA switch on the ground, Table 7-1)', () => {
+  /** Standing on the runway: on the wheels, nose on the ground, no speed. */
+  const ON_RUNWAY: AircraftState = {
+    altitude: 179,
+    verticalSpeed: 0,
+    airspeed: 0,
+    trueAirspeed: 0,
+    pitch: 0,
+    roll: 0,
+    heading: 47.5,
+    onGround: true,
+  };
+
+  it('selects TO on both axes on the ground: wings level, 10° nose up, ALTS armed', () => {
+    const { ap, state, annunciation } = setup({ ...ON_RUNWAY });
+    expect(ap.pressGaSwitch()).toBe('TO');
+    expect(state()).toMatchObject({
+      fdActive: true,
+      apEngaged: false,
+      lateralMode: 'TO',
+      verticalMode: 'TO',
+      pitchReference: TO_PITCH_DEG,
+      rollReference: 0,
+      apDisconnectUntil: 0,
+    });
+    expect(annunciation()).toMatchObject({
+      lateralActive: 'TO',
+      verticalActive: 'TO',
+      verticalArmed: 'ALTS',
+      verticalReference: null,
+      autopilot: null,
+    });
+    expect(flightDirectorCommand(state(), ON_RUNWAY, null)).toEqual({
+      pitch: TO_PITCH_DEG,
+      roll: 0,
+    });
+  });
+
+  it('selects GA in the air, and with no ground flag the aircraft counts as airborne', () => {
+    const { ap, fly, state } = setup({ ...ON_RUNWAY });
+    fly({ onGround: false, altitude: 600, airspeed: 70 });
+    expect(ap.pressGaSwitch()).toBe('GA');
+    expect(state()).toMatchObject({ lateralMode: 'GA', verticalMode: 'GA' });
+    expect(setup().ap.pressGaSwitch()).toBe('GA');
+  });
+
+  it('stays in TO after lift-off until the pilot selects other modes, one axis at a time', () => {
+    const { ap, fly, press, state } = setup({ ...ON_RUNWAY });
+    ap.pressGaSwitch();
+    fly({ onGround: false, altitude: 400, verticalSpeed: 700, airspeed: 68, pitch: 9 });
+    expect(state()).toMatchObject({ lateralMode: 'TO', verticalMode: 'TO' });
+    press('AFCS_HDG');
+    expect(state()).toMatchObject({ lateralMode: 'HDG', verticalMode: 'TO' });
+    press('FLC');
+    expect(state()).toMatchObject({
+      lateralMode: 'HDG',
+      verticalMode: 'FLC',
+      airspeedReference: 68,
+    });
+  });
+
+  it('reverts to Pitch and Roll Hold on NOSE UP or NOSE DN', () => {
+    const { ap, fly, press, state } = setup({ ...ON_RUNWAY });
+    ap.pressGaSwitch();
+    fly({ onGround: false, pitch: 8.2, roll: 7 });
+    press('NOSE_DN');
+    expect(state()).toMatchObject({
+      lateralMode: 'ROL',
+      rollReference: 7,
+      verticalMode: 'PIT',
+      pitchReference: 8,
+    });
+  });
+
+  it('lets the autopilot be engaged afterwards to fly TO, and disengages it on the switch', () => {
+    const { ap, env, fly, press, state } = setup({ ...ON_RUNWAY });
+    ap.pressGaSwitch();
+    fly({ onGround: false, altitude: 800, pitch: 10 });
+    press('AP');
+    expect(state()).toMatchObject({ apEngaged: true, lateralMode: 'TO', verticalMode: 'TO' });
+    expect(commandedTargets(state(), null, env.aircraft)).toMatchObject({
+      bank: 0,
+      vertical: 'PITCH',
+      pitch: TO_PITCH_DEG,
+    });
+
+    // Back on the ground (say after landing) the switch selects TO again, the AP disengaged
+    fly({ onGround: true });
+    ap.pressGaSwitch();
+    expect(state()).toMatchObject({
+      apEngaged: false,
+      apDisconnectUntil: env.now + AP_DISCONNECT_FLASH_MS,
+      lateralMode: 'TO',
+    });
+  });
+
+  it('captures the selected altitude from the climb-out', () => {
+    const { ap, fly, state } = setup({ ...ON_RUNWAY });
+    ap.store.set({ selectedAltitude: 3000 });
+    ap.pressGaSwitch();
+    fly({ onGround: false, altitude: 2920, verticalSpeed: 700 });
+    expect(state()).toMatchObject({ verticalMode: 'ALTS', lateralMode: 'TO' });
+  });
+
+  it('a new flight resets the autopilot, and a new aircraft the held attitude', () => {
+    const { ap, press, state } = setup({ ...ON_RUNWAY });
+    ap.pressGaSwitch();
+    press('AP');
+    ap.reset();
+    expect(state()).toEqual(INITIAL_AUTOPILOT);
+
+    ap.store.set({ manualPitch: 6, manualBank: 12 });
+    ap.resetManualAttitude();
+    expect(state()).toMatchObject({ manualPitch: null, manualBank: 0 });
   });
 });

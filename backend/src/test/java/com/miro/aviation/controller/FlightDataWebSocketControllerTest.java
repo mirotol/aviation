@@ -18,6 +18,8 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -224,6 +226,27 @@ class FlightDataWebSocketControllerTest {
         controller.switchProvider(Map.of("type", "recorded"), viewer);
         controller.setControls(new ControlInputs(0.2), viewer);
         verify(mockSimulatedProvider, never()).setThrottle(0.2);
+    }
+
+    @Test
+    void shouldStartTheSimulatorOnARunwayWhenAsked() {
+        SimpMessageHeaderAccessor pilot = SimpMessageHeaderAccessor.create();
+        pilot.setSessionId("pilot");
+        controller.switchProvider(Map.of("type", "simulated"), pilot);
+        verify(mockSimulatedProvider, never()).startOnRunway(anyString(), anyString());
+
+        controller.switchProvider(Map.of("type", "simulated", "start", Map.of("airport", "EFHK", "runway", "04R")), pilot);
+        verify(mockSimulatedProvider).startOnRunway("EFHK", "04R");
+    }
+
+    @Test
+    void shouldSendTheBrakesToTheSimulator() {
+        SimpMessageHeaderAccessor pilot = SimpMessageHeaderAccessor.create();
+        pilot.setSessionId("pilot");
+        controller.switchProvider(Map.of("type", "simulated"), pilot);
+        controller.setControls(new ControlInputs(null, true), pilot);
+        verify(mockSimulatedProvider).setBrakes(true);
+        verify(mockSimulatedProvider, never()).setThrottle(anyDouble());
     }
 
     @Test

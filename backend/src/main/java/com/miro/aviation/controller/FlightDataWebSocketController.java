@@ -69,7 +69,15 @@ public class FlightDataWebSocketController {
             recordedProvider.initialize(resourcePath);
             provider = recordedProvider;
         } else {
-            provider = simulatedProviderFactory.getObject();
+            SimulatedFlightDataProvider simulated = simulatedProviderFactory.getObject();
+            // {"start": {"airport": "EFHK", "runway": "04R"}} starts on that runway; airborne otherwise
+            if (payload.get("start") instanceof Map<?, ?> start
+                    && start.get("airport") instanceof String airport
+                    && start.get("runway") instanceof String runway
+                    && !simulated.startOnRunway(airport, runway)) {
+                logger.warn("No runway {} at {}: starting airborne", runway, airport);
+            }
+            provider = simulated;
         }
 
         // Apply current UI state to the NEW provider BEFORE putting it in the map
@@ -102,9 +110,9 @@ public class FlightDataWebSocketController {
      */
     @MessageMapping("/controls")
     public void setControls(ControlInputs controls, SimpMessageHeaderAccessor headerAccessor) {
-        if (controls.throttle() != null
-                && userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
-            steerable.setThrottle(controls.throttle());
+        if (userProviders.get(headerAccessor.getSessionId()) instanceof SteerableFlightDataProvider steerable) {
+            if (controls.throttle() != null) steerable.setThrottle(controls.throttle());
+            if (controls.brakes() != null) steerable.setBrakes(controls.brakes());
         }
     }
 

@@ -31,6 +31,17 @@ import com.miro.aviation.model.*;
  *
  * <p>There is no stall: near the minimum airspeed the aircraft gives up height instead of speed.
  * Air density follows the standard atmosphere.</p>
+ *
+ * <p><b>On the ground</b> (see {@link #onRunway}) the wheels hold the aircraft on the runway at the
+ * ground's elevation (see {@link GroundElevation}). Thrust accelerates it against aerodynamic drag
+ * and the wheels' rolling friction, or the much larger braking friction with the brakes on. The
+ * nosewheel steers it: the commanded bank (the pilot's roll input) sets a turn rate. The nose
+ * stays down until rotation speed, Vr 55 KIAS (172S POH, Section 4, Normal Takeoff: "Elevator
+ * Control - LIFT NOSE WHEEL at 55 KIAS"); from there it rotates toward the commanded pitch. It
+ * lifts off once the wing's lift at that pitch exceeds the weight, and the airborne model takes
+ * over. Touching the ground again (descending to its elevation) stops the descent, however hard,
+ * and the ground roll resumes, so a full circuit can be flown. There is no crash, no flare effect
+ * (ground effect) and no crosswind drift on the wheels.</p>
  */
 public class FlightModel {
 
@@ -74,6 +85,24 @@ public class FlightModel {
     private static final double LB_TO_KG = 0.453592;
     private static final double SEA_LEVEL_DENSITY = 1.225;
     private static final double NM_PER_DEG_LAT = 60;
+    // Ground handling. Friction coefficients are typical values for a light aircraft on a paved
+    // runway (rolling) and with its wheel brakes on (braking).
+    /** Rotation speed, 172S POH Section 4 (Normal Takeoff): lift the nose wheel at 55 KIAS. */
+    static final double VR_KT = 55;
+    static final double ROLLING_FRICTION = 0.025;
+    static final double BRAKING_FRICTION = 0.4;
+    /** How fast the nose rotates up (or comes down) on the ground, degrees per second. */
+    static final double ROTATION_RATE_DEG_S = 3;
+    /** The most nose-up attitude on the wheels before the tail would strike. */
+    static final double MAX_GROUND_PITCH_DEG = 12;
+    /** Nosewheel steering: turn rate per degree of commanded bank (roll input), degrees/s. */
+    static final double STEER_RATE_PER_DEG_BANK = 0.5;
+    static final double MAX_STEER_RATE_DEG_S = 15;
+    /** Steering toward a commanded heading (no roll input): turn rate per degree of error. */
+    private static final double STEER_RATE_PER_DEG_ERROR = 0.5;
+    /** Below this ground speed the steering fades out, so the aircraft can't turn on the spot. */
+    private static final double STEER_FULL_SPEED_KT = 5;
+
     /** Longest step integrated in one go; faster playback is split into steps this long. */
     private static final double MAX_STEP_S = 0.05;
 
@@ -87,10 +116,20 @@ public class FlightModel {
     private double bankDeg;
     private double verticalSpeedFpm;
 
+    /** On the wheels: the ground roll is flown instead of the airborne model. */
+    private boolean onGround;
+    /** On the ground: speed along the heading over the ground, knots. */
+    private double groundRollKt;
+    /** On the ground: the attitude on the wheels, nose up from the three-point attitude. */
+    private double groundPitchDeg;
+
     // Written by the STOMP inbound thread, read by the scheduler thread.
     private volatile AutopilotTargets targets;
     private volatile double throttle;
     private volatile WindField wind = WindField.CALM;
+    private volatile boolean brakes;
+    /** Where the ground is; null for none (it never lands, and the altitude stops at sea level). */
+    private volatile GroundElevation terrain;
 
     /** Simulated seconds since the start, for winds that change with time. */
     private double elapsedSeconds;
@@ -105,6 +144,26 @@ public class FlightModel {
         this.targets = new AutopilotTargets(this.headingDeg, altitudeFt, indicatedKt);
         this.throttle = levelFlightThrottle();
         engine.settle(throttle, trueAirspeed(), densityRatio(altitudeFt));
+    }
+
+    /**
+     * Starts standing still on the ground at {@code position}, lined up on {@code headingDeg} with
+     * the throttle at idle and the brakes off, on ground at {@code ground}'s elevation.
+     */
+    public static FlightModel onRunway(Position position, double headingDeg, GroundElevation ground) {
+        double elevation = ground.elevationFt(position);
+        FlightModel model = new FlightModel(position, elevation, 0, headingDeg);
+        model.terrain = ground;
+        model.onGround = true;
+        model.groundRollKt = 0;
+        model.groundPitchDeg = 0;
+        model.indicatedKt = 0;
+        model.verticalSpeedFpm = 0;
+        model.throttle = 0;
+        model.targets = new AutopilotTargets(model.headingDeg, elevation, MIN_IAS_KT, 0.0,
+                AutopilotTargets.VerticalMode.PITCH, null, 0.0);
+        model.engine.settle(0, 0, densityRatio(elevation));
+        return model;
     }
 
     public void setTargets(AutopilotTargets targets) {
@@ -133,6 +192,24 @@ public class FlightModel {
         this.wind = wind;
     }
 
+    /** The wheel brakes, on or off. They only act on the ground. */
+    public void setBrakes(boolean brakes) {
+        this.brakes = brakes;
+    }
+
+    /**
+     * Where the ground is, for touching down and rolling on it. Without one (the default for an
+     * aircraft started in the air) it never lands.
+     */
+    public void setGroundElevation(GroundElevation ground) {
+        this.terrain = ground;
+    }
+
+    /** Whether the aircraft is on its wheels. */
+    public boolean onGround() {
+        return onGround;
+    }
+
     /** Advances the model by {@code dtSeconds} of simulated time. */
     public void step(double dtSeconds) {
         double remaining = dtSeconds;
@@ -146,6 +223,10 @@ public class FlightModel {
     private void integrate(double dt) {
         AutopilotTargets targets = this.targets;
         WindField wind = this.wind;
+        if (onGround) {
+            integrateOnGround(dt, targets, wind);
+            return;
+        }
         WindVector windBefore = windAt(wind);
         double sigma = densityRatio(altitudeFt);
         double tasMs = trueAirspeed() * KT_TO_MS;
@@ -184,6 +265,94 @@ public class FlightModel {
         // Shear: the ground velocity carries over, so the airspeed takes the change in headwind
         double gainKt = headwindGain(windBefore, windAt(wind), headingDeg);
         indicatedKt = Math.max(indicatedKt + gainKt * Math.sqrt(densityRatio(altitudeFt)), MIN_IAS_KT - 15);
+
+        GroundElevation terrain = this.terrain;
+        if (terrain != null) {
+            double groundFt = terrain.elevationFt(position());
+            if (altitudeFt <= groundFt) touchDown(groundFt);
+        }
+    }
+
+    /**
+     * The ground roll: thrust against drag and the wheels' friction along the heading, nosewheel
+     * steering, rotation from Vr, and lift-off once the wing carries the weight.
+     */
+    private void integrateOnGround(double dt, AutopilotTargets targets, WindField wind) {
+        double sigma = densityRatio(altitudeFt);
+        WindVector w = windAt(wind);
+        indicatedKt = airspeedOnTheRoll(w, sigma);
+        double tasMs = trueAirspeed() * KT_TO_MS;
+
+        engine.setThrottle(throttle);
+        engine.step(dt, trueAirspeed(), sigma);
+
+        // Rotation: the nose follows the pilot's (or the flight director's) pitch from Vr, within
+        // what the tail allows; below Vr it comes back down
+        double commandedPitch = targets.vertical() == AutopilotTargets.VerticalMode.PITCH
+                ? valueOr(targets.pitch(), 0) : 0;
+        double wantedPitch = indicatedKt >= VR_KT ? clamp(commandedPitch, 0, MAX_GROUND_PITCH_DEG) : 0;
+        groundPitchDeg = approach(groundPitchDeg, wantedPitch, ROTATION_RATE_DEG_S * dt);
+
+        // Forces along the runway
+        double cl = groundLiftCoefficient();
+        double liftN = dynamicPressurePa() * WING_AREA_M2 * cl;
+        double dragN = dragNewtons(cl);
+        double frictionN = (brakes ? BRAKING_FRICTION : ROLLING_FRICTION) * Math.max(weightNewtons() - liftN, 0);
+        double pushN = engine.thrustNewtons(tasMs) - dragN;
+        double speedMs = groundRollKt * KT_TO_MS;
+        if (speedMs > 0 || Math.abs(pushN) > frictionN) {
+            double resisting = speedMs > 0 ? frictionN : Math.signum(pushN) * frictionN;
+            double next = speedMs + (pushN - resisting) / massKg() * dt;
+            // Friction stops the aircraft; it never pushes it backwards
+            speedMs = speedMs > 0 && next < 0 ? 0 : Math.max(next, 0);
+        }
+        groundRollKt = speedMs / KT_TO_MS;
+
+        // Nosewheel steering: the roll input sets the turn rate, fading out near standstill
+        double steerRate = targets.bank() != null
+                ? targets.bank() * STEER_RATE_PER_DEG_BANK
+                : normalize180(targets.heading() - headingDeg) * STEER_RATE_PER_DEG_ERROR;
+        double turnRateDegS = clamp(steerRate, -MAX_STEER_RATE_DEG_S, MAX_STEER_RATE_DEG_S)
+                * Math.min(1, groundRollKt / STEER_FULL_SPEED_KT);
+        headingDeg = normalize360(headingDeg + turnRateDegS * dt);
+        bankDeg = 0;
+        verticalSpeedFpm = 0;
+
+        // Position: along the heading at the ground speed; the wheels don't drift
+        double headingRad = Math.toRadians(headingDeg);
+        latitude += groundRollKt * Math.cos(headingRad) * dt / 3600 / NM_PER_DEG_LAT;
+        longitude += groundRollKt * Math.sin(headingRad) * dt / 3600
+                / (NM_PER_DEG_LAT * Math.cos(Math.toRadians(latitude)));
+        elapsedSeconds += dt;
+        altitudeFt = terrain == null ? altitudeFt : terrain.elevationFt(position());
+        indicatedKt = airspeedOnTheRoll(windAt(wind), densityRatio(altitudeFt));
+
+        // Lift-off: the airborne model takes over, its angle of attack the attitude on the wheels
+        if (liftN >= weightNewtons()) onGround = false;
+    }
+
+    /** On the ground: the indicated airspeed from the ground speed and the headwind. */
+    private double airspeedOnTheRoll(WindVector w, double sigma) {
+        double headingRad = Math.toRadians(headingDeg);
+        double headwindKt = -(w.northKt() * Math.cos(headingRad) + w.eastKt() * Math.sin(headingRad));
+        return Math.max(groundRollKt + headwindKt, 0) * Math.sqrt(sigma);
+    }
+
+    /**
+     * Touchdown: the descent stops at the ground, however fast (no crash is modelled), and the
+     * ground roll goes on at the speed over the ground along the heading.
+     */
+    private void touchDown(double groundFt) {
+        groundPitchDeg = clamp(pitch(), 0, MAX_GROUND_PITCH_DEG);
+        WindVector groundVelocity = groundVelocity();
+        double headingRad = Math.toRadians(headingDeg);
+        groundRollKt = Math.max(0,
+                groundVelocity.northKt() * Math.cos(headingRad) + groundVelocity.eastKt() * Math.sin(headingRad));
+        altitudeFt = groundFt;
+        verticalSpeedFpm = 0;
+        bankDeg = 0;
+        onGround = true;
+        indicatedKt = airspeedOnTheRoll(currentWind(), densityRatio(altitudeFt));
     }
 
     /**
@@ -294,9 +463,17 @@ public class FlightModel {
     }
 
     private double dragNewtons() {
-        double cl = liftCoefficient();
+        return dragNewtons(liftCoefficient());
+    }
+
+    private double dragNewtons(double cl) {
         double induced = cl * cl / (Math.PI * OSWALD_EFFICIENCY * ASPECT_RATIO);
         return dynamicPressurePa() * WING_AREA_M2 * (ZERO_LIFT_DRAG + induced);
+    }
+
+    /** On the ground the wing meets the air at the attitude on the wheels. */
+    private double groundLiftCoefficient() {
+        return LIFT_AT_ZERO_AOA + LIFT_PER_DEG_AOA * Math.min(groundPitchDeg, MAX_AOA_DEG);
     }
 
     /** Angle of attack in degrees: higher at lower airspeeds and in turns. */
@@ -320,11 +497,13 @@ public class FlightModel {
     }
 
     public double groundSpeed() {
+        if (onGround) return groundRollKt;
         return currentWind().isCalm() ? trueAirspeed() : groundVelocity().speedKt();
     }
 
     /** The direction of movement over the ground, 0-360; the heading when calm or not moving. */
     public double track() {
+        if (onGround) return headingDeg;
         WindVector ground = groundVelocity();
         if (currentWind().isCalm() || ground.speedKt() < 1e-6) return headingDeg;
         return normalize360(Math.toDegrees(Math.atan2(ground.eastKt(), ground.northKt())));
@@ -332,6 +511,7 @@ public class FlightModel {
 
     /** Pitch: the flight path angle plus the angle of attack. */
     public double pitch() {
+        if (onGround) return groundPitchDeg;
         double flightPathRatio = clamp(verticalSpeedFpm / FPM_PER_MS / Math.max(trueAirspeed() * KT_TO_MS, 1), -1, 1);
         return Math.toDegrees(Math.asin(flightPathRatio)) + angleOfAttack();
     }
