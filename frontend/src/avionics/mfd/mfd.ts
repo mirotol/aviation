@@ -3,7 +3,7 @@ import { isKey, isKnobTurn, KeyId } from '../core/bezel';
 import { InputRouter } from '../core/inputRouter';
 import { deferredNavigation, EMPTY_MENU, SoftkeyMenuSystem } from '../core/softkeys';
 import { MAIN_PAGE_GROUPS, MFD_PAGE_CATALOG, MFDPageGroup, PageInfo } from './pageCatalog';
-import { createMfdMenus, MfdMenuActions } from './mfdMenus';
+import { createMfdMenus, MfdMenuActions, MfdMenuId } from './mfdMenus';
 
 /** Navigation map ranges in nautical miles, selected with the RANGE knob. */
 export const MAP_RANGES_NM = [2, 5, 10, 20, 40, 80, 160, 320] as const;
@@ -33,7 +33,20 @@ export const mapRangeNM = (s: MfdState) => MAP_RANGES_NM[s.mapRangeIndex];
 
 const wrap = (value: number, length: number) => (value + length) % length;
 
-export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
+export interface MfdOptions {
+  /**
+   * The root menu for a page, when it depends on the page's state (the Flight Plan Catalog shows
+   * the Stored Flight Plan Page's softkeys while a plan is open). Defaults to `PageInfo.menu`;
+   * call `softkeys.refresh()` when the answer changes.
+   */
+  menuFor?: (page: PageInfo) => MfdMenuId | undefined;
+}
+
+export function createMfd(
+  router: InputRouter,
+  actions: MfdMenuActions = {},
+  options: MfdOptions = {}
+) {
   const store = createStore<MfdState>({
     group: 'MAP',
     selections: { MAP: 0, WPT: 0, AUX: 0, FPL: 0, NRST: 0, PROC: 0 },
@@ -118,7 +131,8 @@ export function createMfd(router: InputRouter, actions: MfdMenuActions = {}) {
     { ...actions, closeProcedures: closeProc }
   );
   const rootMenu = () => {
-    const id = currentPage(store.get()).menu;
+    const page = currentPage(store.get());
+    const id = options.menuFor ? options.menuFor(page) : page.menu;
     return id ? menus[id] : EMPTY_MENU;
   };
   const softkeys = new SoftkeyMenuSystem(rootMenu);

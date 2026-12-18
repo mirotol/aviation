@@ -15,6 +15,8 @@ export type MfdMenuId =
   | 'nearestAirports'
   | 'nearestVors'
   | 'activeFlightPlan'
+  | 'flightPlanCatalog'
+  | 'storedFlightPlan'
   | 'systemSetup'
   | 'procedure';
 
@@ -39,6 +41,18 @@ export interface MfdMenuActions {
   selectNearestVor?: () => void;
   /** NRST – Nearest VOR > FREQ: cursor on the selected VOR's frequency. */
   selectNearestVorFrequency?: () => void;
+  /** FPL – Flight Plan Catalog > New: a blank stored flight plan. */
+  newFlightPlan?: () => void;
+  /** FPL – Flight Plan Catalog > Activate: asks to activate the highlighted plan. */
+  activateStoredFlightPlan?: () => void;
+  /** FPL – Flight Plan Catalog > Invert: asks to invert and activate the highlighted plan. */
+  invertStoredFlightPlan?: () => void;
+  /** FPL – Flight Plan Catalog > Edit: opens the highlighted plan's Stored Flight Plan Page. */
+  editStoredFlightPlan?: () => void;
+  /** FPL – Flight Plan Catalog > Copy: asks to copy the highlighted plan. */
+  copyStoredFlightPlan?: () => void;
+  /** FPL – Flight Plan Catalog > Delete: asks to delete the highlighted plan. */
+  deleteStoredFlightPlan?: () => void;
 }
 
 export function createMfdMenus(
@@ -159,6 +173,30 @@ export function createMfdMenus(
       8: { label: 'ATK OFS' },
       9: { label: 'ACT Leg' },
       10: { label: 'Charts' },
+      11: { label: 'Checklist' },
+    }),
+    // Fig. 5-62 shows Map Opt … Export, then a dimmed Checklist at the right end. Its left edge is
+    // cropped; slots are inferred by lining the keys up under the 12 bezel buttons, which puts Map
+    // Opt in slot 2 as on the other map pages (the Working Title NXi has no catalog page).
+    // Import and Export need an SD card, which isn't modelled.
+    flightPlanCatalog: menu({
+      0: engine,
+      2: mapOpt,
+      3: { label: 'New', action: actions.newFlightPlan },
+      4: { label: 'Activate', action: actions.activateStoredFlightPlan },
+      5: { label: 'Invert', action: actions.invertStoredFlightPlan },
+      6: { label: 'Edit', action: actions.editStoredFlightPlan },
+      7: { label: 'Copy', action: actions.copyStoredFlightPlan },
+      8: { label: 'Delete', action: actions.deleteStoredFlightPlan },
+      9: { label: 'Import' },
+      10: { label: 'Export' },
+      11: { label: 'Checklist' },
+    }),
+    // The Stored Flight Plan Page. The guide names LD DP, LD STAR and LD APR softkeys there but
+    // not their slots, and procedures in stored plans aren't modelled, so they are left out.
+    storedFlightPlan: menu({
+      0: engine,
+      2: mapOpt,
       11: { label: 'Checklist' },
     }),
     systemSetup: menu({
