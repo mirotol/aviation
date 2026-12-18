@@ -8,14 +8,14 @@ It doesn't explain the G1000 itself. For that, read Garmin's _G1000 NXi Pilot's 
 
 Each one is a short flight, 10–15 minutes at the speeds suggested, with numbered steps and what you should see after each.
 
-| #   | Scenario                                         | Covers                                                                                 |
-| --- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| 01  | _Basic autopilot (to do)_                        | HDG, ALT, VS, FLC, NOSE UP/DN                                                          |
-| 02  | _Flight plan and direct-to (to do)_              | FPL, Direct-to, NAV on GPS                                                             |
-| 03  | _VOR navigation and the audio panel (to do)_     | NAV tuning, ident, CDI, bearing pointers                                               |
-| 04  | [ILS 04R at Helsinki-Vantaa](04-ils-efhk-04r.md) | PROC, auto-tune, APR, the switch from GPS to LOC, LOC/GS, markers, GA, missed approach |
-| 05  | _RNP (LPV) at Rovaniemi (to do)_                 | GPS approach, CDI scaling, glidepath, GP                                               |
-| 06  | _Missed approach in depth (to do)_               | SUSP, Activate Missed Approach, Vector-to-Final                                        |
+| #   | Scenario                                                    | Covers                                                                                 |
+| --- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 01  | [Basic autopilot](01-basic-autopilot.md)                    | FD, AP, HDG, ALT, VS, FLC, NOSE UP/DN, the ALTS to ALT capture                         |
+| 02  | [Flight plan and Direct-To](02-flight-plan-direct-to.md)    | FPL, Direct-to, NAV on GPS, the Flight Plan Catalog                                    |
+| 03  | [VOR navigation and the audio panel](03-vor-audio-panel.md) | NAV and COM tuning, ident, CDI, CRS, bearing pointers, DME                             |
+| 04  | [ILS 04R at Helsinki-Vantaa](04-ils-efhk-04r.md)            | PROC, auto-tune, APR, the switch from GPS to LOC, LOC/GS, markers, GA, missed approach |
+| 05  | _RNP (LPV) at Rovaniemi (to do)_                            | GPS approach, CDI scaling, glidepath, GP                                               |
+| 06  | _Missed approach in depth (to do)_                          | SUSP, Activate Missed Approach, Vector-to-Final                                        |
 
 ## Starting state
 
