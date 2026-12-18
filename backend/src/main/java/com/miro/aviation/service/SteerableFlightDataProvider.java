@@ -14,6 +14,9 @@ public interface SteerableFlightDataProvider extends FlightDataProvider {
     /** The power lever, 0 (idle) to 1 (full throttle). */
     void setThrottle(double throttle);
 
+    /** The wheel brakes, held on or off. */
+    void setBrakes(boolean brakes);
+
     /** The wind to fly in. An invalid setting ({@link WindSetting#isValid()}) is ignored. */
     void setWind(WindSetting wind);
 }
