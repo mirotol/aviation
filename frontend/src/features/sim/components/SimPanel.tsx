@@ -4,7 +4,7 @@ import { clearFlightPlan, editFlightPlan, useFlightPlan } from '../../../avionic
 import { useFlightData } from '../../../avionics/telemetry';
 import { useAvailableFlights } from '../../playback/hooks/useAvailableFlights';
 import { WindControl } from '../../playback/components/WindControl';
-import { FLIGHT_PLAN_PRESETS } from '../../navigation/data/flightPlanPresets';
+import { FLIGHT_PLAN_PRESETS } from '../../../avionics/fms/flightPlanPresets';
 import '../styles/SimPanel.css';
 
 const TABS = [
