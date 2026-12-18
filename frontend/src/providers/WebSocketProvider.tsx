@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, ReactNode, useCallback } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import { WebSocketContext } from './WebSocketContext';
+import { SIM_STARTS, SimStart, WebSocketContext } from './WebSocketContext';
 import { setSnapshot } from '../avionics/telemetry';
 import { notifyChannelReset, setCommandSender } from '../avionics/link';
 
@@ -18,15 +18,16 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
   const [reconnectCountdown, setReconnectCountdown] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [speed, setSpeedState] = useState(1.0);
+  const [simStart, setSimStart] = useState<SimStart>('airborne');
 
   const clientRef = useRef<Client | null>(null);
   const timerRef = useRef<number | null>(null);
 
   // Keep track of current state in refs
-  const stateRef = useRef({ isPaused, speed, activeProvider, selectedFlight });
+  const stateRef = useRef({ isPaused, speed, activeProvider, selectedFlight, simStart });
   useEffect(() => {
-    stateRef.current = { isPaused, speed, activeProvider, selectedFlight };
-  }, [isPaused, speed, activeProvider, selectedFlight]);
+    stateRef.current = { isPaused, speed, activeProvider, selectedFlight, simStart };
+  }, [isPaused, speed, activeProvider, selectedFlight, simStart]);
 
   const startCountdown = () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -73,7 +74,11 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
         const current = stateRef.current;
         client.publish({
           destination: '/app/switchProvider',
-          body: JSON.stringify({ type: current.activeProvider, fileName: current.selectedFlight }),
+          body: JSON.stringify({
+            type: current.activeProvider,
+            fileName: current.selectedFlight,
+            start: SIM_STARTS[current.simStart],
+          }),
         });
         client.publish({
           destination: '/app/pause',
@@ -109,24 +114,45 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
     // The connection should stay open during provider switches.
   }, []);
 
-  const switchProvider = useCallback((provider: 'simulated' | 'recorded', fileName?: string) => {
-    if (clientRef.current?.connected) {
-      // Send everything in ONE payload to avoid race conditions
-      clientRef.current.publish({
-        destination: '/app/switchProvider',
-        body: JSON.stringify({
-          type: provider,
-          fileName: fileName,
-          paused: stateRef.current.isPaused, // Use current UI state
-          speed: stateRef.current.speed,
-        }),
-      });
-      // A new provider starts with default state: resend autopilot targets etc.
-      notifyChannelReset();
-    }
-    setActiveProvider(provider);
-    if (fileName) setSelectedFlight(fileName);
-  }, []);
+  const publishProvider = useCallback(
+    (provider: 'simulated' | 'recorded', fileName: string | undefined, start: SimStart) => {
+      if (clientRef.current?.connected) {
+        // Send everything in ONE payload to avoid race conditions
+        clientRef.current.publish({
+          destination: '/app/switchProvider',
+          body: JSON.stringify({
+            type: provider,
+            fileName: fileName,
+            start: provider === 'simulated' ? SIM_STARTS[start] : null,
+            paused: stateRef.current.isPaused, // Use current UI state
+            speed: stateRef.current.speed,
+          }),
+        });
+        // A new provider starts with default state: resend autopilot targets etc.
+        notifyChannelReset();
+      }
+    },
+    []
+  );
+
+  const switchProvider = useCallback(
+    (provider: 'simulated' | 'recorded', fileName?: string) => {
+      publishProvider(provider, fileName, stateRef.current.simStart);
+      setActiveProvider(provider);
+      if (fileName) setSelectedFlight(fileName);
+    },
+    [publishProvider]
+  );
+
+  const restartSimulator = useCallback(
+    (start: SimStart) => {
+      stateRef.current = { ...stateRef.current, simStart: start };
+      publishProvider('simulated', undefined, start);
+      setSimStart(start);
+      setActiveProvider('simulated');
+    },
+    [publishProvider]
+  );
 
   const setPaused = useCallback((paused: boolean) => {
     setIsPaused(paused);
@@ -161,6 +187,8 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
     <WebSocketContext.Provider
       value={{
         switchProvider,
+        restartSimulator,
+        simStart,
         setPaused,
         setSpeed,
         seek,

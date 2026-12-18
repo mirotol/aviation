@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { goAround, throttle } from '../../../avionics/cockpit';
+import { pressGaSwitch, throttle } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useFlightData } from '../../../avionics/telemetry';
 import { isTypingTarget } from '../../cockpit/hooks/useCockpitViewPreference';
@@ -8,7 +8,7 @@ import { isTypingTarget } from '../../cockpit/hooks/useCockpitViewPreference';
  * The power lever, in the docked control bar, and the GA switch that sits above it on the
  * instrument panel (Pilot's Guide 190-02177-00, 7.1 "AFCS Controls"). Only the simulated aircraft
  * has them; a recorded flight shows nothing here. Keyboard: F1 idle, F2/F3 (or -/=) down/up,
- * F4 full, G go around.
+ * F4 full, G the GA switch (Takeoff on the ground, Go Around in the air).
  */
 export const ThrottleControl: React.FC = () => {
   const reported = useFlightData()?.engine?.throttle ?? null;
@@ -21,7 +21,7 @@ export const ThrottleControl: React.FC = () => {
       if (throttle.handleKey(e.key)) e.preventDefault();
       else if (e.key === 'g' || e.key === 'G') {
         e.preventDefault();
-        goAround();
+        pressGaSwitch();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -56,9 +56,9 @@ export const ThrottleControl: React.FC = () => {
       </label>
       <button
         className="speed-btn ga-switch"
-        aria-label="Go around"
-        title="GA switch (G): Go Around on the flight director, autopilot off, and the missed approach activated"
-        onClick={goAround}
+        aria-label="GA switch"
+        title="GA switch (G): on the ground, Takeoff on the flight director; in the air, Go Around, autopilot off, and the missed approach activated"
+        onClick={pressGaSwitch}
       >
         GA
       </button>

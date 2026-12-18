@@ -117,6 +117,6 @@ Holds aren't modelled. Once you reach HG3.6, take over with **HDG**, or load the
 
 ## What can go wrong
 
-- **You forget to go around.** The aircraft never lands: it follows the glideslope past the runway, then GS falls back to PIT and LOC to ROL. Past the runway, sequencing **suspends** at the MAP: the OBS softkey becomes **SUSP**. Press it to move on into the missed approach.
+- **You forget to go around.** The aircraft follows the glideslope down to the runway and touches down there (it simply stops descending; there's no flare), then rolls on down the runway. Pull the throttle to idle and hold **.** or **B** to brake, or press **G** and full throttle to take off again. Past the runway, sequencing **suspends** at the MAP: the OBS softkey becomes **SUSP**. Press it to move on into the missed approach.
 - **You press G well past the runway.** GA still gives you GA/GA, but the missed approach isn't activated, because NAV1 is behind the localizer and no longer receives it. Use **SUSP**, or PROC > _Activate Missed Approach_.
 - **You need another go.** PROC > _Activate Vector-to-Final_ makes the final course active from wherever you are. Fly **HDG** to intercept it and press **APR**.

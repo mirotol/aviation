@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useWebSocket } from '../../../hooks/useWebSocket';
 import { clearFlightPlan, editFlightPlan, useFlightPlan } from '../../../avionics/fms/flightPlan';
 import { useFlightData } from '../../../avionics/telemetry';
+import { newFlight } from '../../../avionics/cockpit';
+import { SimStart } from '../../../providers/WebSocketContext';
 import { useAvailableFlights } from '../../playback/hooks/useAvailableFlights';
 import { WindControl } from '../../playback/components/WindControl';
 import { FLIGHT_PLAN_PRESETS } from '../../../avionics/fms/flightPlanPresets';
@@ -89,8 +91,23 @@ export const SimPanel: React.FC<SimPanelProps> = ({ open, onClose }) => {
   );
 };
 
+/** The start positions offered, with what the button says. */
+const START_CHOICES: { start: SimStart; label: string; title: string }[] = [
+  {
+    start: 'airborne',
+    label: 'Airborne',
+    title: 'Just after departing Helsinki-Vantaa: 3000 ft, 110 KIAS, heading 040 (as on page load)',
+  },
+  {
+    start: 'EFHK 04R',
+    label: 'Runway EFHK 04R',
+    title: 'Standing at the start of runway 04R at Helsinki-Vantaa, engine at idle',
+  },
+];
+
 function ScenarioTab() {
-  const { switchProvider, activeProvider, selectedFlight } = useWebSocket();
+  const { switchProvider, restartSimulator, simStart, activeProvider, selectedFlight } =
+    useWebSocket();
   const { availableFlights } = useAvailableFlights();
   const flightPlan = useFlightPlan() ?? [];
 
@@ -142,6 +159,30 @@ function ScenarioTab() {
           </label>
         )}
       </section>
+
+      {activeProvider === 'simulated' && (
+        <section className="sim-section">
+          <h3 className="section-label">Start</h3>
+          <div className="source-buttons">
+            {START_CHOICES.map(({ start, label, title }) => (
+              <button
+                key={start}
+                type="button"
+                className={`source-btn ${simStart === start ? 'active' : ''}`}
+                aria-pressed={simStart === start}
+                title={title}
+                onClick={() => {
+                  newFlight();
+                  restartSimulator(start);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="sim-hint">Restarts the simulated aircraft there; the autopilot resets.</p>
+        </section>
+      )}
 
       {activeProvider === 'simulated' && (
         <section className="sim-section">

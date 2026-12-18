@@ -67,14 +67,28 @@ import { normalize180, normalize360 } from './fms/geo';
  *   "attempts to modify the aircraft attitude"); inferred: without flashing, the pilot asked.
  * - Inferred: GA ends Approach Mode (armed and active GS/GP with it) and cancels armed lateral
  *   modes. Each axis leaves GA when the pilot selects another mode for it; pressing GA again
- *   re-selects GA. The aircraft is always airborne here, so Takeoff Mode (TO) isn't modelled.
+ *   re-selects GA.
  * - With an approach loaded, the GA switch also activates the missed approach (cockpit.ts).
+ *
+ * Takeoff (the GA switch on the ground, Table 7-1: "Takeoff (on ground)", annunciated TO in both
+ * the lateral and the vertical field). The Pilot's Guide says no more about it, so the rest follows
+ * Go Around and the Working Title NXi (see docs/NXI_REFERENCES.md):
+ * - The flight director commands wings level and a constant 10° nose-up pitch for the rotation and
+ *   the climb-out (Working Title's GarminAPConfig: the TO director's pitch defaults to 10°, GA's to
+ *   7.5°; Garmin's Table 7-5 gives GA 7° for the 172S but no TO figure). From the sim.
+ * - ALTS arms with TO as with GA (Working Title's manageAltitudeCapture), so the climb-out levels
+ *   off at the selected altitude.
+ * - Inferred, as for GA: the switch disengages an engaged autopilot; NOSE UP/DN revert to Pitch and
+ *   Roll Hold; each axis leaves TO when another mode is selected for it; the autopilot may be
+ *   engaged afterwards and then flies TO. Working Title doesn't block engaging it in TO, and the
+ *   guide doesn't either, so engaging it on the ground is allowed (the GFC 700 isn't approved for
+ *   takeoff: fly the roll by hand and engage it in the climb). TO doesn't end at lift-off.
  *
  * VNV, CWS, BC and the yaw damper are not modelled (no VNV profiles; the Cessna NXi has no BC
  * key; the 172S has no yaw damper).
  */
 export type NavMode = 'GPS' | 'VOR' | 'LOC';
-export type LateralMode = 'ROL' | 'HDG' | NavMode | 'GA';
+export type LateralMode = 'ROL' | 'HDG' | NavMode | 'GA' | 'TO';
 
 export const isNavMode = (mode: LateralMode | null): mode is NavMode =>
   mode === 'GPS' || mode === 'VOR' || mode === 'LOC';
@@ -112,7 +126,7 @@ export interface GlidepathDeviation {
   capturable: boolean;
 }
 
-export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT' | 'GS' | 'GP' | 'GA';
+export type VerticalMode = 'PIT' | 'VS' | 'FLC' | 'ALTS' | 'ALT' | 'GS' | 'GP' | 'GA' | 'TO';
 
 export interface AutopilotState {
   selectedHeading: number;
@@ -167,6 +181,8 @@ export interface AircraftState {
   pitch: number;
   roll: number;
   heading: number;
+  /** On its wheels: the GA switch selects Takeoff instead of Go Around. Airborne when absent. */
+  onGround?: boolean;
 }
 
 export const MAX_SELECTED_ALTITUDE = 20_000;
@@ -185,6 +201,8 @@ export const FLC_STEP_KT = 1;
 export const MAX_ROLL_DEG = 22;
 /** Go Around's constant pitch, degrees nose up (Table 7-5, Reference Range). */
 export const GA_PITCH_DEG = 7;
+/** Takeoff's constant pitch, degrees nose up (Working Title's TO director default; see above). */
+export const TO_PITCH_DEG = 10;
 /** Below this bank, ROL rolls the wings level (Table 7-4). */
 export const ROL_WINGS_LEVEL_BELOW_DEG = 6;
 /** ALTS hands over to ALT within this many feet of the selected altitude (Working Title). */
@@ -283,13 +301,17 @@ export const airspeedReference = (ias: number) =>
 
 export const altitudeReference = (altitude: number) => Math.round(altitude / 10) * 10;
 
-/** Whether ALTS (selected altitude capture) is armed: with PIT, VS, FLC or GA active. */
+/** Whether ALTS (selected altitude capture) is armed: with PIT, VS, FLC, GA or TO active. */
 export const altsArmed = (s: AutopilotState) =>
   s.fdActive &&
   (s.verticalMode === 'PIT' ||
     s.verticalMode === 'VS' ||
     s.verticalMode === 'FLC' ||
-    s.verticalMode === 'GA');
+    s.verticalMode === 'GA' ||
+    s.verticalMode === 'TO');
+
+/** Go Around or Takeoff: wings level at a constant pitch, both axes. */
+const isGaOrTo = (mode: LateralMode | VerticalMode) => mode === 'GA' || mode === 'TO';
 
 const VERTICAL_KEYS: Partial<Record<KeyId, 'ALT' | 'VS' | 'FLC'>> = {
   AFCS_ALT: 'ALT',
@@ -345,24 +367,55 @@ export function createAutopilot(deps: AutopilotDeps) {
   };
 
   /**
-   * The GA switch: the flight director in Go Around, wings level at 7° nose up, with ALTS armed
-   * and the autopilot disengaged (7.2 "Go Around (GA) Modes").
+   * Go Around or Takeoff on the flight director: wings level at a constant pitch, ALTS armed, the
+   * autopilot disengaged (7.2 "Go Around (GA) Modes").
    */
-  const goAround = () => {
+  const selectGaOrTo = (mode: 'GA' | 'TO', pitch: number) => {
     const s = store.get();
     store.set({
       ...(s.apEngaged ? disengage() : {}),
       fdActive: true,
-      lateralMode: 'GA',
+      lateralMode: mode,
       lateralArmed: null,
       rollReference: 0,
-      verticalMode: 'GA',
-      pitchReference: GA_PITCH_DEG,
+      verticalMode: mode,
+      pitchReference: pitch,
       ...noApproach,
       lateralFlashUntil: 0,
       verticalFlashUntil: 0,
     });
   };
+
+  /** The GA switch in the air: Go Around, wings level at 7° nose up. */
+  const goAround = () => selectGaOrTo('GA', GA_PITCH_DEG);
+
+  /** The GA switch on the ground: Takeoff, wings level at 10° nose up (Table 7-1). */
+  const takeoff = () => selectGaOrTo('TO', TO_PITCH_DEG);
+
+  /**
+   * The GA switch (Table 7-1): Takeoff on the ground, Go Around in the air. Returns the mode it
+   * selected, so the cockpit activates the missed approach only for a go-around.
+   */
+  const pressGaSwitch = (): 'TO' | 'GA' => {
+    if (deps.aircraft()?.onGround) {
+      takeoff();
+      return 'TO';
+    }
+    goAround();
+    return 'GA';
+  };
+
+  /**
+   * A new aircraft (the simulator restarted, for example on a runway): everything back to the
+   * power-up state.
+   */
+  const reset = () => store.set({ ...INITIAL_AUTOPILOT });
+
+  /**
+   * A new aircraft from the backend (a new connection or provider): the held attitude starts again
+   * from the aircraft's own, wings level, rather than carrying over a stale one.
+   */
+  const resetManualAttitude = () => store.set({ manualPitch: null, manualBank: 0 });
 
   const pressFd = () => {
     const s = store.get();
@@ -539,12 +592,12 @@ export function createAutopilot(deps: AutopilotDeps) {
   const pressNose = (dir: 1 | -1) => {
     const s = store.get();
     if (!s.fdActive) return;
-    if (s.verticalMode === 'GA' || s.lateralMode === 'GA') {
-      // Changing the attitude in Go Around reverts to Pitch and Roll Hold (7.2).
+    if (isGaOrTo(s.verticalMode) || isGaOrTo(s.lateralMode)) {
+      // Changing the attitude in Go Around reverts to Pitch and Roll Hold (7.2); Takeoff alike.
       const a = deps.aircraft();
       store.set({
         ...defaultVertical(a),
-        ...(s.lateralMode === 'GA' ? defaultLateral(a) : {}),
+        ...(isGaOrTo(s.lateralMode) ? defaultLateral(a) : {}),
         verticalFlashUntil: 0,
       });
       return;
@@ -745,6 +798,10 @@ export function createAutopilot(deps: AutopilotDeps) {
     update,
     nudgeManualAttitude,
     goAround,
+    takeoff,
+    pressGaSwitch,
+    reset,
+    resetManualAttitude,
     navSourceChanged,
     navStationChanged,
     revertToRollHold,
@@ -880,7 +937,7 @@ export function commandedTargets(
   }
 
   const lateral: Partial<AutopilotTargets> =
-    state.lateralMode === 'ROL' || state.lateralMode === 'GA'
+    state.lateralMode === 'ROL' || isGaOrTo(state.lateralMode)
       ? { bank: state.rollReference }
       : isNavMode(state.lateralMode) && navHeading !== null
         ? { heading: navHeading }
@@ -890,6 +947,7 @@ export function commandedTargets(
     switch (state.verticalMode) {
       case 'PIT':
       case 'GA':
+      case 'TO':
         return { vertical: 'PITCH', pitch: state.pitchReference };
       case 'VS':
         return { vertical: 'VERTICAL_SPEED', verticalSpeed: state.verticalSpeedReference };
@@ -985,6 +1043,7 @@ function verticalReferenceText(s: AutopilotState): string | null {
     case 'GS':
     case 'GP':
     case 'GA':
+    case 'TO':
       return null;
   }
 }
@@ -1026,7 +1085,7 @@ export function flightDirectorCommand(
   const headingTarget =
     isNavMode(s.lateralMode) && navHeading !== null ? navHeading : s.selectedHeading;
   const roll =
-    s.lateralMode === 'ROL' || s.lateralMode === 'GA'
+    s.lateralMode === 'ROL' || isGaOrTo(s.lateralMode)
       ? s.rollReference
       : clamp(
           normalize180(headingTarget - a.heading) * FD_BANK_PER_DEG,
@@ -1044,6 +1103,7 @@ export function flightDirectorCommand(
     switch (s.verticalMode) {
       case 'PIT':
       case 'GA':
+      case 'TO':
         return s.pitchReference;
       case 'VS':
         return pitchFor(s.verticalSpeedReference);
