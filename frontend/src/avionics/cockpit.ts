@@ -9,6 +9,10 @@ import { createMfd, currentPage } from './mfd/mfd';
 import { createNearestVorPage } from './mfd/nearestVorPage';
 import { createNearestAirportsPage } from './mfd/nearestAirportsPage';
 import { createAirportInfoPage, isAirport } from './mfd/airportInfoPage';
+import { createFlightPlanCatalogPage } from './mfd/flightPlanCatalogPage';
+import { createActiveFlightPlanPageMenu } from './mfd/activeFlightPlanPageMenu';
+import { CatalogStorage, createFlightPlanCatalog } from './fms/flightPlanCatalog';
+import { FLIGHT_PLAN_PRESETS } from './fms/flightPlanPresets';
 import { createNearestAirportsData, fetchAirportDetails, fetchNearestAirports } from './navData';
 import {
   AircraftState,
@@ -30,6 +34,8 @@ import {
   activeLegInfo,
   approachActive,
   cancelDirectTo,
+  clearFlightPlan,
+  editFlightPlan,
   flightPlanStore,
   loadApproach,
   routeOf,
@@ -180,16 +186,82 @@ export const airportInfoPage = createAirportInfoPage({
   defaultAirport: () => defaultInfoAirport(),
 });
 
-export const mfd = createMfd(routers.MFD, {
-  eisDisplay: () => eis.store.get().display,
-  showEisDisplay: eis.showDisplay,
-  resetFuel: eis.resetFuel,
-  adjustFuelRemaining: eis.adjustFuelRemaining,
-  setFuelRemaining: eis.setFuelRemaining,
-  selectNearestAirport: nearestAirportsPage.selectAirportWindow,
-  selectNearestRunway: nearestAirportsPage.selectRunwayWindow,
-  selectNearestVor: nearestVorPage.selectVorWindow,
-  selectNearestVorFrequency: nearestVorPage.selectFrequencyWindow,
+/** Browser storage for the flight plan catalog, where there is one. */
+const browserStorage = (): CatalogStorage | null => {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The stored flight plans, kept across reloads. On first run they are the Simulator panel's
+ * preset plans, so the Flight Plan Catalog isn't empty.
+ */
+export const flightPlanCatalog = createFlightPlanCatalog({
+  storage: browserStorage(),
+  seed: Object.values(FLIGHT_PLAN_PRESETS),
+});
+
+/**
+ * Ground speed above which the aircraft counts as in flight for the catalog's 'Delete All'
+ * (inferred: the guide doesn't say how the system decides; the aircraft model is always airborne).
+ */
+const IN_FLIGHT_GROUND_SPEED_KT = 30;
+
+export const flightPlanCatalogPage = createFlightPlanCatalogPage({
+  catalog: flightPlanCatalog,
+  // Activating a stored plan erases the active flight plan and replaces it (Pilot's Guide 5.6).
+  activate: (waypoints) => {
+    clearFlightPlan();
+    editFlightPlan(waypoints);
+  },
+  search: searchWaypoints,
+  inFlight: () =>
+    (telemetryStore.get().snapshot?.groundTrack.groundSpeed ?? 0) > IN_FLIGHT_GROUND_SPEED_KT,
+});
+
+/** The Active Flight Plan Page's Page Menu: Store Flight Plan, Delete Flight Plan. */
+export const activeFlightPlanPageMenu = createActiveFlightPlanPageMenu({
+  catalog: flightPlanCatalog,
+  waypoints: () => flightPlanStore.get().waypoints,
+  clearPlan: clearFlightPlan,
+});
+
+export const mfd = createMfd(
+  routers.MFD,
+  {
+    eisDisplay: () => eis.store.get().display,
+    showEisDisplay: eis.showDisplay,
+    resetFuel: eis.resetFuel,
+    adjustFuelRemaining: eis.adjustFuelRemaining,
+    setFuelRemaining: eis.setFuelRemaining,
+    selectNearestAirport: nearestAirportsPage.selectAirportWindow,
+    selectNearestRunway: nearestAirportsPage.selectRunwayWindow,
+    selectNearestVor: nearestVorPage.selectVorWindow,
+    selectNearestVorFrequency: nearestVorPage.selectFrequencyWindow,
+    newFlightPlan: flightPlanCatalogPage.newPlan,
+    activateStoredFlightPlan: flightPlanCatalogPage.askActivate,
+    invertStoredFlightPlan: flightPlanCatalogPage.askInvert,
+    editStoredFlightPlan: flightPlanCatalogPage.edit,
+    copyStoredFlightPlan: flightPlanCatalogPage.askCopy,
+    deleteStoredFlightPlan: flightPlanCatalogPage.askDelete,
+  },
+  {
+    menuFor: (page) =>
+      page.id === 'FPL_CATALOG' && flightPlanCatalogPage.store.get().editing
+        ? 'storedFlightPlan'
+        : page.menu,
+  }
+);
+// The catalog's softkeys change to the Stored Flight Plan Page's while a plan is open.
+let catalogEditing = flightPlanCatalogPage.store.get().editing;
+flightPlanCatalogPage.store.subscribe(() => {
+  const { editing } = flightPlanCatalogPage.store.get();
+  if (editing === catalogEditing) return;
+  catalogEditing = editing;
+  mfd.softkeys.reset();
 });
 
 /**
@@ -224,6 +296,8 @@ mfd.store.subscribe(() => {
   nearestAirportsPage.cursorOff();
   nearestVorPage.cursorOff();
   airportInfoPage.cursorOff();
+  flightPlanCatalogPage.pageHidden();
+  activeFlightPlanPageMenu.close();
   if (pageId === 'WPT_AIRPORT') airportInfoPage.pageShown();
 });
 export const throttle = createThrottle({ telemetry: telemetryStore, send: sendCommand });

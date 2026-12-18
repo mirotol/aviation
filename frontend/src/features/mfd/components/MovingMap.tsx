@@ -6,6 +6,7 @@ import { useFlightData } from '../../../avionics/telemetry';
 import { useActiveWaypointIndex, useDirectTo, useRoute } from '../../../avionics/fms/flightPlan';
 import { useObsCourseLine } from '../../../avionics/hooks';
 import { useNearbyNavData } from '../../../hooks/useNearbyNavData';
+import type { NavPoint } from '../../../providers/WebSocketContext';
 import { useDisplayScale } from '../../../hooks/useDisplayScale';
 import { flightPlanToGeoJSON } from '../../../utils/navDataUtils';
 import { shouldShowNavPoint } from '../../../utils/navDisplayPolicy';
@@ -83,6 +84,11 @@ export interface MovingMapProps {
   hide?: { land: boolean; aviation: boolean };
   /** Draws the ownship symbol at the aircraft (default on). */
   ownship?: boolean;
+  /**
+   * A flight plan to preview as a white line, besides the active one (the Flight Plan Catalog's
+   * selected plan, Pilot's Guide Fig. 5-62).
+   */
+  preview?: readonly NavPoint[];
   /** Overlays, drawn over the map at its size. */
   children?: (geometry: MapGeometry) => React.ReactNode;
 }
@@ -99,6 +105,7 @@ const MovingMap: React.FC<MovingMapProps> = ({
   aircraftY = 0.5,
   hide,
   ownship = true,
+  preview,
   children,
 }) => {
   const snapshot = useFlightData();
@@ -177,6 +184,18 @@ const MovingMap: React.FC<MovingMapProps> = ({
       snapshot.position
     );
   }, [flightPlan, activeIndex, directTo, obsCourse, snapshot]);
+
+  const previewGeoJSON = useMemo((): GeoJSON.Feature | null => {
+    if (!preview || preview.length < 2) return null;
+    return {
+      type: 'Feature',
+      geometry: {
+        type: 'LineString',
+        coordinates: preview.map((p) => [p.longitude, p.latitude]),
+      },
+      properties: {},
+    };
+  }, [preview]);
 
   const latitude = snapshot?.position?.latitude ?? 0;
   const longitude = snapshot?.position?.longitude ?? 0;
@@ -261,6 +280,18 @@ const MovingMap: React.FC<MovingMapProps> = ({
             mapStyle={style}
             attributionControl={false}
           >
+            {/* Preview of a stored flight plan (white line) */}
+            {previewGeoJSON && (
+              <Source id="fpl-preview" type="geojson" data={previewGeoJSON}>
+                <Layer
+                  id="fpl-preview-line"
+                  type="line"
+                  layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+                  paint={{ 'line-color': '#ffffff', 'line-width': 3 }}
+                />
+              </Source>
+            )}
+
             {/* Flight Plan Path (Magenta Line) */}
             {flightPlanGeoJSON && (
               <Source id="flightplan" type="geojson" data={flightPlanGeoJSON}>

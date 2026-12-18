@@ -4,6 +4,7 @@ import { mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { mapRangeNM } from '../../../avionics/mfd/mfd';
 import MovingMap, { MapGeometry } from './MovingMap';
+import type { NavPoint } from '../../../providers/WebSocketContext';
 import '../styles/NavigationDisplay.css';
 
 // Scale factor for the compass relative to the smaller dimension of the container.
@@ -18,13 +19,13 @@ const compassRadius = ({ width, height }: { width: number; height: number }) =>
  * Moving map, track up, with the compass rose and range rings. The range is set with the MFD
  * RANGE knob (see avionics/mfd/mfd.ts).
  */
-const NavigationDisplay: React.FC = () => {
+const NavigationDisplay: React.FC<{ preview?: readonly NavPoint[] }> = ({ preview }) => {
   const snapshot = useFlightData();
   const rangeNM = useStore(mfd.store, mapRangeNM);
   const track = snapshot?.groundTrack.track ?? 0;
 
   return (
-    <MovingMap rangeNM={rangeNM} rangeRadius={compassRadius} bearing={track}>
+    <MovingMap rangeNM={rangeNM} rangeRadius={compassRadius} bearing={track} preview={preview}>
       {(geometry) => <CompassRose geometry={geometry} rangeNM={rangeNM} mapBearing={-track} />}
     </MovingMap>
   );
