@@ -1,0 +1,75 @@
+/* FPL – Flight Plan Catalog (Pilot's Guide Fig. 5-62): titled boxes beside the map. */
+.catalog-count {
+  margin-left: 8px;
+}
+
+.catalog-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 17px;
+  white-space: nowrap;
+}
+
+.catalog-number {
+  width: 20px;
+  text-align: right;
+}
+
+.catalog-name {
+  color: var(--universal-cyan);
+  letter-spacing: 0.5px;
+}
+
+.catalog-choice {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--universal-cyan);
+  font-size: 11px;
+}
+
+.catalog-label {
+  font-size: 11px;
+}
+
+.catalog-value {
+  min-width: 70px;
+  text-align: left;
+}
+
+.catalog-hint {
+  margin-top: auto;
+  text-align: center;
+  font-size: 10px;
+}
+
+/* The Stored Flight Plan Page: the map with the stored plan beside it, as the FPL page. */
+.stored-fpl-page {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.stored-fpl-map {
+  flex: 1;
+  height: 100%;
+  position: relative;
+}
+
+.stored-fpl-panel {
+  width: 50%;
+  height: 100%;
+  position: relative;
+}
+
+/* The cursor's black text wins over the cyan of plan names. */
+.catalog-name.info-focused {
+  color: #000;
+}

@@ -243,3 +243,9 @@
 .fpl-role {
   font-size: 0.8em;
 }
+
+/* The cursor's black text wins over the cyan of identifiers, courses and altitudes (last, so it
+   also beats the equally specific runway-row rule). */
+.fpl-row .cell-focused {
+  color: #000;
+}

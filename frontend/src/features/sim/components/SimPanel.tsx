@@ -6,7 +6,7 @@ import { newFlight } from '../../../avionics/cockpit';
 import { SimStart } from '../../../providers/WebSocketContext';
 import { useAvailableFlights } from '../../playback/hooks/useAvailableFlights';
 import { WindControl } from '../../playback/components/WindControl';
-import { FLIGHT_PLAN_PRESETS } from '../../navigation/data/flightPlanPresets';
+import { FLIGHT_PLAN_PRESETS } from '../../../avionics/fms/flightPlanPresets';
 import '../styles/SimPanel.css';
 
 const TABS = [

@@ -59,7 +59,7 @@ export const MFD_PAGE_CATALOG: Record<MFDPageGroup, readonly PageInfo[]> = {
   ],
   FPL: [
     { id: 'FPL_ACTIVE', name: 'Active Flight Plan', menu: 'activeFlightPlan' },
-    { id: 'FPL_CATALOG', name: 'Flight Plan Catalog' },
+    { id: 'FPL_CATALOG', name: 'Flight Plan Catalog', menu: 'flightPlanCatalog' },
   ],
   NRST: [
     { id: 'NRST_APT', name: 'Nearest Airports', menu: 'nearestAirports' },

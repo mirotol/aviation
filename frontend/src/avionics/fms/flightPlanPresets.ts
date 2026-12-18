@@ -1,4 +1,4 @@
-import { NavPoint } from '../../../providers/WebSocketContext';
+import { NavPoint } from '../../providers/WebSocketContext';
 
 export const FLIGHT_PLAN_PRESETS: Record<string, NavPoint[]> = {
   'Helsinki Local': [

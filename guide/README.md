@@ -94,13 +94,28 @@ Open the Simulator panel, and on the _Scenario_ tab press **Runway EFHK 04R**. T
 
 Landing is the reverse: descend to the runway and the aircraft stops descending when the wheels touch (there's no flare or crash), and rolls on. Idle (**F1**) and hold **.** or **B** to brake. The ground is flat at the elevation of the nearest airport within 10 NM (sea level farther away), so you can land at another airport too.
 
+## Stored flight plans (Flight Plan Catalog)
+
+The MFD keeps up to 99 flight plans. Press **FPL**, then turn the small FMS knob one click clockwise to reach the **Flight Plan Catalog**. On first run it holds the Scenario tab's preset plans. Stored plans are saved in the browser, so they survive a reload.
+
+- **Push FMS** for the cursor, then turn either FMS knob to pick a plan. Flight Plan Info shows its departure, destination and total distance, and the map draws it as a white line.
+- **Activate** (or ENT, ENT) replaces the active flight plan with it; **Invert** activates it back to front. The stored plan doesn't change.
+- **New** opens a blank plan in the first empty slot and **Edit** opens the selected one. You enter waypoints the same way as on the Active Flight Plan page. Push FMS (or CLR) to go back to the catalog.
+- **Copy** puts a copy in the first empty slot. **Delete** (or CLR) deletes the selected plan.
+- **MENU** opens the Page Menu with the same options plus **Delete All**. As on the real unit, Delete All isn't available in flight: it stays dimmed until the aircraft stands (or rolls slowly) on the ground, for example after a runway start.
+- Every change asks first: ENT on **OK** goes ahead, and CLR cancels.
+
+To keep the active flight plan, press MENU on the Active Flight Plan page and choose **Store Flight Plan**. **Delete Flight Plan** in the same menu clears the active plan.
+
+Only waypoints are stored, without procedures. Import/Export (SD card) isn't modelled.
+
 ## What is and isn't modelled
 
 Modelled, in outline:
 
 - **AFCS:** HDG, NAV (GPS, VOR, LOC), APR (LOC + GS, GPS + GP), ALT, ALTS, VS, FLC, PIT/ROL, GA, TO.
 - **The ground:** a runway start, the takeoff roll, rotation and lift-off, touchdown and the landing roll, nosewheel steering and wheel brakes.
-- **FMS:** direct-to, flight plans, approaches loaded from PROC.
+- **FMS:** direct-to, flight plans, the Flight Plan Catalog (stored flight plans), approaches loaded from PROC.
 - **Approaches:** ILS at EFHK 04R/22L and EFRO 21; RNP (LPV only) at EFHK 04R/22L and EFRO 03/21.
 - **Radios:** COM1/COM2 tune at 8.33 kHz spacing; NAV radios receive real VORs and localizers with glideslopes; marker beacons, DME and the GMA 1347 audio panel are modelled.
 

@@ -1,0 +1,66 @@
+/* MFD Page Menu and OK/CANCEL confirmation windows: grey framed, cyan options. */
+.page-menu,
+.confirm-window {
+  position: absolute;
+  z-index: 20;
+  background: #1b1d20;
+  border: 2px solid #8a8f96;
+  border-radius: 3px;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.9);
+  color: #fff;
+  font-size: 13px;
+}
+
+.page-menu {
+  top: 24px;
+  right: 8px;
+  width: 230px;
+  padding: 4px 6px 6px;
+}
+
+.page-menu-title {
+  text-align: center;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.page-menu-option {
+  padding: 1px 4px;
+  color: var(--universal-cyan);
+  white-space: nowrap;
+}
+
+.page-menu-option.disabled {
+  color: #6b7078;
+}
+
+.confirm-window {
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 240px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.confirm-message {
+  margin-bottom: 8px;
+}
+
+.confirm-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  color: var(--universal-cyan);
+}
+
+.confirm-or {
+  color: #fff;
+}
+
+.page-menu .focused,
+.confirm-window .focused {
+  background: var(--universal-cyan);
+  color: #000;
+  padding: 0 3px;
+}
