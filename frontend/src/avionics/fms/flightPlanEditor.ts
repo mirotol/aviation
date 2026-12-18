@@ -56,6 +56,11 @@ export interface FlightPlanEditorState {
 export interface FlightPlanEditorDeps {
   getPlan(): readonly NavPoint[] | null;
   editPlan(plan: NavPoint[]): void;
+  /**
+   * Inserts a waypoint in front of the one at `index`. The active flight plan needs this to keep
+   * its active leg right (`insertFlightPlanWaypoint`); without it the insert goes to `editPlan`.
+   */
+  insertWaypoint?(index: number, waypoint: NavPoint): void;
   search(ident: string): Promise<NavPoint[]>;
   /** Closes the Active Flight Plan page (CLR with nothing to cancel). */
   closePage(): void;
@@ -160,14 +165,17 @@ export function createFlightPlanEditor(deps: FlightPlanEditorDeps) {
     let nextRow = row;
     if (line.planIndex !== undefined) {
       plan[line.planIndex] = waypoint;
+      deps.editPlan(plan);
     } else {
-      plan.splice(line.insertAt!, 0, waypoint);
+      const at = line.insertAt!;
+      plan.splice(at, 0, waypoint);
+      if (deps.insertWaypoint) deps.insertWaypoint(at, waypoint);
+      else deps.editPlan(plan);
       // Move to the line after the new waypoint, ready for the next entry.
       const newRows = buildRows(plan);
-      const inserted = newRows.findIndex((r) => r.planIndex === line.insertAt);
+      const inserted = newRows.findIndex((r) => r.planIndex === at);
       nextRow = Math.min(inserted + 1, newRows.length - 1);
     }
-    deps.editPlan(plan);
     closePopup();
     store.set({ row: nextRow });
   };

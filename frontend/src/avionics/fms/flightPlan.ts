@@ -127,6 +127,31 @@ export function editFlightPlan(waypoints: NavPoint[]) {
   flightPlanStore.set((s) => replaceRoute(s, { waypoints, approach: s.approach }));
 }
 
+/**
+ * Inserts `waypoint` into the plan in front of the waypoint at `index` (Pilot's Guide 5.6,
+ * "Adding Waypoints to an Existing Flight Plan", printed 187–188: the new waypoint goes in front
+ * of the highlighted one, and the active plan changes as each waypoint is entered).
+ *
+ * In front of the active waypoint, the new waypoint becomes the active one: the active leg now
+ * runs from the waypoint before it to the new waypoint, so nothing is skipped. An on-route
+ * direct-to ends, since its waypoint is no longer the active one. Further back, the active
+ * waypoint stays where it is. (From the sim: the Working Title NXi's Fms.planAddLeg keeps the
+ * active leg index for an insert at the active leg, so the new leg becomes active; the guide
+ * doesn't say.)
+ */
+export function insertFlightPlanWaypoint(index: number, waypoint: NavPoint) {
+  flightPlanStore.set((s) => {
+    const waypoints = [...(s.waypoints ?? [])];
+    waypoints.splice(index, 0, waypoint);
+    const update = replaceRoute(s, { waypoints, approach: s.approach });
+    // The active waypoint must be a plan waypoint, not an approach fix that shares its index.
+    const intoActiveLeg =
+      index > 0 && index === s.activeIndex && s.waypoints?.[index] === routeOf(s)[index];
+    if (!intoActiveLeg) return update;
+    return { ...update, activeIndex: index, directTo: s.directTo?.onRoute ? null : s.directTo };
+  });
+}
+
 /** Deletes the flight plan, its approach with it. An off-route direct-to stays. */
 export function clearFlightPlan() {
   flightPlanStore.set((s) => ({

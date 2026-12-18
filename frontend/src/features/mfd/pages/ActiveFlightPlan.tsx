@@ -5,6 +5,7 @@ import { useInputLayer } from '../../../avionics/hooks';
 import {
   editFlightPlan,
   flightPlanStore,
+  insertFlightPlanWaypoint,
   legData,
   useActiveWaypointIndex,
   useFlightPlan,
@@ -32,6 +33,7 @@ export const ActiveFlightPlan: React.FC = () => {
     createFlightPlanEditor({
       getPlan: () => flightPlanStore.get().waypoints,
       editPlan: editFlightPlan,
+      insertWaypoint: insertFlightPlanWaypoint,
       search: searchWaypoints,
       closePage: () => mfd.toggleFpl(),
     })
