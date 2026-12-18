@@ -7,6 +7,7 @@ import { useFlightData } from '../../../avionics/telemetry';
 import { useActiveLeg } from '../../../avionics/hooks';
 import { formatDuration } from '../../../utils/timeUtils';
 import { formatMetric } from '../../../utils/metricUtils';
+import { ComFrequencyBox } from '../../../components/common/ComFrequencyBox';
 import '../styles/MFDPageHeader.css';
 
 interface MFDPageHeaderProps {
@@ -60,7 +61,9 @@ export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
         </div>
       </div>
 
-      <div className="header-section right">COM INFO</div>
+      <div className="header-section right">
+        <ComFrequencyBox />
+      </div>
     </div>
   );
 };

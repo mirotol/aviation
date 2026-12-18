@@ -45,7 +45,16 @@ export type BezelEvent =
   | { type: 'knobTurn'; display: DisplayId; knob: KnobId; ring: 'outer' | 'inner'; dir: Direction }
   | { type: 'knobPush'; display: DisplayId; knob: KnobId }
   | { type: 'key'; display: DisplayId; key: KeyId }
+  /** A key held down for its hold time (`KEY_HOLD_MS`), published instead of the press. */
+  | { type: 'keyHold'; display: DisplayId; key: KeyId }
   | { type: 'softkey'; display: DisplayId; index: number };
+
+/**
+ * The keys with a press-and-hold function and how long they must be held, in ms. A held key
+ * publishes `keyHold` once the time is up and no `key` press on release.
+ * - COM_SWAP: EMERG, 121.500 MHz into the active field (Pilot's Guide 190-02177-00, 4.1).
+ */
+export const KEY_HOLD_MS: Partial<Record<KeyId, number>> = { COM_SWAP: 2000 };
 
 export type KnobTurnEvent = Extract<BezelEvent, { type: 'knobTurn' }>;
 
@@ -97,3 +106,5 @@ export const isKnobTurn = <K extends KnobId>(
 export const isKnobPush = (e: BezelEvent, knob: KnobId) => e.type === 'knobPush' && e.knob === knob;
 
 export const isKey = (e: BezelEvent, key: KeyId) => e.type === 'key' && e.key === key;
+
+export const isKeyHold = (e: BezelEvent, key: KeyId) => e.type === 'keyHold' && e.key === key;
