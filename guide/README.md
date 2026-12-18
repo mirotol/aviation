@@ -1,0 +1,99 @@
+# Flying the simulator
+
+This guide is how to use the cockpit. It lives outside the app on purpose: the app imitates the real G1000 NXi, which has no help screens.
+
+It doesn't explain the G1000 itself. For that, read Garmin's _G1000 NXi Pilot's Guide_ (190-02177-00). Each scenario names the section to look at. This guide covers what's specific to the simulator: how to work the bezel with a mouse and keyboard, what's modelled and what isn't, and short flights that exercise the features in the order a pilot would use them.
+
+## Scenarios
+
+Each one is a short flight, 10–15 minutes at the speeds suggested, with numbered steps and what you should see after each.
+
+| #   | Scenario                                         | Covers                                                                                 |
+| --- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| 01  | _Basic autopilot (to do)_                        | HDG, ALT, VS, FLC, NOSE UP/DN                                                          |
+| 02  | _Flight plan and direct-to (to do)_              | FPL, Direct-to, NAV on GPS                                                             |
+| 03  | _VOR navigation and the audio panel (to do)_     | NAV tuning, ident, CDI, bearing pointers                                               |
+| 04  | [ILS 04R at Helsinki-Vantaa](04-ils-efhk-04r.md) | PROC, auto-tune, APR, the switch from GPS to LOC, LOC/GS, markers, GA, missed approach |
+| 05  | _RNP (LPV) at Rovaniemi (to do)_                 | GPS approach, CDI scaling, glidepath, GP                                               |
+| 06  | _Missed approach in depth (to do)_               | SUSP, Activate Missed Approach, Vector-to-Final                                        |
+
+## Starting state
+
+Every page load gives you a fresh **simulated** Cessna 172S:
+
+- airborne just after departing Helsinki-Vantaa (EFHK), 3000 ft, 110 KIAS, heading 040;
+- autopilot and flight director off, no flight plan, light wind;
+- COM1 transmitting, speaker on, marker audio on (low sensitivity), NAV/DME ident audio off.
+
+**Reload the page to start over.** Each browser connection gets its own aircraft.
+
+## Working the bezel
+
+| Control           | How                                                                                                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keys and softkeys | Click.                                                                                                                                                                                                     |
+| Knob, turn        | Mouse wheel over the knob. On a dual knob, the **outer ring** is the large knob and the **centre** the small one. Wheel up is clockwise. One wheel notch is one detent; very fast scrolling drops detents. |
+| Knob, push        | Click the knob. The label under it says what pushing does (for example HDG: _PUSH HDG SYNC_).                                                                                                              |
+
+The knobs and what they do:
+
+| Knob            | Outer (large)                                               | Inner (small)                                                      | Push                                                     |
+| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| NAV (left, top) | MHz of the standby frequency                                | kHz                                                                | Moves the tuning box between NAV1 and NAV2               |
+| NAV VOL         | Volume                                                      | (single knob)                                                      | Ident audio on/off (ID)                                  |
+| HDG             | Heading bug, 1° per detent                                  | (same)                                                             | HDG SYNC: bug to the current heading                     |
+| ALT             | Selected altitude ±1000 ft                                  | ±100 ft                                                            | —                                                        |
+| BARO / CRS      | Altimeter setting, 0.01 inHg                                | Course, on a VOR/LOC or in OBS mode                                | Course sync: to the station, or to the active leg in OBS |
+| RANGE           | Map range                                                   | (single knob)                                                      | —                                                        |
+| FMS             | Moves the cursor between fields; on the MFD, the page group | Changes a character, opens or scrolls a list; on the MFD, the page | CRSR: cursor on/off, on pages that have one              |
+
+The double-arrow key next to the NAV knob swaps the active and standby frequencies. COM tuning isn't modelled yet: the COM knobs and the COM swap key do nothing. Standard pressure is the PFD Opt > STD Baro softkey.
+
+The PFD and the MFD each have their own bezel and controls, as in the real aircraft. Most things work from either one.
+
+## Keyboard
+
+| Key                   | Does                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1 / 2 / 3**         | PFD only / MFD only / both side by side                                                                                                                                        |
+| **F**                 | Full screen                                                                                                                                                                    |
+| **H**                 | Hide the simulator's controls, so only the displays show                                                                                                                       |
+| **Arrow keys**        | Hand-flying with the autopilot off: Up pushes (nose down), Down pulls, Left/Right roll. The aircraft holds the attitude you leave it in. A gamepad's left stick does the same. |
+| **F1 / F2 / F3 / F4** | Throttle idle / less / more / full. **-** and **=** also work for less and more.                                                                                               |
+| **G**                 | The GA (go-around) switch                                                                                                                                                      |
+| **Esc**               | Closes the Simulator panel                                                                                                                                                     |
+
+Keys are ignored while a text field has focus.
+
+## The simulator's own controls
+
+These sit outside the aircraft, like an instructor station.
+
+- **Bottom bar:** play/pause, simulation speed (0.25× to 16×), throttle and the GA switch. The bezel still works while paused, so **pause while you set things up** and resume to fly.
+- **Simulator button (top right):** three tabs.
+  - _Scenario:_ Simulated or Recorded aircraft, and preset flight plans.
+  - _Environment:_ wind.
+  - _Debug:_ connection and the raw telemetry.
+- **SOUND OFF / ON** (under the audio panel) turns on the Morse idents and marker tones. It starts off so the browser never makes noise unasked. The audio panel keys (NAV1, DME, MKR/MUTE…) then choose what you hear.
+
+**Recorded** replays a real flight from a CSV file. It ignores the autopilot and your inputs, but it's useful for watching the instruments move.
+
+## What is and isn't modelled
+
+Modelled, in outline:
+
+- **AFCS:** HDG, NAV (GPS, VOR, LOC), APR (LOC + GS, GPS + GP), ALT, ALTS, VS, FLC, PIT/ROL, GA.
+- **FMS:** direct-to, flight plans, approaches loaded from PROC.
+- **Approaches:** ILS at EFHK 04R/22L and EFRO 21; RNP (LPV only) at EFHK 04R/22L and EFRO 03/21.
+- **Radios:** NAV radios receive real VORs and localizers with glideslopes; marker beacons, DME and the GMA 1347 audio panel are modelled.
+
+Not modelled (these are gaps, not bugs):
+
+- **The ground:** the aircraft is always airborne, so there's no takeoff or landing. It flies on past the runway if you let it.
+- **AFCS modes:** VNV, CWS and Takeoff mode.
+- **Procedures:** arrivals, departures and holds. Minimums aren't modelled either, so there's no DA/MDA alert and you watch the altimeter yourself.
+- **GPS approaches:** LNAV, LNAV+V, L/VNAV, LNAV CDI scaling and VOR approaches.
+- **Radios:** COM tuning, and RANGE push (pan).
+- **Audio panel:** the PILOT/PASS knob, the clearance recorder and DISPLAY BACKUP.
+
+The project's `CLAUDE.md` keeps the authoritative list under "Known gaps".
