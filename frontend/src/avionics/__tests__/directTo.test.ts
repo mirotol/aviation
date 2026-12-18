@@ -176,6 +176,30 @@ describe('Direct-to Window', () => {
     expect(dto.store.get()).toMatchObject({ waypoint: OTHER, cursor: 'activate', entry: null });
   });
 
+  it('starts an entry on the identifier shown, so only the differing characters change', async () => {
+    const search = jest.fn(async (ident: string) => (ident === 'NORTH' ? [NORTH] : []));
+    const { dto, send } = setup({ search });
+
+    // The first click keeps NORTH and highlights its first character.
+    send(fms('inner'));
+    expect(dto.store.get().entry).toEqual({ query: 'NORTH', charIndex: 0 });
+    await flush();
+    expect(search).toHaveBeenLastCalledWith('NORTH');
+    expect(dto.shownWaypoint(dto.store.get())).toBe(NORTH);
+
+    // NORTH → NOS: two characters along, R → S is one click, and the rest clears.
+    send(fms('outer'));
+    send(fms('outer'));
+    send(fms('inner'));
+    expect(dto.store.get().entry?.query).toBe('NOS  ');
+  });
+
+  it('a blank field gets its first character on the first click', () => {
+    const { dto, send } = setup({ defaultWaypoint: () => null });
+    send(fms('inner'));
+    expect(dto.store.get().entry?.query).toBe('A    ');
+  });
+
   it('CLR backs out of an entry, then closes the window', async () => {
     const { deps, dto, send } = setup();
     send(fms('inner'));
