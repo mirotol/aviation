@@ -1,11 +1,13 @@
 import React from 'react';
-import { cdi, navRadios, navReceiver } from '../../../avionics/cockpit';
-import { navIndexOf } from '../../../avionics/cdi';
-import { useStore } from '../../../avionics/core/store';
-import { formatNavFrequency, NavIndex } from '../../../avionics/navRadios';
+import { cdi, navRadios, navReceiver } from '../../avionics/cockpit';
+import { navIndexOf } from '../../avionics/cdi';
+import { useStore } from '../../avionics/core/store';
+import { formatNavFrequency, NavIndex } from '../../avionics/navRadios';
+import './styles/NavFrequencyBox.css';
 
 /**
- * The NAV Frequency Box in the PFD's top left corner (Pilot's Guide 190-02177-00, Fig. 4-8):
+ * The NAV Frequency Box in the top left corner of the PFD and the MFD (Pilot's Guide 190-02177-00,
+ * 4.2, Fig. 4-8):
  * standby frequencies on the left, the tuning box (cyan) around the one the NAV knob tunes, the
  * transfer arrow (or a white ID while the Morse identifier is on), the active frequencies (green
  * for the radio the CDI uses, white otherwise) and the decoded identifier of the station

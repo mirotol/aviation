@@ -7,6 +7,7 @@ import { useFlightData } from '../../../avionics/telemetry';
 import { useActiveLeg } from '../../../avionics/hooks';
 import { formatDuration } from '../../../utils/timeUtils';
 import { formatMetric } from '../../../utils/metricUtils';
+import { NavFrequencyBox } from '../../../components/common/NavFrequencyBox';
 import { ComFrequencyBox } from '../../../components/common/ComFrequencyBox';
 import '../styles/MFDPageHeader.css';
 
@@ -27,7 +28,9 @@ export const MFDPageHeader: React.FC<MFDPageHeaderProps> = ({ title }) => {
 
   return (
     <div className="mfd-page-header">
-      <div className="header-section left">NAV INFO</div>
+      <div className="header-section left">
+        <NavFrequencyBox />
+      </div>
 
       <div className="header-section center">
         {/* TOP: NAV DATA */}

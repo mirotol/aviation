@@ -5,7 +5,7 @@ import { afcsAnnunciation } from '../../../avionics/autopilot';
 import { useStore } from '../../../avionics/core/store';
 import { useActiveLeg } from '../../../avionics/hooks';
 import { ComFrequencyBox } from '../../../components/common/ComFrequencyBox';
-import { NavFrequencyBox } from './NavFrequencyBox';
+import { NavFrequencyBox } from '../../../components/common/NavFrequencyBox';
 
 const pad3 = (degrees: number) => String(Math.round(degrees) % 360).padStart(3, '0');
 
