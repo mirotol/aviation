@@ -4,6 +4,7 @@ import { ActiveFlightPlan } from './ActiveFlightPlan';
 import { AirportInformationPage } from './AirportInformationPage';
 import { NearestAirportsPage } from './NearestAirportsPage';
 import { NearestVorPage } from './NearestVorPage';
+import { FlightPlanCatalogPage } from './FlightPlanCatalogPage';
 import { PageInfo } from '../../../avionics/mfd/pageCatalog';
 import { ApproachLoadingPanel } from '../../navigation/components/ApproachLoadingPanel';
 
@@ -37,6 +38,7 @@ const PAGE_COMPONENTS: Record<string, React.FC> = {
   MAP_NAV: NavigationMapPage,
   MAP_TRAFFIC: TrafficMapPage,
   FPL_ACTIVE: ActiveFlightPlanPage,
+  FPL_CATALOG: FlightPlanCatalogPage,
   WPT_AIRPORT: AirportInformationPage,
   NRST_APT: NearestAirportsPage,
   NRST_VOR: NearestVorPage,

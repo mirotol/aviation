@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { mfd } from '../../../avionics/cockpit';
+import { activeFlightPlanPageMenu, mfd } from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useInputLayer } from '../../../avionics/hooks';
 import {
@@ -20,6 +20,7 @@ import {
 } from '../../../avionics/fms/flightPlanEditor';
 import { WaypointInfoPopup } from '../components/WaypointInfoPopup';
 import { DuplicateSelectionPopup } from '../components/DuplicateSelectionPopup';
+import { PageMenuWindow } from '../components/PageMenuWindow';
 import { searchWaypoints } from '../../../avionics/fms/waypointSearch';
 import '../styles/ActiveFlightPlan.css';
 
@@ -36,6 +37,8 @@ export const ActiveFlightPlan: React.FC = () => {
     })
   );
   useInputLayer('MFD', editor.handle);
+  // The Page Menu (Store Flight Plan, Delete Flight Plan) sits above the editor.
+  useInputLayer('MFD', activeFlightPlanPageMenu.handle);
 
   const state = useStore(editor.store, (s) => s);
   const flightPlan = useFlightPlan();
@@ -188,6 +191,11 @@ export const ActiveFlightPlan: React.FC = () => {
           />
         )}
       </div>
+
+      <PageMenuWindow
+        menu={activeFlightPlanPageMenu.pageMenu}
+        confirm={activeFlightPlanPageMenu.confirm}
+      />
 
       <div className="fpl-vnv-profile">
         <div className="section-title">ACTIVE VNV PROFILE</div>
