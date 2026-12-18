@@ -97,19 +97,21 @@ const CLOSED_POPUP: Partial<FlightPlanEditorState> = {
  * characters and the small knob changes the character. ENT accepts; if several waypoints share
  * the identifier, a list to choose from opens first. CLR backs out one step.
  */
+const INITIAL_STATE: FlightPlanEditorState = {
+  cursorActive: false,
+  row: 0,
+  column: 'ident',
+  lastCursor: { row: 0, column: 'ident' },
+  popup: 'none',
+  query: BLANK_QUERY,
+  charIndex: 0,
+  results: [],
+  selected: 0,
+  explicit: false,
+};
+
 export function createFlightPlanEditor(deps: FlightPlanEditorDeps) {
-  const store = createStore<FlightPlanEditorState>({
-    cursorActive: false,
-    row: 0,
-    column: 'ident',
-    lastCursor: { row: 0, column: 'ident' },
-    popup: 'none',
-    query: BLANK_QUERY,
-    charIndex: 0,
-    results: [],
-    selected: 0,
-    explicit: false,
-  });
+  const store = createStore<FlightPlanEditorState>(INITIAL_STATE);
 
   // Each search gets a number; responses from older searches are ignored.
   let searchSeq = 0;
@@ -260,7 +262,23 @@ export function createFlightPlanEditor(deps: FlightPlanEditorDeps) {
     return false;
   };
 
-  return { store, handle };
+  /**
+   * The plan index of the waypoint the cursor highlights, or null: the cursor is off, the entry
+   * window is open, or the line is an empty entry line.
+   */
+  const selectedPlanIndex = (): number | null => {
+    const s = store.get();
+    if (!s.cursorActive || s.popup !== 'none') return null;
+    return rows()[s.row]?.planIndex ?? null;
+  };
+
+  /** Back to the initial state (cursor off, no entry), for when the page goes away. */
+  const reset = () => {
+    searchSeq++;
+    store.set(INITIAL_STATE);
+  };
+
+  return { store, handle, selectedPlanIndex, reset };
 }
 
 export type FlightPlanEditor = ReturnType<typeof createFlightPlanEditor>;

@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { activeFlightPlanPageMenu, mfd } from '../../../avionics/cockpit';
+import React from 'react';
+import {
+  activeFlightPlanEditor as editor,
+  activeFlightPlanPageMenu,
+} from '../../../avionics/cockpit';
 import { useStore } from '../../../avionics/core/store';
 import { useInputLayer } from '../../../avionics/hooks';
 import {
-  editFlightPlan,
-  flightPlanStore,
-  insertFlightPlanWaypoint,
   legData,
   useActiveWaypointIndex,
   useFlightPlan,
@@ -13,31 +13,19 @@ import {
   useRoute,
 } from '../../../avionics/fms/flightPlan';
 import { approachTitle, formatLegAltitude, roleSuffix } from '../../../avionics/fms/approach';
-import {
-  buildRows,
-  createFlightPlanEditor,
-  FplColumn,
-  FplRow,
-} from '../../../avionics/fms/flightPlanEditor';
+import { buildRows, FplColumn, FplRow } from '../../../avionics/fms/flightPlanEditor';
 import { WaypointInfoPopup } from '../components/WaypointInfoPopup';
 import { DuplicateSelectionPopup } from '../components/DuplicateSelectionPopup';
 import { PageMenuWindow } from '../components/PageMenuWindow';
-import { searchWaypoints } from '../../../avionics/fms/waypointSearch';
 import '../styles/ActiveFlightPlan.css';
 
 const EMPTY_IDENT = '_ _ _ _ _';
 
-/** The Active Flight Plan (MFD FPL page group, or the FPL key). Editing logic is in avionics/fms/flightPlanEditor. */
+/**
+ * The Active Flight Plan (MFD FPL page group, or the FPL key). Editing logic is in
+ * avionics/fms/flightPlanEditor, and the editor itself in avionics/cockpit.
+ */
 export const ActiveFlightPlan: React.FC = () => {
-  const [editor] = useState(() =>
-    createFlightPlanEditor({
-      getPlan: () => flightPlanStore.get().waypoints,
-      editPlan: editFlightPlan,
-      insertWaypoint: insertFlightPlanWaypoint,
-      search: searchWaypoints,
-      closePage: () => mfd.toggleFpl(),
-    })
-  );
   useInputLayer('MFD', editor.handle);
   // The Page Menu (Store Flight Plan, Delete Flight Plan) sits above the editor.
   useInputLayer('MFD', activeFlightPlanPageMenu.handle);

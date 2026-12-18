@@ -192,6 +192,17 @@ export function activateApproach(
 }
 
 /**
+ * The store update for Activate Leg (Pilot's Guide 5.6, "Activating a Flight Plan Leg", printed
+ * 204): the leg ending at route index `index` becomes the active leg, flown from the waypoint
+ * before it. A direct-to ends (from the sim: the Working Title NXi's Fms.activateLeg removes a
+ * direct-to). The first waypoint has no leg into it, so it can't be activated.
+ */
+export function activateLeg(state: FlightPlanState, index: number): Partial<FlightPlanState> {
+  if (index < 1 || index >= routeOf(state).length) return {};
+  return { activeIndex: index, directTo: null };
+}
+
+/**
  * The store update for Activate Vector-to-Final: the inbound course to the FAF becomes the active
  * leg (5.8, "Activating an Approach"), from the fix before it.
  */

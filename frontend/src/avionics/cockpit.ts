@@ -11,6 +11,7 @@ import { createNearestAirportsPage } from './mfd/nearestAirportsPage';
 import { createAirportInfoPage, isAirport } from './mfd/airportInfoPage';
 import { createFlightPlanCatalogPage } from './mfd/flightPlanCatalogPage';
 import { createActiveFlightPlanPageMenu } from './mfd/activeFlightPlanPageMenu';
+import { createFlightPlanEditor } from './fms/flightPlanEditor';
 import { CatalogStorage, createFlightPlanCatalog } from './fms/flightPlanCatalog';
 import { FLIGHT_PLAN_PRESETS } from './fms/flightPlanPresets';
 import { createNearestAirportsData, fetchAirportDetails, fetchNearestAirports } from './navData';
@@ -28,6 +29,7 @@ import {
 import {
   activateApproach,
   activateDirectTo,
+  activateLeg,
   activateMissedApproach,
   activateVectorToFinal,
   activeApproachLeg,
@@ -37,6 +39,7 @@ import {
   clearFlightPlan,
   editFlightPlan,
   flightPlanStore,
+  insertFlightPlanWaypoint,
   loadApproach,
   routeOf,
   sequenceActiveWaypoint,
@@ -223,10 +226,24 @@ export const flightPlanCatalogPage = createFlightPlanCatalogPage({
     (telemetryStore.get().snapshot?.groundTrack.groundSpeed ?? 0) > IN_FLIGHT_GROUND_SPEED_KT,
 });
 
-/** The Active Flight Plan Page's Page Menu: Store Flight Plan, Delete Flight Plan. */
+/** The Active Flight Plan Page's cursor and waypoint entry. */
+export const activeFlightPlanEditor = createFlightPlanEditor({
+  getPlan: () => flightPlanStore.get().waypoints,
+  editPlan: editFlightPlan,
+  insertWaypoint: insertFlightPlanWaypoint,
+  search: searchWaypoints,
+  closePage: () => mfd.toggleFpl(),
+});
+
+/**
+ * The Active Flight Plan Page's Page Menu (Activate Leg, Store Flight Plan, Delete Flight Plan)
+ * and the ACT Leg softkey's window.
+ */
 export const activeFlightPlanPageMenu = createActiveFlightPlanPageMenu({
   catalog: flightPlanCatalog,
-  waypoints: () => flightPlanStore.get().waypoints,
+  flightPlan: () => flightPlanStore.get(),
+  selectedPlanIndex: activeFlightPlanEditor.selectedPlanIndex,
+  activateLeg: (index) => flightPlanStore.set((s) => activateLeg(s, index)),
   clearPlan: clearFlightPlan,
 });
 
@@ -248,6 +265,7 @@ export const mfd = createMfd(
     editStoredFlightPlan: flightPlanCatalogPage.edit,
     copyStoredFlightPlan: flightPlanCatalogPage.askCopy,
     deleteStoredFlightPlan: flightPlanCatalogPage.askDelete,
+    activateLeg: activeFlightPlanPageMenu.askActivateLeg,
   },
   {
     menuFor: (page) =>
@@ -298,6 +316,7 @@ mfd.store.subscribe(() => {
   nearestVorPage.cursorOff();
   airportInfoPage.cursorOff();
   flightPlanCatalogPage.pageHidden();
+  activeFlightPlanEditor.reset();
   activeFlightPlanPageMenu.close();
   if (pageId === 'WPT_AIRPORT') airportInfoPage.pageShown();
 });
