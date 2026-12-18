@@ -23,6 +23,7 @@ Every page load gives you a fresh **simulated** Cessna 172S:
 
 - airborne just after departing Helsinki-Vantaa (EFHK), 3000 ft, 110 KIAS, heading 040;
 - autopilot and flight director off, no flight plan, light wind;
+- COM1 on Helsinki Tower 118.600 (Ground 121.800 on standby), COM2 on the ATIS 135.075 (121.500 on standby), 8.33 kHz channel spacing;
 - COM1 transmitting, speaker on, marker audio on (low sensitivity), NAV/DME ident audio off.
 
 **Reload the page to start over.** Each browser connection gets its own aircraft.
@@ -37,17 +38,19 @@ Every page load gives you a fresh **simulated** Cessna 172S:
 
 The knobs and what they do:
 
-| Knob            | Outer (large)                                               | Inner (small)                                                      | Push                                                     |
-| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
-| NAV (left, top) | MHz of the standby frequency                                | kHz                                                                | Moves the tuning box between NAV1 and NAV2               |
-| NAV VOL         | Volume                                                      | (single knob)                                                      | Ident audio on/off (ID)                                  |
-| HDG             | Heading bug, 1° per detent                                  | (same)                                                             | HDG SYNC: bug to the current heading                     |
-| ALT             | Selected altitude ±1000 ft                                  | ±100 ft                                                            | —                                                        |
-| BARO / CRS      | Altimeter setting, 0.01 inHg                                | Course, on a VOR/LOC or in OBS mode                                | Course sync: to the station, or to the active leg in OBS |
-| RANGE           | Map range                                                   | (single knob)                                                      | —                                                        |
-| FMS             | Moves the cursor between fields; on the MFD, the page group | Changes a character, opens or scrolls a list; on the MFD, the page | CRSR: cursor on/off, on pages that have one              |
+| Knob             | Outer (large)                                               | Inner (small)                                                      | Push                                                     |
+| ---------------- | ----------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| NAV (left, top)  | MHz of the standby frequency                                | kHz                                                                | Moves the tuning box between NAV1 and NAV2               |
+| NAV VOL          | Volume                                                      | (single knob)                                                      | Ident audio on/off (ID)                                  |
+| COM (right, top) | MHz of the standby frequency                                | kHz, one 8.33 kHz channel per detent                               | Moves the tuning box between COM1 and COM2               |
+| COM VOL          | Volume                                                      | (single knob)                                                      | Automatic squelch off/on (SQ)                            |
+| HDG              | Heading bug, 1° per detent                                  | (same)                                                             | HDG SYNC: bug to the current heading                     |
+| ALT              | Selected altitude ±1000 ft                                  | ±100 ft                                                            | —                                                        |
+| BARO / CRS       | Altimeter setting, 0.01 inHg                                | Course, on a VOR/LOC or in OBS mode                                | Course sync: to the station, or to the active leg in OBS |
+| RANGE            | Map range                                                   | (single knob)                                                      | —                                                        |
+| FMS              | Moves the cursor between fields; on the MFD, the page group | Changes a character, opens or scrolls a list; on the MFD, the page | CRSR: cursor on/off, on pages that have one              |
 
-The double-arrow key next to the NAV knob swaps the active and standby frequencies. COM tuning isn't modelled yet: the COM knobs and the COM swap key do nothing. Standard pressure is the PFD Opt > STD Baro softkey.
+The double-arrow keys next to the NAV and COM knobs swap the active and standby frequencies of the radio in the cyan tuning box. Hold the COM one for two seconds (EMERG) to put 121.500 into COM1's active field. The COM the audio panel's MIC key selects shows its active frequency in green. Standard pressure is the PFD Opt > STD Baro softkey.
 
 The PFD and the MFD each have their own bezel and controls, as in the real aircraft. Most things work from either one.
 
@@ -85,7 +88,7 @@ Modelled, in outline:
 - **AFCS:** HDG, NAV (GPS, VOR, LOC), APR (LOC + GS, GPS + GP), ALT, ALTS, VS, FLC, PIT/ROL, GA.
 - **FMS:** direct-to, flight plans, approaches loaded from PROC.
 - **Approaches:** ILS at EFHK 04R/22L and EFRO 21; RNP (LPV only) at EFHK 04R/22L and EFRO 03/21.
-- **Radios:** NAV radios receive real VORs and localizers with glideslopes; marker beacons, DME and the GMA 1347 audio panel are modelled.
+- **Radios:** COM1/COM2 tune at 8.33 kHz spacing; NAV radios receive real VORs and localizers with glideslopes; marker beacons, DME and the GMA 1347 audio panel are modelled.
 
 Not modelled (these are gaps, not bugs):
 
@@ -93,7 +96,7 @@ Not modelled (these are gaps, not bugs):
 - **AFCS modes:** VNV, CWS and Takeoff mode.
 - **Procedures:** arrivals, departures and holds. Minimums aren't modelled either, so there's no DA/MDA alert and you watch the altimeter yourself.
 - **GPS approaches:** LNAV, LNAV+V, L/VNAV, LNAV CDI scaling and VOR approaches.
-- **Radios:** COM tuning, and RANGE push (pan).
+- **Radios:** COM transmission and reception (no TX/RX, no ATC), COM auto-tuning from the NRST and WPT pages, the COM channel spacing setting (AUX System Setup), and RANGE push (pan).
 - **Audio panel:** the PILOT/PASS knob, the clearance recorder and DISPLAY BACKUP.
 
 The project's `CLAUDE.md` keeps the authoritative list under "Known gaps".

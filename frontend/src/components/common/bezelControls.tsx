@@ -1,5 +1,5 @@
-import React from 'react';
-import { DisplayId, KeyId, KnobId } from '../../avionics/core/bezel';
+import React, { useEffect, useRef } from 'react';
+import { DisplayId, KEY_HOLD_MS, KeyId, KnobId } from '../../avionics/core/bezel';
 import { dispatchBezelEvent } from '../../avionics/cockpit';
 import { useActiveKey } from '../../avionics/hooks';
 import { Knob } from './Knob';
@@ -39,7 +39,10 @@ export const BezelKnob: React.FC<{
   />
 );
 
-/** A bezel key that publishes presses and lights up while its window is open. */
+/**
+ * A bezel key that publishes presses and lights up while its window is open. A key with a hold
+ * function (`KEY_HOLD_MS`) publishes `keyHold` once held long enough, and then no press.
+ */
 export const BezelKey: React.FC<{
   display: DisplayId;
   keyId: KeyId;
@@ -47,13 +50,40 @@ export const BezelKey: React.FC<{
   variant?: 'small';
 }> = ({ display, keyId, label, variant }) => {
   const activeKey = useActiveKey(display);
+  const holdMs = KEY_HOLD_MS[keyId];
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const release = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => release, []);
+  const holdHandlers =
+    holdMs === undefined
+      ? {}
+      : {
+          onPointerDown: () => {
+            release();
+            held.current = false;
+            timer.current = setTimeout(() => {
+              timer.current = null;
+              held.current = true;
+              dispatchBezelEvent({ type: 'keyHold', display, key: keyId });
+            }, holdMs);
+          },
+          onPointerUp: release,
+        };
   return (
     <BezelButton
       id={`${display}_${keyId}`}
       label={label}
       variant={variant}
       className={activeKey === keyId ? 'active' : ''}
-      onClick={() => dispatchBezelEvent({ type: 'key', display, key: keyId })}
+      onClick={() => {
+        if (held.current) held.current = false;
+        else dispatchBezelEvent({ type: 'key', display, key: keyId });
+      }}
+      {...holdHandlers}
     />
   );
 };

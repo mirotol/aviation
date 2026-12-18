@@ -1,0 +1,80 @@
+/* COM Frequency Box (top right of the PFD and MFD), Pilot's Guide Fig. 4-3 */
+
+.com-freq-box {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 2px;
+  font-weight: bold;
+}
+
+.com-freq-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+}
+
+.com-freq-row {
+  display: grid;
+  grid-template-columns: 68px 22px 72px 10px;
+  align-items: center;
+  column-gap: 2px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.com-freq-active {
+  color: #fff;
+}
+
+/* The COM the audio panel transmits on (COM1 MIC / COM2 MIC, or both with Split COM). */
+.com-freq-active.selected {
+  color: var(--aviation-green);
+}
+
+.com-freq-marker {
+  color: var(--universal-cyan);
+  font-size: 14px;
+  text-align: center;
+}
+
+.com-freq-marker.squelch {
+  color: #fff;
+  font-size: 11px;
+}
+
+.com-freq-standby {
+  color: #8a8a8a;
+  padding: 0 2px;
+  border: 1px solid transparent;
+}
+
+.com-freq-standby.tuning {
+  color: #fff;
+  border-color: var(--universal-cyan);
+}
+
+.com-freq-volume {
+  color: #fff;
+  font-size: 12px;
+  padding: 0 2px;
+  text-align: right;
+}
+
+.com-freq-volume-value {
+  color: var(--universal-cyan);
+  font-size: 16px;
+}
+
+.com-freq-number,
+.com-freq-label {
+  font-size: 10px;
+  color: #fff;
+}
+
+.com-freq-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.05;
+}
