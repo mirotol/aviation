@@ -41,6 +41,8 @@ export interface MfdMenuActions {
   selectNearestVor?: () => void;
   /** NRST – Nearest VOR > FREQ: cursor on the selected VOR's frequency. */
   selectNearestVorFrequency?: () => void;
+  /** FPL – Active Flight Plan > ACT Leg: asks to activate the leg to the highlighted waypoint. */
+  activateLeg?: () => void;
   /** FPL – Flight Plan Catalog > New: a blank stored flight plan. */
   newFlightPlan?: () => void;
   /** FPL – Flight Plan Catalog > Activate: asks to activate the highlighted plan. */
@@ -171,7 +173,7 @@ export function createMfdMenus(
       6: { label: 'Cncl VNV' },
       7: { label: 'VNV D→' },
       8: { label: 'ATK OFS' },
-      9: { label: 'ACT Leg' },
+      9: { label: 'ACT Leg', action: actions.activateLeg },
       10: { label: 'Charts' },
       11: { label: 'Checklist' },
     }),

@@ -13,6 +13,11 @@ import { toCourse } from '../cdi';
  *   a blank identifier, with the identifier field highlighted.
  * - Small FMS knob clockwise: enter an identifier (the large knob moves between characters).
  *   Counter-clockwise: the list of flight plan waypoints. CLR backs out of either.
+ * - The first clockwise click starts the entry on the first character without changing the
+ *   identifier shown; later clicks change the highlighted character and clear the ones after it
+ *   (from the sim: the Working Title NXi's InputComponent. The guide only says the knob "begins"
+ *   the entry, and its FMS Knob description, printed 6, that the small knob selects the character
+ *   at the cursor.) A blank field gets its first character on that click.
  * - ENT on a waypoint moves the cursor to "Activate?"; ENT there activates the direct-to and
  *   closes the window. If several waypoints share the identifier, a list to choose from opens.
  * - The large FMS knob moves the cursor between the identifier and "Activate?".
@@ -139,8 +144,11 @@ export function createDirectToWindow(deps: DirectToWindowDeps) {
     } else if (step < 0 && deps.plan()?.length) {
       store.set({ cursor: 'ident', list: 'fpl', listIndex: Math.max(deps.activePlanIndex(), 0) });
     } else if (step > 0) {
-      // Start entering an identifier over the current one, at its first character.
-      const query = stepIdentChar(pad(s.waypoint?.ident ?? ''), 0, step);
+      // The first click starts entry at the first character. An identifier already shown is
+      // kept, so only the characters that differ need changing; a blank field gets its first
+      // character.
+      const shown = s.waypoint?.ident ?? '';
+      const query = shown ? pad(shown) : stepIdentChar(pad(''), 0, step);
       store.set({ cursor: 'ident', entry: { query, charIndex: 0 } });
       runSearch(query);
     }

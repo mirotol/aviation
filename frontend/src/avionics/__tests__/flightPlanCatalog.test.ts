@@ -184,7 +184,7 @@ describe('page menu and confirmation window', () => {
     const confirm = createConfirm();
     let runs = 0;
     confirm.ask('Delete?', () => runs++);
-    expect(confirm.store.get()).toEqual({ message: 'Delete?', ok: true });
+    expect(confirm.store.get()).toMatchObject({ message: 'Delete?', ok: true });
     confirm.handle(turn('outer')); // CANCEL
     confirm.handle(key('ENT'));
     expect(runs).toBe(0);
@@ -410,13 +410,16 @@ describe('Active Flight Plan Page Menu', () => {
     let plan: NavPoint[] | null = [A, B];
     const menu = createActiveFlightPlanPageMenu({
       catalog,
-      waypoints: () => plan,
+      flightPlan: () => ({ waypoints: plan, approach: null, activeIndex: 1, directTo: null }),
+      selectedPlanIndex: () => null,
+      activateLeg: jest.fn(),
       clearPlan: () => {
         plan = null;
       },
     });
     menu.handle(key('MENU'));
-    expect(menu.pageMenu.store.get().index).toBe(0); // Store Flight Plan
+    // Activate Leg is dimmed with no waypoint highlighted: Store Flight Plan.
+    expect(menu.pageMenu.store.get().index).toBe(1);
     menu.handle(key('ENT'));
     expect(menu.confirm.store.get().message).toBe('Store flight plan?');
     menu.handle(key('ENT'));

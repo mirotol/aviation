@@ -1,4 +1,9 @@
-import { buildRows, createFlightPlanEditor, IDENT_CHARS } from '../fms/flightPlanEditor';
+import {
+  buildRows,
+  createFlightPlanEditor,
+  FlightPlanEditorDeps,
+  IDENT_CHARS,
+} from '../fms/flightPlanEditor';
 import { BezelEvent } from '../core/bezel';
 import { NavPoint } from '../../providers/WebSocketContext';
 
@@ -28,7 +33,11 @@ const CLR: BezelEvent = { type: 'key', display: 'MFD', key: 'CLR' };
 /** Wait for the editor's async search to resolve. */
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(initial: NavPoint[] | null, database: NavPoint[] = []) {
+function setup(
+  initial: NavPoint[] | null,
+  database: NavPoint[] = [],
+  over: Partial<FlightPlanEditorDeps> = {}
+) {
   let plan = initial;
   const closePage = jest.fn();
   const editor = createFlightPlanEditor({
@@ -38,6 +47,7 @@ function setup(initial: NavPoint[] | null, database: NavPoint[] = []) {
     },
     search: async (ident) => database.filter((p) => p.ident.startsWith(ident)),
     closePage,
+    ...over,
   });
 
   /**
@@ -121,6 +131,21 @@ describe('flight plan editor', () => {
     expect(plan()?.map((p) => p.ident)).toEqual(['EFHK', 'EFNU', 'EFTU']);
     // Cursor stays on the new empty enroute line, ready for another entry.
     expect(buildRows(plan())[editor.store.get().row].kind).toBe('enrouteNew');
+  });
+
+  it('hands an insert to insertWaypoint when given, so the active leg can follow it', async () => {
+    const EFHV = wp('EFHV');
+    const insertWaypoint = jest.fn();
+    const editPlan = jest.fn();
+    const { editor, type } = setup([wp('EFHK'), wp('EFNU')], [EFHV], { insertWaypoint, editPlan });
+    editor.handle(push);
+    editor.handle(outer()); // the empty enroute line, in front of EFNU
+    editor.handle(inner());
+    await type('EFHV');
+    editor.handle(ENT);
+
+    expect(insertWaypoint).toHaveBeenCalledWith(1, EFHV);
+    expect(editPlan).not.toHaveBeenCalled();
   });
 
   it('replaces an existing waypoint', async () => {

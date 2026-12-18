@@ -86,20 +86,29 @@ export interface ConfirmState {
   message: string | null;
   /** True while OK is highlighted, false on CANCEL. */
   ok: boolean;
+  /** The two choices' labels: OK and CANCEL unless the request names its own. */
+  labels: ConfirmLabels;
 }
 
-/** An OK/CANCEL confirmation window. */
+export interface ConfirmLabels {
+  ok: string;
+  cancel: string;
+}
+
+const OK_CANCEL: ConfirmLabels = { ok: 'OK', cancel: 'CANCEL' };
+
+/** An OK/CANCEL confirmation window (some requests name the two choices differently). */
 export function createConfirm() {
-  const store = createStore<ConfirmState>({ message: null, ok: true });
+  const store = createStore<ConfirmState>({ message: null, ok: true, labels: OK_CANCEL });
   let onOk: (() => void) | null = null;
 
-  const ask = (message: string, action: () => void) => {
+  const ask = (message: string, action: () => void, labels: ConfirmLabels = OK_CANCEL) => {
     onOk = action;
-    store.set({ message, ok: true });
+    store.set({ message, ok: true, labels });
   };
   const close = () => {
     onOk = null;
-    store.set({ message: null, ok: true });
+    store.set({ message: null, ok: true, labels: OK_CANCEL });
   };
   const isOpen = () => store.get().message !== null;
 

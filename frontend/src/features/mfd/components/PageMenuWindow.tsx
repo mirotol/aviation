@@ -36,9 +36,9 @@ export const PageMenuWindow: React.FC<{ menu: PageMenu; confirm: Confirm }> = ({
         <div className="confirm-window">
           <div className="confirm-message">{question.message}</div>
           <div className="confirm-buttons">
-            <span className={question.ok ? 'focused' : ''}>OK</span>
+            <span className={question.ok ? 'focused' : ''}>{question.labels.ok}</span>
             <span className="confirm-or">or</span>
-            <span className={question.ok ? '' : 'focused'}>CANCEL</span>
+            <span className={question.ok ? '' : 'focused'}>{question.labels.cancel}</span>
           </div>
         </div>
       )}
