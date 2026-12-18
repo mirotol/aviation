@@ -72,6 +72,7 @@ import {
   radioSteeringHeading,
 } from './cdi';
 import { createNavRadios, NavRadiosState } from './navRadios';
+import { createComRadios } from './comRadios';
 import {
   createNavReceiver,
   fetchNearbyLocalizers,
@@ -106,6 +107,7 @@ export const routers: Record<DisplayId, InputRouter> = {
 export const displaySettings = createDisplaySettings();
 export const airData = createAirData();
 export const navRadios = createNavRadios();
+export const comRadios = createComRadios();
 /** The GMA 1347 audio panel between the displays. */
 export const audioPanel = createAudioPanel();
 export const navReceiver = createNavReceiver({
@@ -329,13 +331,14 @@ export const autopilot = createAutopilot({
 });
 export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
 
-// HDG/ALT/CRS/BARO knobs and AFCS keys work from either bezel. The CDI sits above air data so
+// HDG/ALT/CRS/BARO, NAV and COM knobs and AFCS keys work from either bezel. The CDI sits above air data so
 // that pushing CRS/BARO syncs the course (STD baro is on PFD Opt).
 for (const router of Object.values(routers)) {
   router.push(autopilot.handle);
   router.push(airData.handle);
   router.push(cdi.handle);
   router.push(navRadios.handle);
+  router.push(comRadios.handle);
 }
 
 /**

@@ -41,37 +41,7 @@
 
 .annunciation-section.right {
   flex: 1;
-}
-
-/* ===============================
-   GENERIC TOP / BOTTOM ROWS
-   (NAV + COM)
-   =============================== */
-
-.annunciation-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0;
-  flex: 1; /* ensures equal height for top/bottom rows */
-}
-
-.annunciation-row.top {
-  justify-content: flex-start;
-}
-
-.annunciation-row.bottom {
-  justify-content: flex-start;
-  border-top: 4px solid #333;
-}
-
-/* Right alignment for right section rows */
-.annunciation-section.right .annunciation-row.top {
-  justify-content: flex-end;
-}
-.annunciation-section.right .annunciation-row.bottom {
-  justify-content: flex-end;
+  align-items: flex-end;
 }
 
 /* ===============================
@@ -318,9 +288,4 @@
 .nav-freq-ident {
   font-size: 15px;
   padding-left: 6px;
-}
-
-/* The COM the audio panel transmits on (COM1 MIC / COM2 MIC, or both with Split COM). */
-.com-info.selected {
-  color: var(--aviation-green);
 }
