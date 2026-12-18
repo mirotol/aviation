@@ -14,8 +14,8 @@ Each one is a short flight, 10–15 minutes at the speeds suggested, with number
 | 02  | [Flight plan and Direct-To](02-flight-plan-direct-to.md)    | FPL, Direct-to, NAV on GPS, the Flight Plan Catalog                                    |
 | 03  | [VOR navigation and the audio panel](03-vor-audio-panel.md) | NAV and COM tuning, ident, CDI, CRS, bearing pointers, DME                             |
 | 04  | [ILS 04R at Helsinki-Vantaa](04-ils-efhk-04r.md)            | PROC, auto-tune, APR, the switch from GPS to LOC, LOC/GS, markers, GA, missed approach |
-| 05  | _RNP (LPV) at Rovaniemi (to do)_                            | GPS approach, CDI scaling, glidepath, GP                                               |
-| 06  | _Missed approach in depth (to do)_                          | SUSP, Activate Missed Approach, Vector-to-Final                                        |
+| 05  | [RNP (LPV) at Rovaniemi](05-rnp-efro.md)                    | Flight plan presets, GPS approach, CDI scaling (TERM, LPV), Glidepath Indicator, GP    |
+| 06  | [Missed approach in depth](06-missed-approach.md)           | GA switch, MAPR, Vector-to-Final, Direct-To the FAF, SUSP, Activate Missed Approach    |
 
 ## Starting state
 
