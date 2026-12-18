@@ -21,7 +21,7 @@ Each one is a short flight, 10–15 minutes at the speeds suggested, with number
 
 Every page load gives you a fresh **simulated** Cessna 172S:
 
-- airborne just after departing Helsinki-Vantaa (EFHK), 3000 ft, 110 KIAS, heading 040;
+- airborne just after departing Helsinki-Vantaa (EFHK), 3000 ft, 110 KIAS, heading 040 (to start on the runway instead, see [Taking off](#taking-off));
 - autopilot and flight director off, no flight plan, light wind;
 - COM1 on Helsinki Tower 118.600 (Ground 121.800 on standby), COM2 on the ATIS 135.075 (121.500 on standby), 8.33 kHz channel spacing;
 - COM1 transmitting, speaker on, marker audio on (low sensitivity), NAV/DME ident audio off.
@@ -63,7 +63,8 @@ The PFD and the MFD each have their own bezel and controls, as in the real aircr
 | **H**                 | Hide the simulator's controls, so only the displays show                                                                                                                       |
 | **Arrow keys**        | Hand-flying with the autopilot off: Up pushes (nose down), Down pulls, Left/Right roll. The aircraft holds the attitude you leave it in. A gamepad's left stick does the same. |
 | **F1 / F2 / F3 / F4** | Throttle idle / less / more / full. **-** and **=** also work for less and more.                                                                                               |
-| **G**                 | The GA (go-around) switch                                                                                                                                                      |
+| **G**                 | The GA switch: Takeoff (TO) on the ground, Go Around (GA) in the air                                                                                                           |
+| **.** or **B** (hold) | Wheel brakes, while held. They work only on the ground.                                                                                                                        |
 | **Esc**               | Closes the Simulator panel                                                                                                                                                     |
 
 Keys are ignored while a text field has focus.
@@ -74,26 +75,39 @@ These sit outside the aircraft, like an instructor station.
 
 - **Bottom bar:** play/pause, simulation speed (0.25× to 16×), throttle and the GA switch. The bezel still works while paused, so **pause while you set things up** and resume to fly.
 - **Simulator button (top right):** three tabs.
-  - _Scenario:_ Simulated or Recorded aircraft, and preset flight plans.
+  - _Scenario:_ Simulated or Recorded aircraft, where the simulated one starts (_Airborne_ or _Runway EFHK 04R_; choosing one restarts the aircraft there and resets the autopilot), and preset flight plans.
   - _Environment:_ wind.
   - _Debug:_ connection and the raw telemetry.
 - **SOUND OFF / ON** (under the audio panel) turns on the Morse idents and marker tones. It starts off so the browser never makes noise unasked. The audio panel keys (NAV1, DME, MKR/MUTE…) then choose what you hear.
 
 **Recorded** replays a real flight from a CSV file. It ignores the autopilot and your inputs, but it's useful for watching the instruments move.
 
+## Taking off
+
+Open the Simulator panel, and on the _Scenario_ tab press **Runway EFHK 04R**. The aircraft restarts standing at the start of runway 04R at Helsinki-Vantaa, lined up, engine at idle, with the autopilot and flight director off.
+
+1. Set the heading bug to the runway heading (push the HDG knob) and the selected altitude (ALT knob), say 3000 ft.
+2. Press **G**, the GA switch. On the ground it selects **Takeoff mode**: `TO` on both sides of the AFCS status box, `ALTS` armed, and the Command Bars at 10° nose up, wings level.
+3. Full throttle (**F4**). Keep straight with **Left/Right**: on the ground the roll input steers the nosewheel, and the aircraft keeps turning until you centre it again.
+4. At **55 KIAS** (Vr) pull (**Down**) up to the Command Bars. The nose comes up and the aircraft lifts off at about 60–65 KIAS (flaps aren't modelled, so it flies off clean). Before Vr the nose stays down whatever you do.
+5. Climbing, press **AP** to let the autopilot fly TO, then pick the modes you want (HDG, FLC…). NOSE UP/DN leave TO for Pitch and Roll Hold. `ALTS` levels off at the selected altitude.
+
+Landing is the reverse: descend to the runway and the aircraft stops descending when the wheels touch (there's no flare or crash), and rolls on. Idle (**F1**) and hold **.** or **B** to brake. The ground is flat at the elevation of the nearest airport within 10 NM (sea level farther away), so you can land at another airport too.
+
 ## What is and isn't modelled
 
 Modelled, in outline:
 
-- **AFCS:** HDG, NAV (GPS, VOR, LOC), APR (LOC + GS, GPS + GP), ALT, ALTS, VS, FLC, PIT/ROL, GA.
+- **AFCS:** HDG, NAV (GPS, VOR, LOC), APR (LOC + GS, GPS + GP), ALT, ALTS, VS, FLC, PIT/ROL, GA, TO.
+- **The ground:** a runway start, the takeoff roll, rotation and lift-off, touchdown and the landing roll, nosewheel steering and wheel brakes.
 - **FMS:** direct-to, flight plans, approaches loaded from PROC.
 - **Approaches:** ILS at EFHK 04R/22L and EFRO 21; RNP (LPV only) at EFHK 04R/22L and EFRO 03/21.
 - **Radios:** COM1/COM2 tune at 8.33 kHz spacing; NAV radios receive real VORs and localizers with glideslopes; marker beacons, DME and the GMA 1347 audio panel are modelled.
 
 Not modelled (these are gaps, not bugs):
 
-- **The ground:** the aircraft is always airborne, so there's no takeoff or landing. It flies on past the runway if you let it.
-- **AFCS modes:** VNV, CWS and Takeoff mode.
+- **The ground:** there's no terrain (the ground is flat at the nearest airport's elevation), no taxiways or parking, no flaps, no flare or ground effect, no crosswind on the wheels, and no crash: a hard landing just stops at the ground. The only runway start is EFHK 04R.
+- **AFCS modes:** VNV and CWS.
 - **Procedures:** arrivals, departures and holds. Minimums aren't modelled either, so there's no DA/MDA alert and you watch the altimeter yourself.
 - **GPS approaches:** LNAV, LNAV+V, L/VNAV, LNAV CDI scaling and VOR approaches.
 - **Radios:** COM transmission and reception (no TX/RX, no ATC), COM auto-tuning from the NRST and WPT pages, the COM channel spacing setting (AUX System Setup), and RANGE push (pan).

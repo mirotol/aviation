@@ -66,7 +66,20 @@ export interface FlightSnapshot {
   engine: EngineData | null;
   /** The simulator's settings; null or absent for recorded flights. */
   simulator?: SimulatorSettings | null;
+  /** On its wheels (weight on wheels); null or absent when the source doesn't say (recordings). */
+  onGround?: boolean | null;
 }
+
+/**
+ * Where the simulated aircraft starts (the Scenario tab): in the air near EFHK, as every page load
+ * does, or standing at the start of a runway (sent to the backend as `start`).
+ */
+export type SimStart = 'airborne' | 'EFHK 04R';
+
+export const SIM_STARTS: Record<SimStart, { airport: string; runway: string } | null> = {
+  airborne: null,
+  'EFHK 04R': { airport: 'EFHK', runway: '04R' },
+};
 
 export interface NavPoint {
   /** Database id (OurAirports row id). */
@@ -103,6 +116,9 @@ export interface NavPoint {
 
 export interface WebSocketContextType {
   switchProvider: (provider: 'simulated' | 'recorded', fileName?: string) => void;
+  /** Restarts the simulated aircraft at a start position. */
+  restartSimulator: (start: SimStart) => void;
+  simStart: SimStart;
   setPaused: (paused: boolean) => void;
   setSpeed: (speed: number) => void;
   seek: (percentage: number) => void;

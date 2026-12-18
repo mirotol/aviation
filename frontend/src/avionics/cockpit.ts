@@ -86,6 +86,7 @@ import { createEis } from './eis';
 import { createThrottle } from './throttle';
 import { createWindControl } from './windControl';
 import { createFlightControls } from './flightControls';
+import { createBrakes } from './brakes';
 import { onChannelReset, sendCommand } from './link';
 import { createWindData } from './windData';
 
@@ -256,6 +257,15 @@ export const autopilot = createAutopilot({
   glidepath: () => currentGlidepath(),
 });
 export const flightControls = createFlightControls({ nudge: autopilot.nudgeManualAttitude });
+export const brakes = createBrakes({ send: sendCommand });
+
+/**
+ * The simulator restarted at a chosen start position (the Simulator panel's Scenario tab): a new
+ * aircraft, so the autopilot goes back to its power-up state.
+ */
+export function newFlight() {
+  autopilot.reset();
+}
 
 // HDG/ALT/CRS/BARO, NAV and COM knobs and AFCS keys work from either bezel. The CDI sits above air data so
 // that pushing CRS/BARO syncs the course (STD baro is on PFD Opt).
@@ -279,14 +289,14 @@ function cycleCdiSource() {
 }
 
 /**
- * The GA switch above the throttle (7.1 "AFCS Controls"): Go Around on the flight director, the
- * autopilot disengaged. With an approach in the flight plan it also activates the missed approach,
- * when the selected navigation source is GPS, or a NAV radio with a valid frequency tuned.
- * Inferred: valid means the radio receives a station, and the approach must be active, as for
- * Activate Missed Approach on the PROC key.
+ * The GA switch above the throttle (7.1 "AFCS Controls", Table 7-1): on the ground Takeoff on the
+ * flight director; in the air Go Around, the autopilot disengaged. A go-around with an approach in
+ * the flight plan also activates the missed approach, when the selected navigation source is GPS,
+ * or a NAV radio with a valid frequency tuned. Inferred: valid means the radio receives a station,
+ * and the approach must be active, as for Activate Missed Approach on the PROC key.
  */
-export function goAround() {
-  autopilot.goAround();
+export function pressGaSwitch() {
+  if (autopilot.pressGaSwitch() === 'TO') return;
   const index = navIndexOf(cdi.store.get().source);
   const validSource = index === null || navReceiver.store.get().received[index] !== null;
   if (validSource) procedures.activateMissedApproach();
@@ -521,6 +531,7 @@ export function aircraftState(): AircraftState | null {
     pitch: snapshot.attitude.pitch,
     roll: snapshot.attitude.roll,
     heading: snapshot.attitude.heading,
+    onGround: snapshot.onGround ?? false,
   };
 }
 
@@ -786,6 +797,8 @@ navRadios.store.subscribe(() => {
   lastActive = active;
 });
 onChannelReset(() => {
+  autopilot.resetManualAttitude();
+  brakes.reset();
   navReceiver.reset();
   nearestAirportsData.reset();
   windData.reset(); // a new provider or recording: recompute from scratch
