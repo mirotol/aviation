@@ -1,10 +1,10 @@
 # 02 · Flight plan and Direct-To
 
-You build a flight plan on the MFD's Active Flight Plan page, use Direct-To to pick the leg you want, let the autopilot fly it on GPS, store the plan in the Flight Plan Catalog, delete it and bring it back.
+You build a flight plan on the MFD's Active Flight Plan page, fly to a waypoint with Direct-To, let the autopilot fly the plan on GPS, store the plan in the Flight Plan Catalog, delete it and bring it back.
 
 **About 15 minutes** at the suggested speeds. You use the **MFD** bezel for the flight plan, and either bezel for the autopilot keys.
 
-**Covers:** the FPL key and the Active Flight Plan page, entering waypoints, the Direct-to key and its Flight Plan list, NAV on GPS, waypoint sequencing, Store Flight Plan, the Flight Plan Catalog, Activate and Delete Flight Plan.
+**Covers:** the FPL key and the Active Flight Plan page, entering waypoints, the Direct-to key and its Flight Plan list, the ACT Leg softkey, NAV on GPS, waypoint sequencing, Store Flight Plan, the Flight Plan Catalog, Activate and Delete Flight Plan.
 
 **Read first, if you like:** Pilot's Guide sections 5.6 (the Active Flight Plan page and "Flight Plan Storage"), 5.5 ("Direct-to Navigation") and 7.3 ("Navigation Modes").
 
@@ -42,7 +42,7 @@ This data is for the simulator only.
 **You should see:**
 
 - The plan reads EFHK, EFHV, EFNU, with DTK and DIS for each leg: 353° 20.3 NM, then 222° 25.9 NM.
-- The navigation status box reads `EFHV → EFNU`. EFNU was the active waypoint when you inserted EFHV before it, and it stays so. As things stand the GPS would fly the aircraft straight to EFNU and skip EFHV.
+- The navigation status box reads `EFHK → EFHV`. EFNU was the active waypoint, and a waypoint entered in front of the active one becomes the active waypoint, so the GPS flies to EFHV first.
 
 **If it goes wrong:**
 
@@ -52,13 +52,15 @@ This data is for the simulator only.
 
 ## 2 · Direct-To
 
-8. Press the **Direct-to** key (the D with an arrow, above MENU). The Direct To window opens on **EFNU**, the active waypoint.
-9. Turn the **small** FMS knob one click **counterclockwise**. A list of the plan's waypoints opens: EFHK, EFHV, EFNU, with EFNU highlighted. Turn either knob one click back to **EFHV**, and press **ENT**.
+8. Press the **Direct-to** key (the D with an arrow, above MENU). The Direct To window opens on **EFHV**, the active waypoint.
+9. Turn the **small** FMS knob one click **counterclockwise**. A list of the plan's waypoints opens: EFHK, EFHV, EFNU, with EFHV highlighted. Press **ENT**.
 10. The window shows EFHV with its bearing and distance, and the cursor is on _Activate?_. Press **ENT**.
 
 **You should see:** the window closes, and the navigation status box reads `DCT → EFHV`.
 
-Typing an identifier (small knob clockwise) works too. The first click, though, changes the first letter of the identifier already showing, and clears the rest, so picking from the list is quicker when the waypoint is on the plan.
+Typing an identifier (small knob clockwise) works too. The first click starts the entry on the identifier already showing, at its first letter. Move with the large knob to the first letter that differs and change it with the small knob; the letters after it clear. Picking from the list is still quicker when the waypoint is on the plan.
+
+To fly a leg of the plan rather than straight from where you are, put the Active Flight Plan cursor on the leg's end waypoint and press the **ACT Leg** softkey (or **MENU**, _Activate Leg_). A window shows the leg, for example `EFHK → EFHV`, with **Activate** highlighted. **ENT** activates it; **CLR** cancels.
 
 ## 3 · Fly it on GPS
 
@@ -104,6 +106,6 @@ The **Invert** softkey activates the plan back to front, and **Copy** and **Dele
 ## What can go wrong
 
 - **NAV does nothing:** there is no active leg to fly. Load or activate a plan, or make a Direct-To.
-- **The aircraft flew to EFNU and skipped EFHV:** that is step 7. In the simulator a waypoint inserted ahead of the active one doesn't become the active waypoint. Use Direct-To (step 8) to pick the one you want.
+- **The navigation status box reads `EFHV → EFNU` after step 7:** EFHV went in behind the active waypoint, so EFNU stays active. Use Direct-To (step 8) or ACT Leg to pick the one you want.
 - **The catalog's Delete All is dimmed:** the real unit doesn't allow it in flight, and the aircraft here is always airborne.
 - **A stored plan holds waypoints only,** not procedures or altitudes.
